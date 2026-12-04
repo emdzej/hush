@@ -21,16 +21,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libgtk-4-dev libgtk4-layer-shell-dev libatspi2.0-dev libx11-dev libxtst-dev \
+            libgtk-4-dev libatspi2.0-dev libx11-dev libxtst-dev \
             xvfb openbox dbus-x11 at-spi2-core libssl-dev pkg-config build-essential
       - name: Build hushd and hush
         run: cargo build -p hush-daemon -p hush-cli
       - name: Build the app
         working-directory: apps/linux
-        run: cargo build
+        run: cargo build --no-default-features   # layer-shell is not packaged on 24.04; it is X11 here anyway
       - name: Unit tests
         working-directory: apps/linux
-        run: cargo test
+        run: cargo test --no-default-features
       - name: Self-test under Xvfb (XTest typing, shortcuts, focus, AT-SPI)
         env:
           CI: "1"
