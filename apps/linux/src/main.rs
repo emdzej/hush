@@ -4,6 +4,7 @@ mod caret;
 mod inject;
 mod ipc;
 mod model;
+mod selftest;
 mod shortcuts;
 mod tray;
 mod ui;
@@ -341,14 +342,18 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
             std::mem::forget(gapp.hold());
 
             if !show {
+                let selftest = args.iter().any(|a| a == "--selftest");
                 let (a2, tx2) = (app.clone(), tx.clone());
                 rt.spawn({
                     let tracker = tracker.clone();
                     async move {
-                        let ok = tracker.start().await;
-                        eprintln!("hush-gtk: AT-SPI caret tracking {}", if ok { "on" } else { "unavailable (popup will use the pointer or screen centre)" });
+                        if !selftest {
+                            let ok = tracker.start().await;
+                            eprintln!("hush-gtk: AT-SPI caret tracking {}", if ok { "on" } else { "unavailable (popup will use the pointer or screen centre)" });
+                        }
                         let (b, desc) = shortcuts::start(tx2.clone(), x11).await;
                         eprintln!("hush-gtk: shortcuts via {b:?}: {desc}");
+                        if selftest { return; }
                         let t = tray::HushTray { tx: tx2, status: "Starting…".into(), paused: false, warning: None, recent: vec![] };
                         match t.spawn().await {
                             Ok(h) => {
@@ -362,6 +367,9 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
             }
 
             let app2 = app.clone();
+            if args.iter().any(|a| a == "--selftest") {
+                selftest::run(app.clone(), flag(&args, "--snapshot-dir"));
+            }
             glib::spawn_future_local(async move {
                 while let Ok(c) = rx.recv().await {
                     app2.handle(c);
