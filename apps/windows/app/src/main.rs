@@ -10,15 +10,23 @@ fn main() {
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod autostart;
+#[cfg(windows)]
 mod capture;
 #[cfg(windows)]
 mod clipboard;
+#[cfg(windows)]
+mod dialogs;
 #[cfg(windows)]
 mod input;
 #[cfg(windows)]
 mod launcher;
 #[cfg(windows)]
+mod manage;
+#[cfg(windows)]
 mod selftest;
+#[cfg(windows)]
+mod uitest;
 #[cfg(windows)]
 mod tray;
 #[cfg(windows)]

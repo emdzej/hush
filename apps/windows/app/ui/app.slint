@@ -1,0 +1,1062 @@
+// The Hush management window: first-run (create / join / restore), then Clips, Passwords, Devices and
+// Settings. Everything here is data and callbacks; all behaviour is in `src/manage.rs`, and the rules it
+// follows are in `hush-win-core` (flows, phrase, manage), where they are unit tested.
+//
+// Colours follow the Windows light/dark setting through Slint's Palette; the picker window has its own file.
+
+import { Button, LineEdit, TextEdit, CheckBox, Switch, ListView, Palette } from "std-widgets.slint";
+import { Picker, RowData } from "picker.slint";
+export { Picker, RowData }
+
+export struct ClipRowData {
+    id: string,
+    title: string,
+    subtitle: string,
+    badge: string,
+    state: string,
+    dim: bool,
+    pinned: bool,
+}
+
+export struct LoginRowData {
+    id: string,
+    title: string,
+    subtitle: string,
+}
+
+export struct DeviceRowData {
+    key: string,
+    name: string,
+    detail: string,
+    state: string,
+    this-device: bool,
+    online: bool,
+}
+
+export struct PendingData {
+    code: string,
+    name: string,
+    key: string,
+}
+
+export struct FoundRowData {
+    key: string,
+    name: string,
+    detail: string,
+}
+
+export struct WordData {
+    n: string,
+    w: string,
+}
+
+// Default Windows look: everything comes from the platform (Fluent) palette, which follows the system's
+// light/dark setting. The brand is only the accent colour used for the join codes and the badge on Devices,
+// plus the app icon. There are no custom backgrounds, card fills or tinted text.
+global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> text: Palette.foreground;
+    out property <color> sub: Palette.foreground.with-alpha(0.68);
+    out property <color> line: Palette.border;
+    out property <color> hover: Palette.foreground.with-alpha(0.07);
+    out property <color> selected: Palette.accent-background.with-alpha(0.22);
+    out property <color> accent: dark ? #f6a935 : #2b2f6b;
+    out property <color> danger: dark ? #ff8a80 : #b3261e;
+    out property <color> ok: dark ? #7fd18b : #1f7a3a;
+}
+
+// ---- small building blocks ------------------------------------------------------------------------
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-size: 26px;
+    font-weight: 700;
+    wrap: word-wrap;
+}
+
+component Body inherits Text {
+    color: Theme.sub;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+component Card inherits Rectangle {
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+}
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    width: max(34px, label.preferred-width + 14px);
+    height: 20px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.sub;
+    label := Text {
+        text: root.text;
+        color: Theme.sub;
+        font-size: 10px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <int> count: 0;
+    callback clicked();
+    height: 40px;
+    border-radius: 8px;
+    background: root.active ? Theme.selected : (ta.has-hover ? Theme.hover : transparent);
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.text;
+            color: root.active ? Theme.accent : Theme.text;
+            font-size: 15px;
+            font-weight: root.active ? 700 : 400;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if root.count > 0: VerticalLayout {
+            width: 22px;
+            alignment: center;
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 11px;
+                background: Theme.accent;
+                Text {
+                    text: "" + root.count;
+                    color: Theme.dark ? #1a1233 : #ffffff;
+                    font-size: 12px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: 4px;
+    Text {
+        text: root.label;
+        color: Theme.sub;
+        font-size: 12px;
+    }
+}
+
+// ---- the window --------------------------------------------------------------------------------------
+
+export component MainWindow inherits Window {
+    title: "Hush";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 1000px;
+    preferred-height: 680px;
+    min-width: 780px;
+    min-height: 560px;
+    default-font-size: 14px;
+
+    // 0 = the app; 1 welcome; 2 create intro; 3 recovery words; 4 join (choose); 5 join (waiting / failed);
+    // 6 restore; 7 restore done
+    in-out property <int> screen: 1;
+    // 0 clips, 1 passwords, 2 devices, 3 settings
+    in-out property <int> page: 0;
+    // 0 none, 1 login form, 2 confirm, 3 export backup, 4 import backup
+    in-out property <int> sheet: 0;
+
+    in property <string> banner;
+    in property <bool> banner-error;
+    in property <bool> busy;
+    callback dismiss-banner();
+    callback goto(int);
+
+    // ---- first run
+    callback start-create();
+    callback start-join();
+    callback start-restore();
+    callback back();
+    callback show-phrase();
+    callback finish-create();
+    callback save-phrase();
+    in property <[WordData]> words;
+    in-out property <bool> wrote-down;
+
+    in property <[FoundRowData]> found;
+    in-out property <string> manual-address;
+    in property <string> join-error;
+    callback join-selected(int);
+    callback join-address(string);
+
+    in property <string> join-code;
+    in property <bool> join-failed;
+    in property <string> join-failed-text;
+    callback cancel-join();
+    callback try-again();
+
+    in-out property <string> restore-text;
+    in property <string> restore-status;
+    in property <bool> restore-ok;
+    callback restore-edited(string);
+    callback do-restore();
+    callback restore-import-backup();
+    callback restore-finish();
+
+    // ---- clips
+    in property <[ClipRowData]> clips;
+    in property <string> clips-empty;
+    in-out property <string> clip-search;
+    callback clip-search-edited(string);
+    callback send-clipboard();
+    callback send-file();
+    callback clip-copy(int);
+    callback clip-pin(int);
+
+    // ---- passwords
+    in property <[LoginRowData]> logins;
+    in property <string> logins-empty;
+    in property <int> login-selected: -1;
+    in-out property <string> login-search;
+    callback login-search-edited(string);
+    callback login-select(int);
+    callback login-add();
+    callback import-csv();
+    callback export-backup();
+    callback import-backup();
+    in property <string> detail-title;
+    in property <string> detail-url;
+    in property <string> detail-user;
+    in property <string> detail-pass;
+    in property <string> detail-notes;
+    in property <bool> detail-revealed;
+    callback detail-reveal();
+    callback detail-copy-pass();
+    callback detail-copy-user();
+    callback detail-edit();
+    callback detail-delete();
+
+    // ---- sheets
+    in property <string> sheet-error;
+    callback cancel-sheet();
+    in property <string> form-heading;
+    in-out property <string> form-title;
+    in-out property <string> form-url;
+    in-out property <string> form-user;
+    in-out property <string> form-pass;
+    in-out property <string> form-notes;
+    in-out property <bool> form-show-pass;
+    callback form-save();
+    in property <string> confirm-title;
+    in property <string> confirm-text;
+    in property <string> confirm-button;
+    callback confirm-sheet();
+    in-out property <string> export-pass1;
+    in-out property <string> export-pass2;
+    callback export-run();
+    in property <string> backup-file;
+    in-out property <string> backup-pass;
+    callback backup-run();
+
+    // ---- devices
+    in property <[DeviceRowData]> devices;
+    in property <[PendingData]> pending;
+    callback approve(int);
+    callback deny(int);
+    callback remove-device(int);
+
+    // ---- settings
+    in-out property <bool> paused;
+    in-out property <bool> autostart;
+    in property <string> version;
+    in property <string> hotkeys;
+    in property <string> service-text;
+    callback pause-toggled(bool);
+    callback autostart-toggled(bool);
+
+    // Where some controls are on screen (window coordinates of their centre), so the self-test can click them
+    // through Slint's real hit-testing. Each control reports itself when it is laid out.
+    in-out property <length> t-create-x;
+    in-out property <length> t-create-y;
+    in-out property <length> t-wrote-x;
+    in-out property <length> t-wrote-y;
+    in-out property <length> t-continue-x;
+    in-out property <length> t-continue-y;
+    in-out property <length> t-approve-x;
+    in-out property <length> t-approve-y;
+
+    // ---- banner (shown on every screen)
+    if root.banner != "": Rectangle {
+        x: 0px;
+        y: 0px;
+        height: 38px;
+        width: root.width;
+        background: Palette.alternate-background;
+        z: 20;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 8px;
+            spacing: 8px;
+            Text {
+                text: root.banner;
+                color: root.banner-error ? Theme.danger : Theme.text;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: "Dismiss";
+                clicked => { root.dismiss-banner(); }
+            }
+        }
+    }
+
+    // =====================================================================================================
+    // First run
+    // =====================================================================================================
+
+    if root.screen > 0: Rectangle {
+        VerticalLayout {
+            alignment: center;
+            padding: 32px;
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    width: min(560px, root.width - 64px);
+                    spacing: 16px;
+
+                    // ---- 1 welcome
+                    if root.screen == 1: VerticalLayout {
+                        spacing: 16px;
+                        Image {
+                            source: @image-url("../assets/icon.png");
+                            width: 72px;
+                            height: 72px;
+                            horizontal-alignment: left;
+                        }
+                        Heading { text: "Welcome to Hush"; }
+                        Body { text: "Your clipboard and passwords, shared between your own devices. No server, no account."; }
+                        Card {
+                            height: 116px;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 6px;
+                                Text { text: "This is my first device"; color: Theme.text; font-size: 16px; font-weight: 700; }
+                                Body { text: "Create a new identity. You will get 24 recovery words to write down."; }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    Button {
+                                        text: "Create identity";
+                                        primary: true;
+                                        clicked => { root.start-create(); }
+                                        changed absolute-position => {
+                                            root.t-create-x = self.absolute-position.x + self.width / 2;
+                                            root.t-create-y = self.absolute-position.y + self.height / 2;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Card {
+                            height: 116px;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 6px;
+                                Text { text: "I already use Hush on another device"; color: Theme.text; font-size: 16px; font-weight: 700; }
+                                Body { text: "Join your existing network. The other device must approve this one."; }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    Button {
+                                        text: "Join my other devices";
+                                        clicked => { root.start-join(); }
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button {
+                                text: "I lost all my devices";
+                                clicked => { root.start-restore(); }
+                            }
+                        }
+                    }
+
+                    // ---- 2 create intro
+                    if root.screen == 2: VerticalLayout {
+                        spacing: 16px;
+                        Heading { text: "Create your identity"; }
+                        Body { text: "Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."; }
+                        Body { text: "Have a pen and paper ready. Do not take a screenshot or save them on this computer."; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Button { text: "Back"; clicked => { root.back(); } }
+                            Button {
+                                text: root.busy ? "Creating…" : "Show my recovery words";
+                                primary: true;
+                                enabled: !root.busy;
+                                clicked => { root.show-phrase(); }
+                            }
+                        }
+                    }
+
+                    // ---- 3 the recovery words (shown once)
+                    if root.screen == 3: VerticalLayout {
+                        spacing: 12px;
+                        Heading { text: "Write down your recovery words"; font-size: 24px; }
+                        Rectangle {
+                            background: Palette.alternate-background;
+                            border-radius: 8px;
+                            height: 58px;
+                            Text {
+                                x: 12px;
+                                width: parent.width - 24px;
+                                text: "This is the only time they are shown. Anyone with these words can rebuild your identity, so keep your copy somewhere safe, private and offline.";
+                                color: Theme.text;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Card {
+                            height: 244px;
+                            for w[i] in root.words: Rectangle {
+                                x: 14px + Math.mod(i, 4) * 133px;
+                                y: 12px + Math.floor(i / 4) * 37px;
+                                width: 127px;
+                                height: 31px;
+                                border-radius: 6px;
+                                background: Theme.hover;
+                                HorizontalLayout {
+                                    padding-left: 8px;
+                                    spacing: 6px;
+                                    Text { text: w.n; color: Theme.sub; font-size: 11px; vertical-alignment: center; width: 18px; }
+                                    Text { text: w.w; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Button {
+                                text: "Save to file…";
+                                clicked => { root.save-phrase(); }
+                            }
+                            Text {
+                                text: "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick.";
+                                color: Theme.sub;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                        CheckBox {
+                            text: "I wrote all 24 words down, or saved them somewhere safe";
+                            checked <=> root.wrote-down;
+                            changed absolute-position => {
+                                root.t-wrote-x = self.absolute-position.x + 12px;
+                                root.t-wrote-y = self.absolute-position.y + self.height / 2;
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button {
+                                text: "Continue";
+                                primary: true;
+                                enabled: root.wrote-down;
+                                clicked => { root.finish-create(); }
+                                changed absolute-position => {
+                                    root.t-continue-x = self.absolute-position.x + self.width / 2;
+                                    root.t-continue-y = self.absolute-position.y + self.height / 2;
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- 4 join: choose
+                    if root.screen == 4: VerticalLayout {
+                        spacing: 12px;
+                        Heading { text: "Join your other devices"; }
+                        Body { text: "Pick a device on this network, or enter its address. You will then see a code to check on that device."; }
+                        Card {
+                            height: 190px;
+                            if root.found.length == 0: Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Looking for devices on this network…";
+                                color: Theme.sub;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            ListView {
+                                width: parent.width;
+                                height: parent.height;
+                                for f[i] in root.found: Rectangle {
+                                    height: 56px;
+                                    background: fa.has-hover ? Theme.hover : transparent;
+                                    VerticalLayout {
+                                        padding-left: 16px;
+                                        padding-right: 16px;
+                                        alignment: center;
+                                        Text { text: f.name; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                                        Text { text: f.detail; color: Theme.sub; font-size: 12px; overflow: elide; }
+                                    }
+                                    fa := TouchArea { clicked => { root.join-selected(i); } }
+                                }
+                            }
+                        }
+                        Text { text: "Or enter an address (another network, or over a VPN such as Tailscale)"; color: Theme.sub; font-size: 12px; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            LineEdit {
+                                text <=> root.manual-address;
+                                placeholder-text: "192.168.1.10:4433";
+                                horizontal-stretch: 1;
+                                accepted(t) => { root.join-address(t); }
+                            }
+                            Button {
+                                text: "Join";
+                                primary: true;
+                                enabled: root.manual-address != "" && !root.busy;
+                                clicked => { root.join-address(root.manual-address); }
+                            }
+                        }
+                        if root.join-error != "": Text { text: root.join-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button { text: "Back"; clicked => { root.back(); } }
+                        }
+                    }
+
+                    // ---- 5 join: waiting or failed
+                    if root.screen == 5 && !root.join-failed: VerticalLayout {
+                        spacing: 14px;
+                        Heading { text: "Approve this on your other device"; }
+                        Body { text: "Check that the other device shows exactly this code, then approve it there."; }
+                        Card {
+                            height: 120px;
+                            Text {
+                                text: root.join-code;
+                                color: Theme.accent;
+                                font-size: 56px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Body { text: "On that device open Hush, go to Devices and approve this request only if the code is identical. If it is different, deny it: something is between the two devices."; }
+                        Text { text: "Waiting for approval…"; color: Theme.sub; font-size: 13px; }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button { text: "Cancel"; clicked => { root.cancel-join(); } }
+                        }
+                    }
+                    if root.screen == 5 && root.join-failed: VerticalLayout {
+                        spacing: 14px;
+                        Heading { text: "This device was not added"; }
+                        Body { text: root.join-failed-text; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Button { text: "Back"; clicked => { root.back(); } }
+                            Button { text: "Try again"; primary: true; clicked => { root.try-again(); } }
+                        }
+                    }
+
+                    // ---- 6 restore
+                    if root.screen == 6: VerticalLayout {
+                        spacing: 12px;
+                        Heading { text: "Restore from your recovery words"; font-size: 24px; }
+                        Body { text: "Enter the 24 words you wrote down when you created your identity. This brings back your identity, not your passwords: after this you can import a backup."; }
+                        TextEdit {
+                            text <=> root.restore-text;
+                            placeholder-text: "word1 word2 word3 …";
+                            height: 150px;
+                            edited(t) => { root.restore-edited(t); }
+                        }
+                        Text {
+                            text: root.restore-status;
+                            color: root.restore-ok ? Theme.ok : Theme.sub;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Button { text: "Back"; clicked => { root.back(); } }
+                            Button {
+                                text: root.busy ? "Restoring…" : "Restore identity";
+                                primary: true;
+                                enabled: root.restore-ok && !root.busy;
+                                clicked => { root.do-restore(); }
+                            }
+                        }
+                    }
+
+                    // ---- 7 restore done
+                    if root.screen == 7: VerticalLayout {
+                        spacing: 14px;
+                        Heading { text: "Identity restored"; }
+                        Body { text: "Your passwords are not on this device yet. If you made a backup with Export backup, import it now. If your other devices are still around, join them instead and everything syncs."; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Button { text: "Import a backup…"; primary: true; clicked => { root.restore-import-backup(); } }
+                            Button { text: "Continue"; clicked => { root.restore-finish(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =====================================================================================================
+    // The app
+    // =====================================================================================================
+
+    if root.screen == 0: HorizontalLayout {
+        padding-top: root.banner != "" ? 38px : 0px;
+
+        // ---- sidebar
+        Rectangle {
+            width: 220px;
+            // the sidebar has no fill: it is the window background
+            VerticalLayout {
+                padding: 16px;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    padding-bottom: 14px;
+                    Image { source: @image-url("../assets/icon.png"); width: 34px; height: 34px; }
+                    Text { text: "Hush"; color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+                }
+                NavItem { text: "Clips"; active: root.page == 0; clicked => { root.page = 0; root.goto(0); } }
+                NavItem { text: "Passwords"; active: root.page == 1; clicked => { root.page = 1; root.goto(1); } }
+                NavItem { text: "Devices"; active: root.page == 2; count: root.pending.length; clicked => { root.page = 2; root.goto(2); } }
+                NavItem { text: "Settings"; active: root.page == 3; clicked => { root.page = 3; root.goto(3); } }
+                Rectangle { vertical-stretch: 1; }
+                Text { text: root.service-text; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+
+        // ---- pages
+        Rectangle {
+            horizontal-stretch: 1;
+
+            // ---- clips
+            if root.page == 0: VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Heading { text: "Clips"; horizontal-stretch: 1; }
+                    Button { text: "Send clipboard"; clicked => { root.send-clipboard(); } }
+                    Button { text: "Send file…"; clicked => { root.send-file(); } }
+                }
+                LineEdit {
+                    text <=> root.clip-search;
+                    placeholder-text: "Search clips";
+                    edited(t) => { root.clip-search-edited(t); }
+                }
+                Card {
+                    vertical-stretch: 1;
+                    if root.clips.length == 0: Text {
+                        width: parent.width - 32px;
+                        x: 16px;
+                        height: parent.height;
+                        text: root.clips-empty;
+                        color: Theme.sub;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    ListView {
+                        width: parent.width;
+                        height: parent.height;
+                        for c[i] in root.clips: Rectangle {
+                            height: 62px;
+                            opacity: c.dim ? 0.5 : 1.0;
+                            HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 12px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    width: 44px;
+                                    alignment: center;
+                                    Badge { text: c.badge; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Text { text: c.title; color: Theme.text; font-size: 15px; overflow: elide; }
+                                    Text { text: c.subtitle; color: Theme.sub; font-size: 12px; overflow: elide; }
+                                }
+                                Text { text: c.state; color: Theme.sub; font-size: 12px; vertical-alignment: center; }
+                                VerticalLayout {
+                                    width: 150px;
+                                    alignment: center;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: end;
+                                        Button { text: c.pinned ? "Unpin" : "Pin"; clicked => { root.clip-pin(i); } }
+                                        Button { text: "Copy"; clicked => { root.clip-copy(i); } }
+                                    }
+                                }
+                            }
+                            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                        }
+                    }
+                }
+            }
+
+            // ---- passwords
+            if root.page == 1: VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Heading { text: "Passwords"; horizontal-stretch: 1; }
+                    Button { text: "Add login"; primary: true; clicked => { root.login-add(); } }
+                    Button { text: "Import CSV…"; clicked => { root.import-csv(); } }
+                    Button { text: "Import backup…"; clicked => { root.import-backup(); } }
+                    Button { text: "Export backup…"; clicked => { root.export-backup(); } }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        width: 330px;
+                        spacing: 8px;
+                        LineEdit {
+                            text <=> root.login-search;
+                            placeholder-text: "Search logins";
+                            edited(t) => { root.login-search-edited(t); }
+                        }
+                        Card {
+                            vertical-stretch: 1;
+                            if root.logins.length == 0: Text {
+                                width: parent.width - 32px;
+                                x: 16px;
+                                height: parent.height;
+                                text: root.logins-empty;
+                                color: Theme.sub;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            ListView {
+                                width: parent.width;
+                                height: parent.height;
+                                for l[i] in root.logins: Rectangle {
+                                    height: 56px;
+                                    background: i == root.login-selected ? Theme.selected : (la.has-hover ? Theme.hover : transparent);
+                                    VerticalLayout {
+                                        padding-left: 16px;
+                                        padding-right: 12px;
+                                        alignment: center;
+                                        Text { text: l.title; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                                        Text { text: l.subtitle; color: Theme.sub; font-size: 12px; overflow: elide; }
+                                    }
+                                    la := TouchArea { clicked => { root.login-select(i); } }
+                                }
+                            }
+                        }
+                    }
+                    Card {
+                        horizontal-stretch: 1;
+                        if root.login-selected < 0: Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "Select a login to see it, or add one.";
+                            color: Theme.sub;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        if root.login-selected >= 0: VerticalLayout {
+                            padding: 20px;
+                            spacing: 12px;
+                            alignment: start;
+                            Text { text: root.detail-title; color: Theme.text; font-size: 22px; font-weight: 700; overflow: elide; }
+                            Field {
+                                label: "Username";
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: root.detail-user; color: Theme.text; font-size: 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                    Button { text: "Copy"; clicked => { root.detail-copy-user(); } }
+                                }
+                            }
+                            Field {
+                                label: "Password";
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: root.detail-pass; color: Theme.text; font-size: 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                    Button { text: root.detail-revealed ? "Hide" : "Reveal"; clicked => { root.detail-reveal(); } }
+                                    Button { text: "Copy"; clicked => { root.detail-copy-pass(); } }
+                                }
+                            }
+                            Field {
+                                label: "Website";
+                                Text { text: root.detail-url; color: Theme.text; font-size: 15px; overflow: elide; }
+                            }
+                            if root.detail-notes != "": Field {
+                                label: "Notes";
+                                Text { text: root.detail-notes; color: Theme.text; font-size: 14px; wrap: word-wrap; }
+                            }
+                            Text { text: "A copied password is removed from the clipboard after 30 seconds."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Button { text: "Edit"; clicked => { root.detail-edit(); } }
+                                Button { text: "Delete"; clicked => { root.detail-delete(); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- devices
+            if root.page == 2: VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Heading { text: "Devices"; }
+                if root.pending.length > 0: VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Waiting for your approval"; color: Theme.text; font-size: 16px; font-weight: 700; }
+                    for p[i] in root.pending: Rectangle {
+                        height: 96px;
+                        background: Palette.alternate-background;
+                        border-width: 1px;
+                        border-color: Theme.accent;
+                        border-radius: 12px;
+                        HorizontalLayout {
+                            padding: 16px;
+                            spacing: 16px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text { text: p.name + " wants to join"; color: Theme.text; font-size: 16px; font-weight: 600; overflow: elide; }
+                                Text { text: "Approve only if that device shows exactly this code."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                            }
+                            Text { text: p.code; color: Theme.accent; font-size: 34px; font-weight: 700; vertical-alignment: center; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                Button {
+                                    text: "Approve";
+                                    primary: true;
+                                    clicked => { root.approve(i); }
+                                    changed absolute-position => {
+                                        if i == 0 {
+                                            root.t-approve-x = self.absolute-position.x + self.width / 2;
+                                            root.t-approve-y = self.absolute-position.y + self.height / 2;
+                                        }
+                                    }
+                                }
+                                Button { text: "Deny"; clicked => { root.deny(i); } }
+                            }
+                        }
+                    }
+                }
+                Text { text: "Your devices"; color: Theme.text; font-size: 16px; font-weight: 700; }
+                Card {
+                    vertical-stretch: 1;
+                    ListView {
+                        width: parent.width;
+                        height: parent.height;
+                        for d[i] in root.devices: Rectangle {
+                            height: 62px;
+                            HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 12px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    width: 10px;
+                                    alignment: center;
+                                    Rectangle { width: 10px; height: 10px; border-radius: 5px; background: d.online ? Theme.ok : Theme.sub; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Text { text: d.name; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                                    Text { text: d.state + " · " + d.detail; color: Theme.sub; font-size: 12px; overflow: elide; }
+                                }
+                                if !d.this-device: VerticalLayout {
+                                    width: 90px;
+                                    alignment: center;
+                                    Button { text: "Remove"; clicked => { root.remove-device(i); } }
+                                }
+                            }
+                            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                        }
+                    }
+                }
+                Body { text: "To add a device, install Hush on it and choose \"Join my other devices\". It will show a code here for you to approve."; }
+            }
+
+            // ---- settings
+            if root.page == 3: VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                alignment: start;
+                Heading { text: "Settings"; }
+                Card {
+                    height: 76px;
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: "Pause recording copies"; color: Theme.text; font-size: 15px; font-weight: 600; }
+                            Text { text: "While paused, nothing you copy on this device is recorded or sent."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                        }
+                        Switch { checked <=> root.paused; toggled => { root.pause-toggled(self.checked); } }
+                    }
+                }
+                Card {
+                    height: 76px;
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: "Start Hush when I sign in to Windows"; color: Theme.text; font-size: 15px; font-weight: 600; }
+                            Text { text: "Hush then starts in the tray and keeps your devices in sync."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                        }
+                        Switch { checked <=> root.autostart; toggled => { root.autostart-toggled(self.checked); } }
+                    }
+                }
+                Card {
+                    height: 150px;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        Text { text: "Shortcuts"; color: Theme.text; font-size: 15px; font-weight: 600; }
+                        Text { text: root.hotkeys; color: Theme.text; font-size: 14px; wrap: word-wrap; }
+                        Text { text: "The shortcuts are fixed in this version."; color: Theme.sub; font-size: 12px; }
+                    }
+                }
+                Text { text: root.version; color: Theme.sub; font-size: 12px; }
+            }
+        }
+    }
+
+    // =====================================================================================================
+    // Sheets (modal)
+    // =====================================================================================================
+
+    if root.screen == 0 && root.sheet != 0: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        z: 10;
+        background: #000000a0;
+        TouchArea { }
+        Rectangle {
+            width: min(520px, root.width - 48px);
+            height: root.sheet == 1 ? 560px : (root.sheet == 2 ? 300px : (root.sheet == 3 ? 360px : 330px));
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Palette.alternate-background;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.line;
+
+            // login form
+            if root.sheet == 1: VerticalLayout {
+                padding: 20px;
+                spacing: 8px;
+                Text { text: root.form-heading; color: Theme.text; font-size: 20px; font-weight: 700; }
+                Field { label: "Name"; LineEdit { text <=> root.form-title; placeholder-text: "GitHub"; } }
+                Field { label: "Website"; LineEdit { text <=> root.form-url; placeholder-text: "https://github.com"; } }
+                Field { label: "Username"; LineEdit { text <=> root.form-user; placeholder-text: "you@example.com"; } }
+                Field {
+                    label: "Password";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit {
+                            text <=> root.form-pass;
+                            input-type: root.form-show-pass ? InputType.text : InputType.password;
+                            horizontal-stretch: 1;
+                        }
+                        Button { text: root.form-show-pass ? "Hide" : "Show"; clicked => { root.form-show-pass = !root.form-show-pass; } }
+                    }
+                }
+                Field { label: "Notes"; TextEdit { text <=> root.form-notes; height: 70px; } }
+                if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
+                    Button { text: "Save"; primary: true; clicked => { root.form-save(); } }
+                }
+            }
+
+            // confirm
+            if root.sheet == 2: VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text { text: root.confirm-title; color: Theme.text; font-size: 20px; font-weight: 700; wrap: word-wrap; }
+                Text { text: root.confirm-text; color: Theme.sub; font-size: 14px; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
+                    Button { text: root.confirm-button; primary: true; clicked => { root.confirm-sheet(); } }
+                }
+            }
+
+            // export backup
+            if root.sheet == 3: VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Text { text: "Export an encrypted backup"; color: Theme.text; font-size: 20px; font-weight: 700; }
+                Text { text: "The backup holds all your passwords, encrypted with a passphrase you choose. You need this file and your 24 recovery words to restore after losing every device. Store the file somewhere safe."; color: Theme.sub; font-size: 13px; wrap: word-wrap; }
+                Field { label: "Passphrase"; LineEdit { text <=> root.export-pass1; input-type: InputType.password; } }
+                Field { label: "Repeat the passphrase"; LineEdit { text <=> root.export-pass2; input-type: InputType.password; } }
+                if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
+                    Button { text: "Choose where to save…"; primary: true; clicked => { root.export-run(); } }
+                }
+            }
+
+            // import backup
+            if root.sheet == 4: VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Text { text: "Import a backup"; color: Theme.text; font-size: 20px; font-weight: 700; }
+                Text { text: "File: " + root.backup-file; color: Theme.sub; font-size: 13px; overflow: elide; }
+                Field { label: "Backup passphrase"; LineEdit { text <=> root.backup-pass; input-type: InputType.password; } }
+                if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
+                    Button { text: "Import"; primary: true; clicked => { root.backup-run(); } }
+                }
+            }
+        }
+    }
+}

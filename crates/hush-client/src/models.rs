@@ -100,3 +100,28 @@ impl std::fmt::Debug for ClipContent {
         f.debug_struct("ClipContent").field("mime", &self.mime).field("bytes", &self.data.len()).finish_non_exhaustive()
     }
 }
+
+/// One device of this identity (`devices`): `this` is the device the daemon runs on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    pub name: String,
+    pub key: String,
+    #[serde(default)]
+    pub issued_ms: u64,
+    #[serde(default)]
+    pub this: bool,
+}
+
+/// A Hush device seen on the local network (`discovered`). `net` is empty when it has no identity yet;
+/// `ours` is true when it belongs to the same identity as the daemon asking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Discovered {
+    pub name: String,
+    pub key: String,
+    #[serde(default)]
+    pub net: String,
+    #[serde(default)]
+    pub addrs: Vec<String>,
+    #[serde(default)]
+    pub ours: bool,
+}

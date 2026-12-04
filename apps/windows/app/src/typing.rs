@@ -22,10 +22,11 @@ pub fn probe() -> u32 {
 }
 
 /// A single key tap as the user's own keyboard would produce it (not marked as ours).
-pub fn tap_as_user(vk: u16) {
-    send(&[key(vk, 0, 0, 0)]);
+/// Returns how many of the two events the system accepted.
+pub fn tap_as_user(vk: u16) -> u32 {
+    let a = send(&[key(vk, 0, 0, 0)]);
     std::thread::sleep(std::time::Duration::from_millis(15));
-    send(&[key(vk, 0, KEYEVENTF_KEYUP, 0)]);
+    a + send(&[key(vk, 0, KEYEVENTF_KEYUP, 0)])
 }
 
 /// A printable character as the user would type it (a unicode key event not marked as ours).

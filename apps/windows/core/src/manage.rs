@@ -1,0 +1,444 @@
+//! Pure logic for the management window's lists and forms: discovered devices, the device list, password
+//! entry validation, backup passphrases, the hotkey table. No OS calls, so it is tested on every platform.
+
+use crate::display;
+use hush_client::models::{ClipSummary, Device, Discovered, EntrySummary, Peer};
+use std::net::{IpAddr, SocketAddr};
+
+pub const DEFAULT_PORT: u16 = 4433;
+
+// ---- joining: what to offer ---------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Candidate {
+    pub name: String,
+    pub key: String,
+    /// First reachable-looking address (the daemon tries every advertised address when joining).
+    pub address: String,
+    pub detail: String,
+}
+
+/// Devices worth offering as "join this one": they already belong to a network (only such a device can approve
+/// us), and are not this device itself.
+pub fn candidates(found: &[Discovered], own_key: &str) -> Vec<Candidate> {
+    let mut v: Vec<Candidate> = found
+        .iter()
+        .filter(|d| !d.net.is_empty() && d.key != own_key)
+        .map(|d| Candidate {
+            name: d.name.clone(),
+            key: d.key.clone(),
+            address: d.addrs.first().cloned().unwrap_or_default(),
+            detail: format!("{} · {}", short_key(&d.key), if d.addrs.is_empty() { "no address".to_owned() } else { d.addrs.join(", ") }),
+        })
+        .collect();
+    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.key.cmp(&b.key)));
+    v
+}
+
+pub fn short_key(key: &str) -> String {
+    key.chars().take(8).collect()
+}
+
+/// Parse what the user typed as the address of another device: `192.168.1.10`, `192.168.1.10:4433`,
+/// `[fe80::1]:4433`. A bare IP gets the default port.
+pub fn parse_address(text: &str) -> Result<String, &'static str> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Err("Enter the other device's address, for example 192.168.1.10:4433.");
+    }
+    if let Ok(sa) = t.parse::<SocketAddr>() {
+        return Ok(sa.to_string());
+    }
+    if let Ok(ip) = t.trim_matches(['[', ']']).parse::<IpAddr>() {
+        return Ok(SocketAddr::new(ip, DEFAULT_PORT).to_string());
+    }
+    Err("That does not look like an address. Use an IP address and port, for example 192.168.1.10:4433.")
+}
+
+// ---- devices -------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceRow {
+    pub key: String,
+    pub name: String,
+    pub detail: String,
+    pub state: String,
+    pub this_device: bool,
+    pub online: bool,
+}
+
+/// Merge the identity's certificates (`devices`) with live connection state (`peers`).
+pub fn device_rows(devices: &[Device], peers: &[Peer]) -> Vec<DeviceRow> {
+    let mut rows: Vec<DeviceRow> = devices
+        .iter()
+        .map(|d| {
+            let online = d.this || peers.iter().any(|p| p.key == d.key && p.connected);
+            DeviceRow {
+                key: d.key.clone(),
+                name: d.name.clone(),
+                detail: short_key(&d.key),
+                state: if d.this { "This device".to_owned() } else if online { "Connected".to_owned() } else { "Offline".to_owned() },
+                this_device: d.this,
+                online,
+            }
+        })
+        .collect();
+    // This device first, then the others by name.
+    rows.sort_by(|a, b| b.this_device.cmp(&a.this_device).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    rows
+}
+
+/// What removing a device does, and does not do. Shown before the user confirms.
+pub fn removal_text(name: &str) -> String {
+    format!(
+        "Your other devices will stop trusting {name}, and new passwords will use a new key that {name} never receives.\n\n\
+         It keeps everything it already had: passwords and clips that were synced to it before now stay readable on it. \
+         If it was lost or stolen, also change the passwords that mattered."
+    )
+}
+
+// ---- passwords: the add/edit form ----------------------------------------------------------------
+
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct EntryForm {
+    pub title: String,
+    pub url: String,
+    pub username: String,
+    pub password: String,
+    pub notes: String,
+}
+
+impl std::fmt::Debug for EntryForm {
+    // Never print the password.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EntryForm").field("title", &self.title).finish_non_exhaustive()
+    }
+}
+
+impl EntryForm {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.title.trim().is_empty() {
+            return Err("Give the login a name.");
+        }
+        if self.password.is_empty() {
+            return Err("Enter a password.");
+        }
+        Ok(())
+    }
+}
+
+// ---- backups -------------------------------------------------------------------------------------
+
+pub const MIN_BACKUP_PASSPHRASE: usize = 8;
+
+/// An export passphrase must be typed twice and be long enough to be worth having.
+pub fn backup_passphrase(first: &str, second: &str) -> Result<(), &'static str> {
+    if first.is_empty() {
+        return Err("Choose a passphrase for the backup.");
+    }
+    if first.chars().count() < MIN_BACKUP_PASSPHRASE {
+        return Err("Use at least 8 characters.");
+    }
+    if first != second {
+        return Err("The two entries are different.");
+    }
+    Ok(())
+}
+
+pub fn backup_file_name(date: &str) -> String {
+    format!("hush-backup-{date}.hush")
+}
+
+/// Shown after a CSV import: the file holds every password in plain text.
+pub fn csv_reminder(count: usize, file: &str) -> String {
+    format!("Imported {count} logins. The file {file} holds all your passwords in plain text: delete it now.")
+}
+
+// ---- lists ---------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClipRow {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub badge: &'static str,
+    /// Right-hand state label: empty when the content is here.
+    pub state: &'static str,
+    pub dim: bool,
+    pub pinned: bool,
+}
+
+/// The clips list as the window shows it: filtered by the search box, newest first (the daemon's order).
+pub fn clip_rows(clips: &[ClipSummary], query: &str, now_ms: u64) -> Vec<ClipRow> {
+    display::filter_clips(clips, query)
+        .iter()
+        .map(|c| {
+            let st = display::state(c);
+            ClipRow {
+                id: c.id.clone(),
+                title: display::title(c),
+                subtitle: display::subtitle(c, now_ms),
+                badge: match display::kind(&c.mime) {
+                    display::Kind::Text => "TXT",
+                    display::Kind::Image => "IMG",
+                    display::Kind::File => "FILE",
+                },
+                state: match st {
+                    display::ClipState::Ready => "",
+                    display::ClipState::OnDemand => "On demand",
+                    display::ClipState::DeviceOffline => "Device offline",
+                },
+                dim: st == display::ClipState::DeviceOffline,
+                pinned: c.pinned,
+            }
+        })
+        .collect()
+}
+
+pub fn clips_empty_text(total: usize, query: &str) -> &'static str {
+    if total > 0 && !query.trim().is_empty() {
+        "No clips match your search."
+    } else {
+        "Nothing was copied on your devices in the last 24 hours. Copy something and it shows up here."
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoginRow {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+}
+
+pub fn login_rows(entries: &[EntrySummary], query: &str) -> Vec<LoginRow> {
+    display::filter_entries(entries, query)
+        .into_iter()
+        .map(|e| {
+            let host = display::context::host(&e.url);
+            let subtitle = match (e.username.is_empty(), host.is_empty()) {
+                (false, false) => format!("{} · {host}", e.username),
+                (false, true) => e.username.clone(),
+                (true, false) => host,
+                (true, true) => String::new(),
+            };
+            LoginRow { id: e.id, title: if e.title.is_empty() { "(no name)".to_owned() } else { e.title }, subtitle }
+        })
+        .collect()
+}
+
+pub fn logins_empty_text(total: usize, query: &str) -> &'static str {
+    if total > 0 && !query.trim().is_empty() {
+        "No logins match your search."
+    } else {
+        "No logins yet. Add one, or import a CSV from Apple Passwords or another password manager."
+    }
+}
+
+// ---- files ---------------------------------------------------------------------------------------
+
+/// The MIME type to announce for a file chosen in the file dialog.
+pub fn mime_for_name(name: &str) -> &'static str {
+    match name.rsplit('.').next().map(str::to_ascii_lowercase).as_deref() {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        Some("tif") | Some("tiff") => "image/tiff",
+        Some("pdf") => "application/pdf",
+        Some("txt") | Some("md") | Some("log") => "text/plain",
+        Some("json") => "application/json",
+        Some("zip") => "application/zip",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Largest file the window sends (the daemon's own limit is the same default).
+pub const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
+
+/// `YYYY-MM-DD` (UTC) for a Unix time in milliseconds. Used in the backup file name.
+pub fn date_ymd(unix_ms: u64) -> String {
+    // Howard Hinnant's civil-from-days algorithm.
+    let days = (unix_ms / 86_400_000) as i64;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+// ---- settings ------------------------------------------------------------------------------------
+
+/// The global shortcuts, as shown in Settings. They are fixed in this version.
+pub const HOTKEYS: [(&str, &str); 3] = [
+    ("Paste the newest clip from another device", "Ctrl+Alt+V"),
+    ("Open the clips picker", "Ctrl+Alt+Shift+V"),
+    ("Open the passwords picker", "Ctrl+Alt+P"),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(name: &str, key: &str, net: &str, addrs: &[&str]) -> Discovered {
+        Discovered { name: name.into(), key: key.into(), net: net.into(), addrs: addrs.iter().map(|s| s.to_string()).collect(), ours: false }
+    }
+
+    #[test]
+    fn only_devices_that_can_approve_us_are_offered() {
+        let list = vec![
+            found("iPad", "bb22bb22bb22", "n1", &["192.168.1.9:4433"]),
+            found("MacBook Pro", "aa11aa11aa11", "n1", &["192.168.1.2:4433", "10.0.0.2:4433"]),
+            found("New phone", "cc33cc33cc33", "", &["192.168.1.7:4433"]), // no identity yet: cannot approve
+            found("This PC", "dd44dd44dd44", "n1", &["192.168.1.3:4433"]),
+        ];
+        let c = candidates(&list, "dd44dd44dd44");
+        assert_eq!(c.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["iPad", "MacBook Pro"], "sorted, without ourselves or identity-less devices");
+        assert_eq!(c[1].address, "192.168.1.2:4433");
+        assert!(c[1].detail.contains("aa11aa11") && c[1].detail.contains("10.0.0.2:4433"));
+    }
+
+    #[test]
+    fn a_device_without_addresses_is_still_listed_but_says_so() {
+        let c = candidates(&[found("Ghost", "ee", "n1", &[])], "me");
+        assert_eq!(c.len(), 1);
+        assert!(c[0].detail.contains("no address"));
+    }
+
+    #[test]
+    fn addresses_are_parsed_forgivingly() {
+        assert_eq!(parse_address(" 192.168.1.10:4433 ").unwrap(), "192.168.1.10:4433");
+        assert_eq!(parse_address("192.168.1.10").unwrap(), "192.168.1.10:4433", "a bare IP gets the default port");
+        assert_eq!(parse_address("100.64.0.7:9000").unwrap(), "100.64.0.7:9000");
+        assert_eq!(parse_address("[::1]:4433").unwrap(), "[::1]:4433");
+        assert_eq!(parse_address("[::1]").unwrap(), "[::1]:4433");
+        assert!(parse_address("").is_err());
+        assert!(parse_address("my-laptop").is_err(), "names are chosen from the list, not typed");
+        assert!(parse_address("192.168.1.10:99999").is_err());
+    }
+
+    fn dev(name: &str, key: &str, this: bool) -> Device {
+        Device { name: name.into(), key: key.into(), issued_ms: 0, this }
+    }
+
+    fn peer(name: &str, key: &str, connected: bool) -> Peer {
+        Peer { name: name.into(), key: key.into(), connected, addrs: vec![] }
+    }
+
+    #[test]
+    fn devices_show_connection_state_and_this_device_comes_first() {
+        let devices = vec![dev("iPad", "bb", false), dev("MacBook Pro", "aa", true), dev("Pixel 9", "cc", false)];
+        let peers = vec![peer("iPad", "bb", true), peer("Pixel 9", "cc", false)];
+        let rows = device_rows(&devices, &peers);
+        assert_eq!(rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["MacBook Pro", "iPad", "Pixel 9"]);
+        assert_eq!(rows[0].state, "This device");
+        assert_eq!((rows[1].state.as_str(), rows[1].online), ("Connected", true));
+        assert_eq!((rows[2].state.as_str(), rows[2].online), ("Offline", false));
+    }
+
+    #[test]
+    fn removal_says_what_it_does_not_do() {
+        let t = removal_text("iPad");
+        assert!(t.contains("stop trusting iPad") && t.contains("new key"));
+        assert!(t.contains("keeps everything it already had"), "the limit of removal must be stated");
+    }
+
+    #[test]
+    fn the_entry_form_needs_a_name_and_a_password() {
+        let mut f = EntryForm { title: "  ".into(), password: "pw".into(), ..Default::default() };
+        assert!(f.validate().is_err());
+        f.title = "GitHub".into();
+        assert!(f.validate().is_ok());
+        f.password.clear();
+        assert!(f.validate().is_err());
+        assert!(!format!("{:?}", EntryForm { password: "hunter2".into(), ..Default::default() }).contains("hunter2"));
+    }
+
+    #[test]
+    fn backup_passphrases_are_checked() {
+        assert!(backup_passphrase("", "").is_err());
+        assert!(backup_passphrase("short", "short").is_err());
+        assert!(backup_passphrase("long enough pass", "long enough pasz").is_err());
+        assert!(backup_passphrase("long enough pass", "long enough pass").is_ok());
+        assert!(backup_passphrase("zażółć gęślą", "zażółć gęślą").is_ok(), "length counts characters, not bytes");
+    }
+
+    #[test]
+    fn messages_for_files() {
+        assert_eq!(backup_file_name("2026-12-04"), "hush-backup-2026-12-04.hush");
+        assert!(csv_reminder(6, "passwords.csv").contains("delete it now"));
+    }
+
+    fn clip(id: &str, mime: &str, cached: bool, online: bool, snippet: Option<&str>) -> ClipSummary {
+        ClipSummary {
+            id: id.into(),
+            origin: "o".into(),
+            origin_name: "iPad".into(),
+            created_ms: 1_000,
+            mime: mime.into(),
+            size: 2048,
+            name: None,
+            secret: false,
+            snippet: snippet.map(str::to_owned),
+            cached,
+            pinned: false,
+            online,
+        }
+    }
+
+    #[test]
+    fn clip_rows_carry_state_badge_and_dimming() {
+        let clips = vec![
+            clip("a", "text/plain", true, true, Some("https://example.com/pricing")),
+            clip("b", "image/png", false, true, None),
+            clip("c", "application/pdf", false, false, None),
+        ];
+        let rows = clip_rows(&clips, "", 61_000);
+        assert_eq!(rows.iter().map(|r| (r.badge, r.state, r.dim)).collect::<Vec<_>>(), vec![("TXT", "", false), ("IMG", "On demand", false), ("FILE", "Device offline", true)]);
+        assert_eq!(rows[0].title, "https://example.com/pricing");
+        assert!(rows[0].subtitle.starts_with("iPad · 1 min ago"));
+        assert_eq!(clip_rows(&clips, "pricing", 0).len(), 1, "search filters");
+        assert_eq!(clips_empty_text(3, "zzz"), "No clips match your search.");
+        assert!(clips_empty_text(0, "").contains("last 24 hours"));
+    }
+
+    #[test]
+    fn login_rows_show_username_and_site() {
+        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into() };
+        let rows = login_rows(&[e("1", "GitHub", "https://github.com/login", "alex"), e("2", "", "", ""), e("3", "Bank", "", "me")], "");
+        assert_eq!(rows[0].subtitle, "alex · github.com");
+        assert_eq!(rows[1].title, "(no name)");
+        assert_eq!(rows[2].subtitle, "me");
+        assert_eq!(login_rows(&[e("1", "GitHub", "https://github.com", "alex")], "bank").len(), 0);
+        assert!(logins_empty_text(0, "").contains("Add one"));
+    }
+
+    #[test]
+    fn mime_types_by_extension() {
+        assert_eq!(mime_for_name("Photo.JPG"), "image/jpeg");
+        assert_eq!(mime_for_name("report.pdf"), "application/pdf");
+        assert_eq!(mime_for_name("noextension"), "application/octet-stream");
+        assert_eq!(mime_for_name("archive.tar.gz"), "application/octet-stream");
+    }
+
+    #[test]
+    fn dates_are_calendar_correct() {
+        assert_eq!(date_ymd(0), "1970-01-01");
+        assert_eq!(date_ymd(951_782_400_000), "2000-02-29", "a leap day");
+        assert_eq!(date_ymd(1_764_806_400_000), "2025-12-04");
+        assert_eq!(date_ymd(1_798_675_200_000), "2026-12-31");
+        assert_eq!(date_ymd(1_798_761_599_999), "2026-12-31", "the last millisecond of the year");
+        assert_eq!(date_ymd(1_798_761_600_000), "2027-01-01");
+    }
+
+    #[test]
+    fn hotkeys_are_listed() {
+        assert!(HOTKEYS.iter().any(|(_, k)| *k == "Ctrl+Alt+P"));
+    }
+}

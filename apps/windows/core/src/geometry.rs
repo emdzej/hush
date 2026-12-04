@@ -143,12 +143,55 @@ pub fn scaled(logical: Size, dpi: u32) -> Size {
     Size { w: f(logical.w), h: f(logical.h) }
 }
 
+/// Where a normal (framed) window should go so all of it is on the work area: unchanged when it already fits,
+/// otherwise shrunk to the work area less `margin` on each side and centred on it. Never smaller than `min`
+/// (then it is pinned to the work area's top-left so at least the title bar and the start of the content show).
+pub fn fit_window(window: Rect, work: Rect, margin: i32, min: Size) -> Rect {
+    let fits = window.left >= work.left && window.top >= work.top && window.right <= work.right && window.bottom <= work.bottom;
+    if fits {
+        return window;
+    }
+    let w = window.width().min(work.width() - 2 * margin).max(min.w);
+    let h = window.height().min(work.height() - 2 * margin).max(min.h);
+    let left = (work.left + (work.width() - w) / 2).max(work.left);
+    let top = (work.top + (work.height() - h) / 2).max(work.top);
+    Rect::new(left, top, left + w, top + h)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const MON: Rect = Rect::new(0, 0, 1920, 1040); // work area: 40 px taskbar at the bottom
     const SIZE: Size = Size { w: 520, h: 378 };
+
+    #[test]
+    fn a_window_that_fits_is_left_alone() {
+        let w = Rect::new(100, 100, 1116, 819);
+        assert_eq!(fit_window(w, MON, 16, Size { w: 796, h: 599 }), w);
+    }
+
+    #[test]
+    fn a_window_bigger_than_the_screen_is_shrunk_and_centred() {
+        // What the CI runner did: a 1016x719 window on a ~894x590 work area.
+        let work = Rect::new(0, 0, 894, 590);
+        let r = fit_window(Rect::new(0, 0, 1016, 719), work, 8, Size { w: 796, h: 400 });
+        assert_eq!((r.width(), r.height()), (878, 574));
+        assert!(r.left >= 0 && r.top >= 0 && r.right <= 894 && r.bottom <= 590);
+    }
+
+    #[test]
+    fn a_window_partly_off_screen_is_moved_back_on() {
+        let r = fit_window(Rect::new(1500, 900, 2516, 1619), MON, 16, Size { w: 796, h: 599 });
+        assert_eq!((r.width(), r.height()), (1016, 719));
+        assert!(r.left >= 0 && r.right <= 1920 && r.bottom <= 1040);
+    }
+
+    #[test]
+    fn never_smaller_than_the_minimum() {
+        let r = fit_window(Rect::new(0, 0, 1016, 719), Rect::new(0, 0, 640, 440), 8, Size { w: 796, h: 599 });
+        assert_eq!((r.left, r.top, r.width(), r.height()), (0, 0, 796, 599));
+    }
 
     fn caret(x: i32, y: i32) -> Anchor {
         Anchor { rect: Rect::new(x, y, x, y + 18), kind: AnchorKind::Caret }

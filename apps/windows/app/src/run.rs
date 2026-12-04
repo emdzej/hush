@@ -3,7 +3,7 @@
 use crate::app::{self, Controller};
 use crate::input::InputThread;
 use crate::tray::{self, Snapshot, Tray, TrayAction};
-use crate::{launcher, selftest, util, Picker};
+use crate::{launcher, manage, selftest, uitest, util, MainWindow, Picker};
 use hush_client::Client;
 use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode};
 use std::cell::RefCell;
@@ -22,6 +22,12 @@ pub struct Args {
     pub hold_secs: u64,
     /// Only check that a missing hushd is started, then exit.
     pub launch_test: bool,
+    /// Open the management window at start even if the device already has an identity.
+    pub window: bool,
+    /// Start in the tray without opening the window (what "start with Windows" uses).
+    pub background: bool,
+    /// Drive the management window end to end against fresh daemons (CI).
+    pub uitest: bool,
 }
 
 fn parse_args() -> Args {
@@ -33,12 +39,17 @@ fn parse_args() -> Args {
             "--capturable" => a.capturable = true,
             "--no-tray" => a.no_tray = true,
             "--launch-test" => a.launch_test = true,
+            "--window" => a.window = true,
+            "--background" => a.background = true,
+            "--uitest" => a.uitest = true,
             "--out" => a.out = it.next().map(Into::into),
             "--show" => a.show = it.next(),
             "--hold" => a.hold_secs = it.next().and_then(|v| v.parse().ok()).unwrap_or(3),
             "-h" | "--help" => {
                 println!(
-                    "hush-win [--no-tray] [--capturable] [--show clips|passwords --hold SECS] [--selftest --out DIR]\n\n\
+                    "hush-win [--window] [--background] [--no-tray] [--capturable] [--show clips|passwords --hold SECS]\n\
+                     \x20        [--selftest --out DIR] [--uitest --out DIR]\n\n\
+                     The window opens by itself on first run; --window opens it always, --background never.\n\
                      Hotkeys: Ctrl+Alt+V paste the newest clip from another device, Ctrl+Alt+Shift+V clips picker,\n\
                      Ctrl+Alt+P credentials picker. HUSH_HOME selects the data directory."
                 );
@@ -101,6 +112,19 @@ pub fn main() {
     let shared = controller.shared.clone();
     *shared.notice.lock().unwrap() = None;
     app::install(controller);
+
+    // The management window (first run, clips, passwords, devices, settings). It is created now but only shown
+    // when needed: on first run, from the tray, or with --window.
+    let initial = rt.block_on(client.status()).ok();
+    let main_window = MainWindow::new().expect("create the main window");
+    let failed_hotkeys: Vec<String> = input.failed.iter().map(|k| k.to_string()).collect();
+    manage::install(manage::Manage::new(main_window, client.clone(), rt.handle().clone(), initial.clone(), args.capturable, failed_hotkeys));
+    let needs_setup = initial.as_ref().map(|s| !s.initialized).unwrap_or(true);
+    if args.window || (needs_setup && !args.background && !args.uitest && !args.selftest && args.show.is_none()) {
+        let _ = slint::invoke_from_event_loop(|| {
+            manage::with(|m| m.open());
+        });
+    }
 
     // Creating the native window activates it once; remember who had focus so it can be given back.
     let previous = util::foreground() as usize;
@@ -175,14 +199,26 @@ pub fn main() {
     // Debug aid: open a picker without a hotkey, hold it, quit.
     if let Some(which) = args.show.clone() {
         let hold = args.hold_secs;
+        let sh = shared.clone();
         std::thread::spawn(move || {
-            wait_ready(&shared_hwnd());
+            wait_ready(&sh);
             std::thread::sleep(Duration::from_millis(400));
             app::on_ui(move |c| c.present(if which == "passwords" { hush_win_core::keys::Mode::Passwords } else { hush_win_core::keys::Mode::Clips }));
             std::thread::sleep(Duration::from_secs(hold));
             let _ = slint::invoke_from_event_loop(|| {
                 let _ = slint::quit_event_loop();
             });
+        });
+    }
+
+    if args.uitest {
+        let out = args.out.clone().unwrap_or_else(|| std::path::PathBuf::from("uitest-out"));
+        // The controller lives in a UI-thread thread_local; hand this thread its own Arc.
+        let sh = shared.clone();
+        std::thread::spawn(move || {
+            wait_ready(&sh);
+            let code = uitest::run(out);
+            std::process::exit(code);
         });
     }
 
@@ -197,10 +233,6 @@ pub fn main() {
 
     slint::run_event_loop_until_quit().expect("event loop");
     drop(rt);
-}
-
-fn shared_hwnd() -> Arc<app::Shared> {
-    app::with(|c| c.shared.clone()).expect("controller")
 }
 
 pub fn wait_ready(shared: &Arc<app::Shared>) {
@@ -231,6 +263,8 @@ fn handle_tray_action(a: TrayAction, client: &Client, rt: &tokio::runtime::Handl
         TrayAction::Quit => {
             let _ = slint::quit_event_loop();
         }
+        TrayAction::OpenWindow => manage::on_ui(|m| m.open()),
+        TrayAction::OpenDevices => manage::on_ui(|m| m.open_page(2)),
         TrayAction::CopyClip(id) => {
             rt.spawn(async move {
                 if let Ok(content) = client.clip_content(&id).await {
