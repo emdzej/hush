@@ -73,6 +73,25 @@ A GTK4 app with a tray icon, global shortcuts and the same two pickers: clips an
 
 **What has not:** typing and shortcuts through the Wayland portals compile but have never run, because they need a real session and your approval in a dialog. On Wayland the compositor does not reveal where the caret is, so the picker opens at the top centre of the screen. GNOME and KeePassXC are untested, the tray icon was not checked on screen, and the picker takes focus and gives it back instead of being non-activating as on macOS.
 
-## Windows and Android
+## Windows
 
-Windows runs the engine and the command line today (tested in CI, including local control over a named pipe). The Windows app is being built and tested on Windows machines in CI. The Android app has not been started.
+A Rust and Slint app with a tray icon, global shortcuts (Ctrl+Alt+V pastes the newest remote clip, Ctrl+Alt+Shift+V opens the clips picker, Ctrl+Alt+P the credentials picker) and the same two pickers. The picker opens under the text caret without taking focus, passwords are typed and never go through the clipboard, and anything it copies is kept out of Windows clipboard history.
+
+<div class="shots">
+<figure>
+<img src="/screens/win-clips.png" alt="The Hush clips picker on Windows" />
+<figcaption>The clips picker on Windows, captured by the automated test on a Windows machine in CI.</figcaption>
+</figure>
+<figure>
+<img src="/screens/win-passwords.png" alt="The Hush credentials picker on Windows with masked passwords" />
+<figcaption>The credentials picker. Enter types the password, Tab types username then password.</figcaption>
+</figure>
+</div>
+
+**What has been verified**, on a real Windows machine in GitHub Actions (Windows Server 2025, with Notepad as the target): all three shortcuts register, the picker opens exactly below the caret and never takes focus, choosing a clip pastes it and restores your clipboard, Enter types a password without it touching the clipboard, Tab types username, Tab and password, a password you copy is flagged for clipboard history to skip and is cleared after the timeout, and text, image and file clips go out in the right formats. 56 checks pass. The same test found a real bug along the way: copied passwords were not being cleared, now fixed.
+
+**What has not:** browsers, Electron apps, terminals and elevated windows as targets; display scaling other than 100% and multiple monitors; AltGr layouts and input methods; clicking tray menu items; pasting an image or file into a real app; Windows 10 and ARM; and code signing.
+
+## Android
+
+The Android app has not been started.

@@ -24,7 +24,9 @@ Also in this repository:
 - **Linux app** (`apps/linux`, GTK4): tray, global shortcuts, pickers, typing passwords. Verified in GitHub Actions on X11 (Xvfb + openbox): shortcut, typing, Tab, paste and placement checks all pass. Wayland portal input and shortcuts, Wayland caret placement and GNOME are compile-only; see `apps/linux/README.md`.
 - **iOS app** (`apps/ios`, `crates/hush-ffi`): builds and runs in the iOS Simulator, joined a real Mac with matching codes, synced passwords and fetched clips. The keyboard and AutoFill extensions are built and embedded but not yet used inside other apps; no real-device or iPad run yet.
 
-Not done yet (see [BRIEF.md](BRIEF.md)): the Windows app (in progress) and the Android app, a native Windows key store, a settings UI and configurable hotkeys, concealed-flag detection outside macOS, peer-address gossip, and the post-quantum decision.
+- **Windows app** (`apps/windows`, Slint): tray, hotkeys, caret-anchored non-activating picker, typing passwords, clipboard history exclusion. Verified on a real Windows runner in GitHub Actions (56 checks pass); other target apps, DPI other than 100%, multi-monitor, IMEs and tray clicks are not verified; see `apps/windows/README.md`.
+
+Not done yet (see [BRIEF.md](BRIEF.md)): the Android app, a native Windows key store, a settings UI and configurable hotkeys, concealed-flag detection outside macOS, peer-address gossip, and the post-quantum decision.
 
 ## Try it
 

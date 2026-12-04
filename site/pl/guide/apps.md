@@ -73,6 +73,25 @@ Aplikacja GTK4 z ikoną w zasobniku, globalnymi skrótami i tymi samymi dwoma ok
 
 **Czego nie sprawdzono:** wpisywanie i skróty przez portale Wayland kompilują się, ale nigdy nie działały, bo wymagają prawdziwej sesji i Twojej zgody w oknie dialogowym. W Waylandzie kompozytor nie ujawnia pozycji kursora, więc okno otwiera się na środku u góry ekranu. GNOME i KeePassXC nie były testowane, ikona w zasobniku nie została sprawdzona na ekranie, a okno wyboru zabiera fokus i go oddaje, zamiast być bez aktywacji jak na macOS.
 
-## Windows i Android
+## Windows
 
-Windows uruchamia już silnik i wiersz poleceń (testowane w CI, w tym sterowanie lokalne przez potok nazwany). Aplikacja na Windows jest budowana i testowana na maszynach z Windowsem w CI. Aplikacja na Androida nie została rozpoczęta.
+Aplikacja w Ruście i Slint z ikoną w zasobniku, globalnymi skrótami (Ctrl+Alt+V wkleja najnowszy zdalny element, Ctrl+Alt+Shift+V otwiera wybór ze schowka, Ctrl+Alt+P wybór danych logowania) i tymi samymi dwoma oknami wyboru. Okno otwiera się pod kursorem tekstu bez zabierania fokusu, hasła są wpisywane i nigdy nie przechodzą przez schowek, a wszystko, co aplikacja skopiuje, jest wyłączone z historii schowka Windows.
+
+<div class="shots">
+<figure>
+<img src="/screens/win-clips.png" alt="Okno wyboru ze schowka Hush w Windows" />
+<figcaption>Wybór ze schowka w Windows, zrzut z automatycznego testu na maszynie z Windowsem w CI.</figcaption>
+</figure>
+<figure>
+<img src="/screens/win-passwords.png" alt="Okno wyboru danych logowania Hush w Windows z ukrytymi hasłami" />
+<figcaption>Wybór danych logowania. Enter wpisuje hasło, Tab wpisuje nazwę użytkownika, a potem hasło.</figcaption>
+</figure>
+</div>
+
+**Co sprawdzono** na prawdziwej maszynie z Windowsem w GitHub Actions (Windows Server 2025, z Notatnikiem jako celem): wszystkie trzy skróty się rejestrują, okno otwiera się dokładnie pod kursorem i nigdy nie zabiera fokusu, wybór elementu wkleja go i przywraca Twój schowek, Enter wpisuje hasło bez dotykania schowka, Tab wpisuje nazwę użytkownika, Tab i hasło, skopiowane hasło jest oznaczone do pominięcia w historii schowka i czyszczone po czasie, a elementy tekstowe, obrazy i pliki wychodzą w poprawnych formatach. Przechodzi 56 sprawdzeń. Ten sam test znalazł przy okazji prawdziwy błąd: skopiowane hasła nie były czyszczone, co już naprawiono.
+
+**Czego nie sprawdzono:** przeglądarek, aplikacji Electron, terminali i okien z podwyższonymi uprawnieniami jako celów; skalowania ekranu innego niż 100% i wielu monitorów; układów z AltGr i edytorów metod wprowadzania; klikania w menu zasobnika; wklejenia obrazu lub pliku do prawdziwej aplikacji; Windows 10 i ARM; podpisywania kodu.
+
+## Android
+
+Aplikacja na Androida nie została rozpoczęta.
