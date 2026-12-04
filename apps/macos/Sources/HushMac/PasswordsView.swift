@@ -146,6 +146,9 @@ struct LoginDetail: View {
                             }
                         }
                     }
+                    if !e.otp.isEmpty {
+                        Section { OneTimeCodeRow(id: id, model: model) }
+                    }
                     if !e.notes.isEmpty {
                         Section("Notes") { Text(e.notes).textSelection(.enabled) }
                     }
@@ -213,6 +216,16 @@ struct LoginFormView: View {
                     Button("Generate") { input.password = PasswordGenerator.generate(); showPassword = true }
                         .buttonStyle(.bordered).testID("form-generate")
                 }
+                HStack {
+                    SecureField("One-time code", text: $input.otp, prompt: Text("otpauth:// link or setup key"))
+                        .testID("form-otp")
+                    Button("Read QR code") { readQR() }.buttonStyle(.bordered).testID("form-otp-qr")
+                        .help("Reads a QR code from an image on the clipboard, such as a screenshot of the site's setup page")
+                    if !input.otp.isEmpty {
+                        Button { input.otp = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.plain).accessibilityLabel("Remove one-time code").testID("form-otp-clear")
+                    }
+                }
                 TextField("Notes", text: $input.notes, axis: .vertical).lineLimit(2...5).testID("form-notes")
             }
             .formStyle(.columns)
@@ -229,6 +242,16 @@ struct LoginFormView: View {
             guard !loaded else { return }
             loaded = true
             if case .edit(let id) = mode, let e = try? await model.client.vaultGet(query: id) { input = EntryInput(e) }
+        }
+    }
+
+    /// A QR code in an image on the clipboard (take a screenshot of the site's setup page with ⌃⇧⌘4).
+    private func readQR() {
+        if let s = QRCode.read(from: .general), s.lowercased().hasPrefix("otpauth://") {
+            input.otp = s
+            model.show(String(localized: "One-time code read from the QR code"))
+        } else {
+            model.show(String(localized: "No one-time code QR on the clipboard. Copy a screenshot of it (⌃⇧⌘4), then try again."), error: true)
         }
     }
 
@@ -330,5 +353,59 @@ struct ImportBackupSheet: View {
         await model.refresh()
         model.show(String(localized: "Imported \(n) logins"))
         dismiss()
+    }
+}
+
+// MARK: one-time code
+
+/// The current code, counting down to the next one. hushd computes it; nothing here is stored.
+struct OneTimeCodeRow: View {
+    let id: String
+    @ObservedObject var model: AppModel
+    @State private var code: OtpCode?
+    @State private var problem: String?
+
+    var body: some View {
+        LabeledContent("One-time code") {
+            HStack(spacing: 10) {
+                if let c = code {
+                    Text(c.grouped).font(.system(.title3, design: .monospaced).weight(.semibold)).textSelection(.enabled)
+                        .testID("login-otp-code")
+                    Gauge(value: Double(c.remaining), in: 0...Double(max(c.period, 1))) { EmptyView() }
+                        .gaugeStyle(.accessoryCircularCapacity).scaleEffect(0.5).frame(width: 22, height: 22)
+                        .tint(c.remaining <= 5 ? .orange : .accentColor)
+                        .accessibilityLabel(String(localized: "\(c.remaining) seconds left"))
+                    Button { Paster.copySecret(c.code); model.show(String(localized: "Code copied; it clears in 30 seconds")) } label: { Image(systemName: "doc.on.doc") }
+                        .buttonStyle(.borderless).accessibilityLabel("Copy code").testID("login-otp-copy")
+                } else if let p = problem {
+                    Text(p).foregroundStyle(.secondary)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+        }
+        .task(id: id) {
+            // Fetch a code, count it down locally, fetch the next one when it runs out.
+            while !Task.isCancelled {
+                do { code = try await model.client.vaultCode(query: id); problem = nil }
+                catch { code = nil; problem = error.localizedDescription }
+                guard var c = code else { try? await Task.sleep(for: .seconds(5)); continue }
+                while c.remaining > 0 && !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    c.remaining -= 1
+                    if c.remaining > 0 { code = c }
+                }
+            }
+        }
+        .onDisappear { code = nil }
+    }
+}
+
+/// QR codes in images, via Core Image (no camera, no screen recording).
+enum QRCode {
+    static func read(from pb: NSPasteboard) -> String? {
+        guard let img = NSImage(pasteboard: pb), let tiff = img.tiffRepresentation, let ci = CIImage(data: tiff) else { return nil }
+        let d = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+        return d?.features(in: ci).compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
     }
 }

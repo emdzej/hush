@@ -49,6 +49,8 @@ pub enum IpcReq {
     /// Replace the entry matched by `query` (id prefix or a unique title/url/username match).
     VaultUpdate { query: String, entry: EntryDto },
     VaultRm { query: String },
+    /// The login's current one-time code: `{id, code, period, remaining}`.
+    VaultCode { query: String },
     VaultImportCsv { data: String },
     VaultExport { passphrase: String },
     VaultImportEncrypted { data: String, passphrase: String },
@@ -62,6 +64,9 @@ pub struct EntryDto {
     pub username: String,
     pub password: String,
     pub notes: String,
+    /// One-time-code setup: an `otpauth://` link or a bare base32 secret; empty for none.
+    #[serde(default)]
+    pub otp: String,
 }
 
 impl std::fmt::Debug for EntryDto {

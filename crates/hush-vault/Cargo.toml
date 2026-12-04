@@ -9,6 +9,11 @@ version.workspace = true
 argon2.workspace = true
 ciborium.workspace = true
 csv = "1"
+data-encoding = "2"
+hmac = "0.12"
+percent-encoding = "2"
+sha1 = "0.10"
+sha2 = "0.10"
 hush-core = { path = "../hush-core" }
 rand_core.workspace = true
 serde.workspace = true

@@ -2,7 +2,7 @@
 
 Every line joins two nodes (a complete graph on four nodes) and the layout is deliberately off-balance.
 
-Usage: icon.py preview <out.png>      one 1024 px icon to look at
+Usage (Python with Pillow): icon.py preview <out.png>      one 1024 px icon to look at
        icon.py all <repo-root>        write every platform's icon and the site's
 """
 import sys
@@ -42,6 +42,49 @@ def tile(size, ss=4):
     for i, (x, y, r) in enumerate(NODES):
         d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=AMBER if i == len(NODES) - 1 else CREAM)
     return img.resize((size, size), Image.LANCZOS)
+
+
+def mark_layers(size, ss=4):
+    """The mark alone on transparent canvases, for Icon Composer: (glow, lines, nodes)."""
+    S = size * ss
+    k = S / 1000
+    ax, ay, ar = NODES[-1]
+    glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    a = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(a).ellipse([(ax - ar * 2.6) * k, (ay - ar * 2.6) * k, (ax + ar * 2.6) * k, (ay + ar * 2.6) * k], fill=70)
+    glow = Image.merge("RGBA", (*Image.new("RGB", (S, S), (0x8a, 0x5c, 0x3a)).split(), a.filter(ImageFilter.GaussianBlur(ar * 1.6 * k))))
+    lines = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lines)
+    for e1, e2 in EDGES:
+        (x1, y1, _), (x2, y2, _) = NODES[e1], NODES[e2]
+        d.line([(x1 * k, y1 * k), (x2 * k, y2 * k)], fill=CREAM + (215,), width=round(LINE * k))
+    nodes = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(nodes)
+    for i, (x, y, r) in enumerate(NODES):
+        d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=AMBER if i == len(NODES) - 1 else CREAM)
+    return tuple(l.resize((size, size), Image.LANCZOS) for l in (glow, lines, nodes))
+
+
+def icon_document(path):
+    """An Icon Composer document (.icon): gradient fill plus the mark's layers. macOS 26+ draws it in the system
+    shape (no grey frame); Xcode renders the older formats from it for earlier systems."""
+    import json, os, shutil
+    shutil.rmtree(path, ignore_errors=True)
+    os.makedirs(f"{path}/Assets")
+    names = ("glow", "lines", "nodes")
+    for n, layer in zip(names, mark_layers(1024)):
+        layer.save(f"{path}/Assets/{n}.png", optimize=True)
+    srgb = lambda c: "srgb:" + ",".join(f"{v / 255:.5f}" for v in c) + ",1.00000"
+    doc = {
+        "fill": {"linear-gradient": [srgb(NAVY_TOP), srgb(NAVY_BOTTOM)]},
+        "groups": [{
+            "layers": [{"image-name": f"{n}.png", "name": n} for n in reversed(names)],
+            "shadow": {"kind": "neutral", "opacity": 0.5},
+            "translucency": {"enabled": False, "value": 0.5},
+        }],
+        "supported-platforms": {"squares": "shared"},
+    }
+    json.dump(doc, open(f"{path}/icon.json", "w"), indent=2)
 
 
 def rounded(size, inset_frac=0.0):
@@ -109,17 +152,11 @@ if __name__ == "__main__":
     # iOS masks the icon itself: full bleed, no transparency.
     tile(1024).save(f"{root}/apps/ios/Hush/Assets.xcassets/AppIcon.appiconset/icon-1024.png", optimize=True)
     rounded(512).save(f"{root}/apps/ios/Hush/Assets.xcassets/AppIconPreview.imageset/icon.png", optimize=True)
-    # macOS asset catalog for the Xcode-built app (apps/macos/project.yml).
-    import json, os
-    mac = f"{root}/apps/macos/App/Assets.xcassets/AppIcon.appiconset"
-    os.makedirs(mac, exist_ok=True)
-    images = []
-    for pt in (16, 32, 128, 256, 512):
-        for scale in (1, 2):
-            name = f"icon_{pt}x{pt}{'@2x' if scale == 2 else ''}.png"
-            rounded(pt * scale, 0.098).save(f"{mac}/{name}", optimize=True)
-            images.append({"idiom": "mac", "size": f"{pt}x{pt}", "scale": f"{scale}x", "filename": name})
-    json.dump({"images": images, "info": {"version": 1, "author": "xcode"}}, open(f"{mac}/Contents.json", "w"), indent=2)
+    # macOS app icon (apps/macos/project.yml): an Icon Composer document, so macOS 26+ draws it in the system shape
+    # instead of boxing a pre-rounded picture in a grey frame. Xcode renders the older formats from it.
+    import json, os, shutil
+    shutil.rmtree(f"{root}/apps/macos/App/Assets.xcassets/AppIcon.appiconset", ignore_errors=True)
+    icon_document(f"{root}/apps/macos/App/AppIcon.icon")
     json.dump({"info": {"version": 1, "author": "xcode"}}, open(f"{root}/apps/macos/App/Assets.xcassets/Contents.json", "w"), indent=2)
     rounded(256).save(f"{root}/apps/windows/app/assets/icon.png", optimize=True)
     pub = f"{root}/site/public"
