@@ -146,6 +146,11 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             json!({ "id": hex::encode(id), "title": e.title, "url": e.url, "username": e.username, "password": e.password, "notes": e.notes })
         }
         VaultAdd { entry } => json!({ "id": hex::encode(d.vault_put(None, &entry_from_dto(entry))?) }),
+        VaultUpdate { query, entry } => {
+            let id = resolve_entry(d, &query)?;
+            d.vault_put(Some(id), &entry_from_dto(entry))?;
+            json!({ "id": hex::encode(id) })
+        }
         VaultRm { query } => {
             d.vault_delete(&resolve_entry(d, &query)?)?;
             json!({})

@@ -36,6 +36,8 @@ pub enum IpcReq {
     VaultList,
     VaultGet { query: String },
     VaultAdd { entry: EntryDto },
+    /// Replace the entry matched by `query` (id prefix or a unique title/url/username match).
+    VaultUpdate { query: String, entry: EntryDto },
     VaultRm { query: String },
     VaultImportCsv { data: String },
     VaultExport { passphrase: String },
