@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -69,7 +71,10 @@ private fun Root(model: AppModel, activity: MainActivity) {
     var tab by remember { mutableStateOf(Tab.Clips) }
 
     val status = snap.status
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    MeshWatermark()
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(host) },
         bottomBar = {
             if (status?.initialized == true && phrase == null) NavigationBar {
@@ -101,6 +106,7 @@ private fun Root(model: AppModel, activity: MainActivity) {
                 }
             }
         }
+    }
     }
     failure?.let {
         AlertDialog(

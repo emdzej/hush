@@ -16,7 +16,7 @@ trap cleanup EXIT
 "$HUSHD" --data-dir "$HUSH_HOME" --name "CI host" --listen 0.0.0.0:4433 --no-mdns --no-clipboard --keystore file >"$OUT/hushd.log" 2>&1 &
 PIDS+=($!)
 for i in $(seq 1 30); do "$HUSH" status >/dev/null 2>&1 && break; sleep 1; done
-"$HUSH" init > "$OUT/init.txt"
+"$HUSH" init --name "CI Home" > "$OUT/init.txt"
 printf 'Title,URL,Username,Password,Notes,OTPAuth\nExample Mail,https://mail.example.org,demo@example.org,demo-pass-1,,\n' > "$OUT/seed.csv"
 "$HUSH" vault import "$OUT/seed.csv"; rm -f "$OUT/seed.csv"
 python3 - "$OUT/pixel.png" <<'PY'

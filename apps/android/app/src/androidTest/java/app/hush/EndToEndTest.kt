@@ -120,7 +120,14 @@ class EndToEndTest {
         // Settings, then dark mode on Clips.
         rule.onNodeWithText("Settings").performClick()
         waitText("Import Apple Passwords CSV")
+        // The identity name given on the host arrives with the join; renaming from the phone works too.
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag("identityNameShown").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("identityNameShown").assertTextEquals("CI Home")
         shot("08-settings")
+        rule.onNodeWithTag("newIdentityName").performTextInput("CI Renamed")
+        rule.onNodeWithTag("renameIdentity").performClick()
+        rule.waitUntil(30_000) { rule.onAllNodesWithText("CI Renamed").fetchSemanticsNodes().isNotEmpty() }
+        shot("08b-renamed")
         rule.onNodeWithText("Clips").performClick()
         device.executeShellCommand("cmd uimode night yes")
         Thread.sleep(2000)

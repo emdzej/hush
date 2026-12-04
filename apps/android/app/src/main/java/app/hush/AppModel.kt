@@ -123,13 +123,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     // identity and joining
 
-    fun createIdentity() = viewModelScope.launch {
-        attempt { recoveryPhrase.value = engine { it.`init`() } }
+    fun createIdentity(name: String) = viewModelScope.launch {
+        attempt { recoveryPhrase.value = engine { it.initNamed(name.trim()) } }
         refresh()
     }
 
-    fun restore(phrase: String) = viewModelScope.launch {
-        attempt { engine { it.restore(phrase.trim()) } }
+    /** `name` is optional: without it the identity keeps whatever name its other devices give it. */
+    fun restore(phrase: String, name: String = "") = viewModelScope.launch {
+        attempt { engine { if (name.isBlank()) it.restore(phrase.trim()) else it.restoreNamed(phrase.trim(), name.trim()) } }
+        refresh()
+    }
+
+    fun renameIdentity(name: String) = viewModelScope.launch {
+        attempt { engine { it.setIdentityName(name.trim()) }; message.value = "Renamed" }
         refresh()
     }
 

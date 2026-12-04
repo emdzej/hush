@@ -17,7 +17,7 @@ import uniffi.hush_ffi.DeviceInfo
 @Composable
 fun DevicesScreen(model: AppModel, snap: Snapshot) {
     var removing by remember { mutableStateOf<DeviceInfo?>(null) }
-    Scaffold(topBar = { TopAppBar(title = { Text("Devices") }) }) { pad ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = { TopAppBar(title = { Text("Devices") }) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("deviceList"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (snap.pending.isNotEmpty()) item { Text("Waiting for your approval", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
             items(snap.pending, key = { it.code }) { p ->
