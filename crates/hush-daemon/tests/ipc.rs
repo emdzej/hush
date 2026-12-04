@@ -37,6 +37,9 @@ async fn cli_talks_to_the_daemon_over_the_local_channel() {
     // A real round trip: create an identity, store and read a password through the channel.
     let init = call(&sock, &IpcReq::Init).await.unwrap();
     assert_eq!(init["phrase"].as_str().unwrap().split_whitespace().count(), 24);
+    // The phrase can be shown again later, and it is the same one.
+    let again = call(&sock, &IpcReq::RecoveryPhrase).await.unwrap();
+    assert_eq!(again["phrase"], init["phrase"]);
     let entry = hush_daemon::ipc::EntryDto { title: "Example".into(), url: "https://example.com".into(), username: "me".into(), password: "pw!".into(), notes: String::new() };
     call(&sock, &IpcReq::VaultAdd { entry }).await.unwrap();
     let got = call(&sock, &IpcReq::VaultGet { query: "exam".into() }).await.unwrap();

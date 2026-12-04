@@ -1,6 +1,6 @@
 # Tożsamość i urządzenia
 
-**Tożsamość** powstaje na pierwszym urządzeniu. To klucz główny wyprowadzony z 24-wyrazowego **klucza odzyskiwania**, pokazywanego tylko raz. Każde urządzenie ma własny klucz i certyfikat podpisany przez tożsamość.
+**Tożsamość** powstaje na pierwszym urządzeniu. To klucz główny wyprowadzony z 24-wyrazowego **klucza odzyskiwania**. Pokazuje się go przy tworzeniu tożsamości, a później można go ponownie wyświetlić lub wyeksportować na każdym z twoich urządzeń (`hush recovery-phrase` albo Ustawienia w aplikacjach). Każde urządzenie ma własny klucz i certyfikat podpisany przez tożsamość.
 
 ## Dodawanie urządzenia
 
