@@ -100,6 +100,51 @@ public struct HushClient {
 
     public struct PauseState: Codable, Equatable { public var paused: Bool }
 
+    // MARK: identity and devices
+
+    /// Create a new identity. Returns the 24-word recovery phrase: show it once and let it go.
+    public func initIdentity() async throws -> String { try await call("init", as: InitResult.self).phrase }
+    /// Rebuild the identity from its recovery phrase on a fresh device.
+    public func restore(phrase: String) async throws { _ = try await call("restore", ["phrase": phrase], as: Empty.self) }
+    public func discovered() async throws -> [DiscoveredDevice] { try await call("discovered") }
+    /// Ask a device (address, or name/key prefix from `discovered`) to let this one join. Returns the code to compare.
+    public func join(target: String) async throws -> String { try await call("join", ["target": target], as: JoinResult.self, timeout: 40).code }
+    public func devices() async throws -> [DeviceInfo] { try await call("devices") }
+    public func removeDevice(target: String) async throws { _ = try await call("device_remove", ["target": target], as: Empty.self, timeout: 30) }
+    public func addPeer(address: String) async throws { _ = try await call("peer_add", ["addr": address], as: Empty.self) }
+
+    // MARK: clips
+
+    @discardableResult
+    public func clipSend(_ data: Data, mime: String, name: String? = nil, concealed: Bool = false) async throws -> String {
+        var p: [String: Any] = ["data": data.base64EncodedString(), "mime": mime, "concealed": concealed]
+        if let name { p["name"] = name }
+        return try await call("clip_send", p, as: IdResult.self, timeout: 60).id
+    }
+
+    // MARK: passwords
+
+    @discardableResult
+    public func vaultAdd(_ e: EntryInput) async throws -> String { try await call("vault_add", ["entry": e.params], as: IdResult.self).id }
+    @discardableResult
+    public func vaultUpdate(query: String, _ e: EntryInput) async throws -> String {
+        try await call("vault_update", ["query": query, "entry": e.params], as: IdResult.self).id
+    }
+    public func vaultRemove(query: String) async throws { _ = try await call("vault_rm", ["query": query], as: Empty.self) }
+    /// Import an Apple Passwords (or compatible) CSV export. Returns how many logins were added.
+    public func importCSV(_ data: Data) async throws -> Int {
+        try await call("vault_import_csv", ["data": data.base64EncodedString()], as: ImportResult.self, timeout: 120).imported
+    }
+    /// Passphrase-encrypted backup of every login.
+    public func exportEncrypted(passphrase: String) async throws -> Data {
+        let r = try await call("vault_export", ["passphrase": passphrase], as: ExportResult.self, timeout: 120)
+        guard let d = Data(base64Encoded: r.data) else { throw HushError.decode("export was not base64") }
+        return d
+    }
+    public func importEncrypted(_ data: Data, passphrase: String) async throws -> Int {
+        try await call("vault_import_encrypted", ["data": data.base64EncodedString(), "passphrase": passphrase], as: ImportResult.self, timeout: 120).imported
+    }
+
     // MARK: blocking socket round trip
 
     static func roundTrip(path: String, line: Data, timeout: TimeInterval) throws -> Data {

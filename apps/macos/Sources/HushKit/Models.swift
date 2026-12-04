@@ -13,6 +13,10 @@ public struct HushStatus: Codable, Equatable {
     public var connected: Int
     public var joiningCode: String?
     public var pendingJoins: Int
+    /// Added later than the first daemon builds; absent from older ones.
+    public var revoked: Bool?
+    public var paused: Bool?
+    public var keyEpoch: UInt32?
 }
 
 public struct ClipSummary: Codable, Equatable, Identifiable {
@@ -83,3 +87,59 @@ public struct PendingJoin: Codable, Equatable, Identifiable {
 }
 
 public struct Empty: Codable, Equatable {}
+
+/// A Hush device seen on the local network (mDNS), whether or not it is ours.
+public struct DiscoveredDevice: Codable, Equatable, Identifiable {
+    public var name: String
+    public var key: String
+    /// Hash of the identity it belongs to; empty when it has no identity yet.
+    public var net: String
+    public var addrs: [String]
+    public var ours: Bool
+    public var id: String { key }
+
+    public init(name: String, key: String, net: String, addrs: [String], ours: Bool) {
+        self.name = name; self.key = key; self.net = net; self.addrs = addrs; self.ours = ours
+    }
+}
+
+/// One device in this identity (from `devices`).
+public struct DeviceInfo: Codable, Equatable, Identifiable {
+    public var name: String
+    public var key: String
+    public var issuedMs: UInt64
+    public var this: Bool
+    public var id: String { key }
+}
+
+public struct InitResult: Codable, Equatable { public var phrase: String }
+public struct JoinResult: Codable, Equatable { public var code: String }
+public struct ImportResult: Codable, Equatable { public var imported: Int }
+public struct ExportResult: Codable, Equatable { public var data: String }
+public struct IdResult: Codable, Equatable { public var id: String }
+
+/// Fields of a login being added or edited. Holds a secret: never log it.
+public struct EntryInput: Equatable {
+    public var title: String
+    public var url: String
+    public var username: String
+    public var password: String
+    public var notes: String
+
+    public init(title: String = "", url: String = "", username: String = "", password: String = "", notes: String = "") {
+        self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes
+    }
+
+    public init(_ e: VaultEntry) {
+        self.init(title: e.title, url: e.url, username: e.username, password: e.password, notes: e.notes)
+    }
+
+    var params: [String: Any] {
+        ["title": title, "url": url, "username": username, "password": password, "notes": notes]
+    }
+
+    /// An entry needs something to be found by and a password to be worth storing.
+    public var isSavable: Bool {
+        !title.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+    }
+}
