@@ -1,0 +1,127 @@
+//! Display text and filtering for the pickers. No GTK here, so it is unit-testable.
+
+use crate::ipc::{Clip, EntrySummary};
+
+pub fn relative_time(now_ms: u64, then_ms: u64) -> String {
+    let s = now_ms.saturating_sub(then_ms) / 1000;
+    match s {
+        0..=4 => "now".into(),
+        5..=59 => format!("{s}s ago"),
+        60..=3599 => format!("{} min ago", s / 60),
+        3600..=86399 => format!("{} h ago", s / 3600),
+        _ => format!("{} d ago", s / 86400),
+    }
+}
+
+pub fn human_size(n: u64) -> String {
+    match n {
+        0..=1023 => format!("{n} B"),
+        1024..=1048575 => format!("{:.1} KB", n as f64 / 1024.0),
+        _ => format!("{:.1} MB", n as f64 / 1048576.0),
+    }
+}
+
+/// One line of preview. Secrets never show content.
+pub fn clip_title(c: &Clip) -> String {
+    if c.secret {
+        return "Secret".into();
+    }
+    if let Some(n) = &c.name {
+        return n.clone();
+    }
+    match &c.snippet {
+        Some(s) if !s.trim().is_empty() => s.split_whitespace().collect::<Vec<_>>().join(" "),
+        _ if c.mime.starts_with("image/") => "Image".into(),
+        _ => format!("{}, {}", if c.mime.starts_with("text/") { "Text" } else { &c.mime }, human_size(c.size)),
+    }
+}
+
+pub fn clip_matches(c: &Clip, query: &str) -> bool {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return true;
+    }
+    // Secrets are not searchable by content (there is none to search).
+    let hay = format!("{} {}", if c.secret { String::new() } else { clip_title(c) }, c.origin_name).to_lowercase();
+    q.split_whitespace().all(|w| hay.contains(w))
+}
+
+/// A hint about where the user is typing: an app name or a site. Entries whose title or URL
+/// contain it come first and, if any do, only those are listed until the chip is dropped.
+pub fn entry_matches_context(e: &EntrySummary, ctx: &str) -> bool {
+    let c = ctx.trim().to_lowercase();
+    !c.is_empty() && (e.title.to_lowercase().contains(&c) || e.url.to_lowercase().contains(&c))
+}
+
+pub fn entry_matches(e: &EntrySummary, query: &str) -> bool {
+    let q = query.trim().to_lowercase();
+    let hay = format!("{} {} {}", e.title, e.url, e.username).to_lowercase();
+    q.split_whitespace().all(|w| hay.contains(w))
+}
+
+/// Entries to show: narrowed by `context` when it matches something, then by the search text.
+pub fn filter_entries<'a>(all: &'a [EntrySummary], query: &str, context: Option<&str>) -> Vec<&'a EntrySummary> {
+    let ctx_hits: Vec<&EntrySummary> = match context {
+        Some(c) => all.iter().filter(|e| entry_matches_context(e, c)).collect(),
+        None => vec![],
+    };
+    let pool: Vec<&EntrySummary> = if ctx_hits.is_empty() { all.iter().collect() } else { ctx_hits };
+    pool.into_iter().filter(|e| entry_matches(e, query)).collect()
+}
+
+/// Shorten "https://www.github.com/login" to "github.com".
+pub fn host_of(url: &str) -> String {
+    let u = url.split("://").nth(1).unwrap_or(url);
+    let h = u.split(['/', '?', '#']).next().unwrap_or("");
+    h.strip_prefix("www.").unwrap_or(h).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn clip(snippet: Option<&str>, secret: bool) -> Clip {
+        Clip { id: "a".into(), origin_name: "mac".into(), created_ms: 0, mime: "text/plain".into(), size: 2048, name: None, secret, snippet: snippet.map(Into::into), cached: true, pinned: false, online: true, origin: String::new() }
+    }
+    fn entry(t: &str, u: &str, n: &str) -> EntrySummary {
+        EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into() }
+    }
+
+    #[test]
+    fn times_and_sizes() {
+        assert_eq!(relative_time(10_000, 9_000), "now");
+        assert_eq!(relative_time(100_000, 40_000), "1 min ago");
+        assert_eq!(relative_time(7_300_000, 0), "2 h ago");
+        assert_eq!(human_size(1536), "1.5 KB");
+    }
+
+    #[test]
+    fn secrets_show_no_content_and_are_not_searchable() {
+        let c = clip(Some("hunter2"), true);
+        assert_eq!(clip_title(&c), "Secret");
+        assert!(!clip_matches(&c, "hunter2"));
+        assert!(clip_matches(&c, "mac"));
+    }
+
+    #[test]
+    fn clip_preview_collapses_whitespace() {
+        assert_eq!(clip_title(&clip(Some("a\n  b\tc"), false)), "a b c");
+        assert_eq!(clip_title(&clip(None, false)), "Text, 2.0 KB");
+        assert!(clip_matches(&clip(Some("Pricing page https://example.com"), false), "PRICING example"));
+    }
+
+    #[test]
+    fn context_narrows_until_dropped_and_falls_back_when_nothing_matches() {
+        let all = vec![entry("GitHub", "https://github.com", "me"), entry("Bank", "https://bank.example", "me2")];
+        assert_eq!(filter_entries(&all, "", Some("github")).len(), 1);
+        assert_eq!(filter_entries(&all, "", None).len(), 2);
+        assert_eq!(filter_entries(&all, "", Some("nothing-matches")).len(), 2, "no hit: show everything");
+        assert_eq!(filter_entries(&all, "me2", None)[0].title, "Bank");
+    }
+
+    #[test]
+    fn hosts() {
+        assert_eq!(host_of("https://www.github.com/login?x=1"), "github.com");
+        assert_eq!(host_of("bank.example"), "bank.example");
+    }
+}
