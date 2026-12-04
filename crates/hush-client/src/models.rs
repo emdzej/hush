@@ -125,3 +125,11 @@ pub struct Discovered {
     #[serde(default)]
     pub ours: bool,
 }
+
+/// A login's current one-time code (`remaining` seconds left). Computed by hushd; never stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OtpCode {
+    pub code: String,
+    pub period: u64,
+    pub remaining: u64,
+}

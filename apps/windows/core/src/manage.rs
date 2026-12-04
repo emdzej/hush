@@ -410,7 +410,7 @@ mod tests {
 
     #[test]
     fn login_rows_show_username_and_site() {
-        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into() };
+        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into(), has_otp: false };
         let rows = login_rows(&[e("1", "GitHub", "https://github.com/login", "alex"), e("2", "", "", ""), e("3", "Bank", "", "me")], "");
         assert_eq!(rows[0].subtitle, "alex · github.com");
         assert_eq!(rows[1].title, "(no name)");

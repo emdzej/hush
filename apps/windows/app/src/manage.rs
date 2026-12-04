@@ -823,7 +823,7 @@ impl Manage {
         if let Err(e) = form.validate() {
             return self.win.set_sheet_error(s(e));
         }
-        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone() };
+        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone(), otp: String::new() };
         let editing = self.editing.clone();
         let client = self.client.clone();
         self.spawn(

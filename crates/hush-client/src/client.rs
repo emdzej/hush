@@ -99,14 +99,28 @@ impl Client {
     // ---- identity and devices ----------------------------------------------------------------
 
     /// Create a new identity on this device. Returns the 24 recovery words: shown once, never stored.
-    pub async fn init(&self) -> Result<String, Error> {
-        let v = self.raw(IpcReq::Init).await?;
+    pub async fn init(&self) -> Result<String, Error> { self.init_named(None).await }
+
+    /// The same, with the identity's name: the one other devices see when they join.
+    pub async fn init_named(&self, name: Option<&str>) -> Result<String, Error> {
+        let v = self.raw(IpcReq::Init { name: name.map(str::to_owned) }).await?;
         v["phrase"].as_str().map(str::to_owned).ok_or_else(|| Error::msg("hushd did not return a recovery phrase"))
     }
 
     /// Rebuild the identity from its recovery phrase on a fresh device.
     pub async fn restore(&self, phrase: &str) -> Result<(), Error> {
-        self.raw(IpcReq::Restore { phrase: phrase.to_owned() }).await.map(drop)
+        self.raw(IpcReq::Restore { phrase: phrase.to_owned(), name: None }).await.map(drop)
+    }
+
+    /// Rename the identity; the new name reaches the other devices when they next connect.
+    pub async fn set_identity_name(&self, name: &str) -> Result<(), Error> {
+        self.raw(IpcReq::SetIdentityName { name: name.to_owned() }).await.map(drop)
+    }
+
+    /// A login's current one-time code.
+    pub async fn vault_code(&self, query: &str) -> Result<crate::models::OtpCode, Error> {
+        let v = self.raw(IpcReq::VaultCode { query: query.to_owned() }).await?;
+        serde_json::from_value(v).map_err(|e| Error::msg(e.to_string()))
     }
 
     pub async fn devices(&self) -> Result<Vec<Device>, Error> {
@@ -227,15 +241,15 @@ mod tests {
     #[test]
     fn the_management_requests_have_the_wire_shape_the_daemon_expects() {
         let v = |r: IpcReq| serde_json::to_value(r).unwrap();
-        assert_eq!(v(IpcReq::Init), json!({"cmd":"init"}));
-        assert_eq!(v(IpcReq::Restore { phrase: "a b".into() }), json!({"cmd":"restore","phrase":"a b"}));
+        assert_eq!(v(IpcReq::Init { name: Some("Alex".into()) }), json!({"cmd":"init","name":"Alex"}));
+        assert_eq!(v(IpcReq::Restore { phrase: "a b".into(), name: None }), json!({"cmd":"restore","phrase":"a b","name":null}));
         assert_eq!(v(IpcReq::Join { target: "10.0.0.2:4433".into() }), json!({"cmd":"join","target":"10.0.0.2:4433"}));
         assert_eq!(v(IpcReq::DeviceRemove { target: "iPad".into() }), json!({"cmd":"device_remove","target":"iPad"}));
         assert_eq!(v(IpcReq::VaultRm { query: "ab".into() }), json!({"cmd":"vault_rm","query":"ab"}));
-        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into() };
+        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into(), otp: String::new() };
         assert_eq!(
             v(IpcReq::VaultUpdate { query: "ab".into(), entry: e }),
-            json!({"cmd":"vault_update","query":"ab","entry":{"title":"T","url":"u","username":"me","password":"pw","notes":"n"}})
+            json!({"cmd":"vault_update","query":"ab","entry":{"title":"T","url":"u","username":"me","password":"pw","notes":"n","otp":""}})
         );
         assert_eq!(
             v(IpcReq::VaultImportEncrypted { data: "AA==".into(), passphrase: "x".into() }),

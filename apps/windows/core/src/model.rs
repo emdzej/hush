@@ -302,7 +302,7 @@ mod tests {
     }
 
     fn entry(t: &str, url: &str) -> EntrySummary {
-        EntrySummary { id: format!("id-{t}"), title: t.into(), url: url.into(), username: "alex".into() }
+        EntrySummary { id: format!("id-{t}"), title: t.into(), url: url.into(), username: "alex".into(), has_otp: false }
     }
 
     fn model_with(n: usize) -> PopupModel {
