@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS clips (
     content    BLOB
 );
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS revoked (device BLOB PRIMARY KEY, rec BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS certs (device BLOB PRIMARY KEY, cert BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS clips_created ON clips (created_ms DESC);
 ";
@@ -155,6 +156,22 @@ impl Store {
 
     pub fn certs(&self) -> Result<Vec<hush_core::identity::DeviceCert>> {
         let mut stmt = self.db.prepare("SELECT cert FROM certs ORDER BY rowid")?;
+        let rows = stmt.query_map([], |r| r.get::<_, Vec<u8>>(0))?;
+        rows.map(|b| ciborium::from_reader(b?.as_slice()).map_err(|_| Error::Encoding)).collect()
+    }
+
+    pub fn put_revocation(&self, r: &hush_core::identity::Revocation) -> Result<()> {
+        let mut buf = Vec::new();
+        ciborium::into_writer(r, &mut buf).map_err(|_| Error::Encoding)?;
+        self.db.execute(
+            "INSERT INTO revoked (device, rec) VALUES (?1, ?2) ON CONFLICT(device) DO UPDATE SET rec = ?2",
+            params![&r.device[..], buf],
+        )?;
+        Ok(())
+    }
+
+    pub fn revocations(&self) -> Result<Vec<hush_core::identity::Revocation>> {
+        let mut stmt = self.db.prepare("SELECT rec FROM revoked ORDER BY rowid")?;
         let rows = stmt.query_map([], |r| r.get::<_, Vec<u8>>(0))?;
         rows.map(|b| ciborium::from_reader(b?.as_slice()).map_err(|_| Error::Encoding)).collect()
     }

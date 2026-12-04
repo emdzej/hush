@@ -17,7 +17,11 @@ use std::path::Path;
 pub enum IpcReq {
     Status,
     Init,
+    /// Rebuild the identity from its 24-word recovery phrase on a fresh device.
+    Restore { phrase: String },
     Devices,
+    /// Remove a device by name or key prefix.
+    DeviceRemove { target: String },
     Peers,
     Discovered,
     PeerAdd { addr: String },
@@ -108,7 +112,22 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
     Ok(match req {
         Status => serde_json::to_value(d.status()).unwrap(),
         Init => json!({ "phrase": d.init()? }),
+        Restore { phrase } => {
+            d.restore(&phrase)?;
+            json!({})
+        }
         Devices => json!(d.devices()?.iter().map(|c| json!({"name": c.name, "key": hex::encode(c.device), "issued_ms": c.issued_at_ms, "this": c.device == d.device_key()})).collect::<Vec<_>>()),
+        DeviceRemove { target } => {
+            let t = target.to_lowercase();
+            let certs = d.devices()?;
+            let m: Vec<_> = certs.iter().filter(|c| c.name.to_lowercase() == t || hex::encode(c.device).starts_with(&t)).collect();
+            match m.len() {
+                0 => return Err(Error::msg(format!("no device matches '{target}'"))),
+                1 => d.remove_device(&m[0].device).await?,
+                _ => return Err(Error::msg("several devices match; use the key prefix from `hush devices`")),
+            }
+            json!({})
+        }
         Peers => json!(d.peers().into_iter().map(|(name, key, connected, addrs)| json!({"name": name, "key": key, "connected": connected, "addrs": addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>()})).collect::<Vec<_>>()),
         Discovered => json!(d.discovered().into_iter().map(|x| json!({"name": x.name, "key": x.key, "net": x.net, "addrs": x.addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>(), "ours": d.status().net_id.as_deref() == Some(x.net.as_str())})).collect::<Vec<_>>()),
         PeerAdd { addr } => {

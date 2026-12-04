@@ -260,3 +260,118 @@ async fn oversized_clips_are_rejected() {
     let err = a.clip_capture(&vec![1u8; 1025], "application/octet-stream", false).unwrap_err();
     assert!(err.to_string().contains("too large"), "{err}");
 }
+
+/// Bring `b` into `a`'s network and let it find `others` (already members) directly.
+async fn add_member(a: &Daemon, b: &Daemon, others: &[&Daemon]) {
+    pair(a, b).await;
+    for o in others {
+        o.note_peer(b.device_key(), "x".into(), vec![b.local_addr().unwrap()]);
+        b.note_peer(o.device_key(), "x".into(), vec![o.local_addr().unwrap()]);
+    }
+}
+
+async fn all_connected(ds: &[&Daemon]) {
+    let want = ds.len() - 1;
+    eventually("mesh up", || async { ds.iter().all(|d| d.status().connected >= want).then_some(()) }).await;
+}
+
+#[tokio::test]
+async fn removed_device_loses_access_to_new_data_and_peers_follow() {
+    let (a, _da) = new_device("laptop").await;
+    let (b, _db) = new_device("phone").await;
+    let (c, _dc) = new_device("tablet").await;
+    add_member(&a, &b, &[]).await;
+    add_member(&a, &c, &[&b]).await;
+    all_connected(&[&a, &b, &c]).await;
+
+    let before = a.vault_put(None, &entry("before", "old-pw")).unwrap();
+    eventually("C has it", || async { c.vault_get(&before).unwrap() }).await;
+
+    a.remove_device(&c.device_key()).await.unwrap();
+    assert_eq!(a.devices().unwrap().len(), 2);
+
+    // B learns of the removal from A and drops C too.
+    eventually("B drops C", || async { (b.devices().unwrap().len() == 2).then_some(()) }).await;
+    assert!(c.status().revoked || { eventually("C learns", || async { c.status().revoked.then_some(()) }).await; true });
+
+    // New data uses a new key epoch, readable by A and B, never delivered to C.
+    let after = b.vault_put(None, &entry("after", "new-pw")).unwrap();
+    eventually("A reads B's new entry", || async { a.vault_get(&after).unwrap() }).await;
+    assert_eq!(a.status().key_epoch, Some(1));
+    assert_eq!(b.status().key_epoch, Some(1));
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert!(c.vault_get(&after).unwrap().is_none(), "a removed device must not receive new entries");
+    assert_eq!(c.status().key_epoch, Some(0), "nor the new key");
+    // What it already had stays readable: removal cannot reach into a device's past.
+    assert_eq!(c.vault_get(&before).unwrap().unwrap().password, "old-pw");
+
+    // It cannot get back in by dialling.
+    c.add_peer(a.local_addr().unwrap());
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert_eq!(a.status().connected, 1, "only B");
+}
+
+#[tokio::test]
+async fn offline_device_catches_up_across_a_rotation() {
+    let (a, _da) = new_device("laptop").await;
+    let dir_b = tempfile::tempdir().unwrap();
+    let ks_b = Arc::new(MemoryKeyStore::new());
+    let b = start(dir_b.path(), "phone", ks_b.clone()).await;
+    let (c, _dc) = new_device("tablet").await;
+    add_member(&a, &b, &[]).await;
+    add_member(&a, &c, &[&b]).await;
+    all_connected(&[&a, &b, &c]).await;
+
+    b.shutdown(); // B goes offline.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    a.remove_device(&c.device_key()).await.unwrap();
+    let e = a.vault_put(None, &entry("while-away", "pw-2")).unwrap();
+    a.rotate_vault_key().unwrap(); // a second rotation, so B must follow a chain of two
+    let e2 = a.vault_put(None, &entry("while-away-2", "pw-3")).unwrap();
+    assert_eq!(a.status().key_epoch, Some(2));
+
+    // B comes back (same data and keys) and dials A, which it still remembers.
+    let b = start(dir_b.path(), "phone", ks_b).await;
+    assert_eq!(b.status().key_epoch, Some(0), "B has not heard about the rotations yet");
+    assert_eq!(b.devices().unwrap().len(), 3);
+    eventually("B syncs", || async { b.vault_get(&e2).ok().flatten() }).await;
+    assert_eq!(b.vault_get(&e).unwrap().unwrap().password, "pw-2");
+    assert_eq!(b.status().key_epoch, Some(2), "B followed the chain of wrapped keys");
+    assert_eq!(b.devices().unwrap().len(), 2, "and learned that C was removed");
+}
+
+#[tokio::test]
+async fn a_device_cannot_remove_itself_or_strangers() {
+    let (a, _da) = new_device("laptop").await;
+    a.init().unwrap();
+    assert!(a.remove_device(&a.device_key()).await.is_err());
+    assert!(a.remove_device(&[7u8; 32]).await.is_err());
+}
+
+#[tokio::test]
+async fn recovery_phrase_and_backup_restore_everything_after_total_loss() {
+    // The original device, with data and a backup the user made.
+    let (a, _da) = new_device("laptop").await;
+    let phrase = a.init().unwrap();
+    a.vault_put(None, &entry("github", "hunter2")).unwrap();
+    a.vault_put(None, &entry("bank", "s3cret")).unwrap();
+    let backup = hush_vault::export_encrypted(&a.vault_all().unwrap(), "backup-pass").unwrap();
+    let net = a.status().net_id.clone();
+    drop(a); // every device lost
+
+    // A brand-new device with nothing but the phrase and the backup file.
+    let (n, _dn) = new_device("new-laptop").await;
+    assert!(n.restore("not a valid phrase at all").is_err());
+    assert!(!n.initialized(), "a bad phrase must change nothing");
+    n.restore(&phrase).unwrap();
+    assert_eq!(n.status().net_id, net, "same identity, so same network id");
+    assert!(n.vault_list().unwrap().is_empty(), "the phrase alone restores identity, not data");
+
+    for e in hush_vault::import_encrypted(&backup, "backup-pass").unwrap() {
+        n.vault_put(None, &e).unwrap();
+    }
+    let titles: Vec<_> = n.vault_list().unwrap().into_iter().map(|e| e.title).collect();
+    assert_eq!(titles, vec!["bank", "github"]);
+    assert!(hush_vault::import_encrypted(&backup, "wrong").is_err());
+}

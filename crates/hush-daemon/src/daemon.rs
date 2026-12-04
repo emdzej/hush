@@ -4,7 +4,7 @@ use crate::error::{Error, Result};
 use crate::proto::{Grant, Req, Resp};
 use hush_core::crypto::SecretKey;
 use hush_core::hlc::Clock;
-use hush_core::identity::{DeviceCert, DeviceKey, Identity, PublicKey};
+use hush_core::identity::{DeviceCert, DeviceKey, Identity, PublicKey, Revocation};
 use hush_core::oplog::{EntryId, LwwMap, Op, OpKind, SignedOp};
 use hush_keystore::KeyStore;
 use hush_net::frame::{read_msg, write_msg};
@@ -12,7 +12,7 @@ use hush_net::{policy_any, Node};
 use hush_store::{ClipId, ClipMeta, ClipRow, Store};
 use hush_vault::Entry;
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
@@ -97,7 +97,9 @@ pub struct Inner {
     pub(crate) node: Node,
     identity: RwLock<Option<Identity>>,
     identity_pub: RwLock<Option<PublicKey>>,
-    vault_key: RwLock<Option<SecretKey>>,
+    /// Every vault key epoch this device holds. New entries use the newest; old ones stay readable.
+    vault_keys: RwLock<BTreeMap<u32, SecretKey>>,
+    revoked: RwLock<HashSet<PublicKey>>,
     pub(crate) trusted: RwLock<HashSet<PublicKey>>,
     lww: Mutex<LwwMap>,
     clock: Mutex<Clock>,
@@ -111,6 +113,7 @@ pub struct Inner {
     pub(crate) discovered: Mutex<HashMap<String, Discovered>>,
     /// While set, local copies are not recorded or announced.
     pub paused: std::sync::atomic::AtomicBool,
+    closed: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Clone, Debug)]
@@ -137,6 +140,9 @@ pub struct Status {
     pub connected: usize,
     pub joining_code: Option<String>,
     pub pending_joins: usize,
+    /// This device has been removed from its network by another device.
+    pub revoked: bool,
+    pub key_epoch: Option<u32>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -196,16 +202,14 @@ impl Daemon {
             Some(v) => Some(Identity::from_seed(&arr32(&v)?)),
             None => None,
         };
-        let vault_key = match ks.get(&ks_name(&cfg.profile, "vault-key"))? {
-            Some(v) => Some(SecretKey::from_bytes(arr32(&v)?)),
-            None => None,
-        };
+        let vault_keys = load_vault_keys(&*ks, &cfg.profile)?;
+        let revoked: HashSet<PublicKey> = store.revocations()?.into_iter().map(|r| r.device).collect();
 
         // Trust only certificates that chain to our identity.
         let mut trusted = HashSet::new();
         if let Some(idp) = identity_pub {
             for c in store.certs()? {
-                if c.verify(&idp).is_ok() {
+                if c.verify(&idp).is_ok() && !revoked.contains(&c.device) {
                     trusted.insert(c.device);
                 }
             }
@@ -232,7 +236,8 @@ impl Daemon {
             node,
             identity: RwLock::new(identity),
             identity_pub: RwLock::new(identity_pub),
-            vault_key: RwLock::new(vault_key),
+            vault_keys: RwLock::new(vault_keys),
+            revoked: RwLock::new(revoked),
             trusted: RwLock::new(trusted),
             lww: Mutex::new(lww),
             clock: Mutex::new(clock),
@@ -243,6 +248,7 @@ impl Daemon {
             joining: Mutex::new(None),
             discovered: Mutex::new(HashMap::new()),
             paused: std::sync::atomic::AtomicBool::new(false),
+            closed: std::sync::atomic::AtomicBool::new(false),
         });
         let d = Daemon { inner };
         d.spawn_accept();
@@ -256,6 +262,20 @@ impl Daemon {
         Ok(d)
     }
 
+    /// Stop networking: close every connection and the listening socket. State on disk is untouched,
+    /// so a new `Daemon::start` on the same data directory resumes where this one left off.
+    pub fn shutdown(&self) {
+        self.inner.closed.store(true, std::sync::atomic::Ordering::Relaxed);
+        for (_, c) in self.inner.conns.lock().unwrap().drain() {
+            c.close(0u32.into(), b"shutdown");
+        }
+        self.inner.node.close();
+    }
+
+    fn is_closed(&self) -> bool {
+        self.inner.closed.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn local_addr(&self) -> Result<SocketAddr> {
         Ok(self.inner.node.local_addr()?)
     }
@@ -265,7 +285,7 @@ impl Daemon {
     }
 
     pub fn initialized(&self) -> bool {
-        self.inner.identity_pub.read().unwrap().is_some() && self.inner.vault_key.read().unwrap().is_some()
+        self.inner.identity_pub.read().unwrap().is_some() && !self.inner.vault_keys.read().unwrap().is_empty()
     }
 
     pub fn status(&self) -> Status {
@@ -280,6 +300,8 @@ impl Daemon {
             connected: self.inner.conns.lock().unwrap().len(),
             joining_code: self.inner.joining.lock().unwrap().clone(),
             pending_joins: self.inner.pending.lock().unwrap().len(),
+            revoked: self.inner.revoked.read().unwrap().contains(&self.device_key()),
+            key_epoch: self.inner.vault_keys.read().unwrap().keys().next_back().copied(),
         }
     }
 
@@ -291,15 +313,27 @@ impl Daemon {
 
     /// Create a new identity on this device. Returns the 24-word recovery phrase, to be shown once.
     pub fn init(&self) -> Result<String> {
+        self.init_with(None)
+    }
+
+    /// Rebuild an identity from its recovery phrase on a fresh device (after losing every device).
+    /// The vault starts empty: bring it back with `vault import-encrypted` from a backup export.
+    pub fn restore(&self, phrase: &str) -> Result<()> {
+        self.init_with(Some(phrase)).map(|_| ())
+    }
+
+    fn init_with(&self, restore: Option<&str>) -> Result<String> {
         if self.initialized() {
             return Err(Error::msg("this device already belongs to an identity"));
         }
-        let (identity, phrase) = Identity::generate();
-        let vault_key = SecretKey::generate();
+        let (identity, phrase) = match restore {
+            Some(p) => (Identity::from_recovery_phrase(p)?, zeroize::Zeroizing::new(String::new())),
+            None => Identity::generate(),
+        };
         let idp = identity.public();
         let cert = identity.issue_cert(self.device_key(), &self.inner.cfg.device_name, now_ms());
         self.ks_put("identity-seed", &identity.seed()[..])?;
-        self.ks_put("vault-key", vault_key.as_bytes())?;
+        self.set_vault_keys(vec![(0, *SecretKey::generate().as_bytes())])?;
         {
             let s = self.inner.store.lock().unwrap();
             s.meta_set("identity-pub", &idp)?;
@@ -308,7 +342,6 @@ impl Daemon {
         self.inner.trusted.write().unwrap().insert(cert.device);
         *self.inner.identity_pub.write().unwrap() = Some(idp);
         *self.inner.identity.write().unwrap() = Some(identity);
-        *self.inner.vault_key.write().unwrap() = Some(vault_key);
         Ok(phrase.to_string())
     }
 
@@ -391,7 +424,7 @@ impl Daemon {
             return Err(Error::msg("grant did not include a certificate for this device"));
         }
         self.ks_put("identity-seed", &grant.identity_seed)?;
-        self.ks_put("vault-key", &grant.vault_key)?;
+        self.set_vault_keys(grant.vault_keys.clone())?;
         {
             let s = self.inner.store.lock().unwrap();
             s.meta_set("identity-pub", &grant.identity_pub)?;
@@ -407,7 +440,6 @@ impl Daemon {
         }
         *self.inner.identity.write().unwrap() = Some(Identity::from_seed(&grant.identity_seed));
         *self.inner.identity_pub.write().unwrap() = Some(grant.identity_pub);
-        *self.inner.vault_key.write().unwrap() = Some(SecretKey::from_bytes(grant.vault_key));
         self.add_peer(addr);
         peer.conn.close(0u32.into(), b"joined");
         Ok(())
@@ -439,16 +471,20 @@ impl Daemon {
                 s.put_cert(&cert)?;
             }
             self.inner.trusted.write().unwrap().insert(cert.device);
-            let vk = self.inner.vault_key.read().unwrap();
-            let vk = vk.as_ref().ok_or_else(|| Error::msg("no vault key"))?;
+            let vault_keys: Vec<(u32, [u8; 32])> =
+                self.inner.vault_keys.read().unwrap().iter().map(|(e, k)| (*e, *k.as_bytes())).collect();
             Grant {
                 identity_pub: idp,
                 identity_seed: *id.seed(),
-                vault_key: *vk.as_bytes(),
+                vault_keys,
                 certs: self.inner.store.lock().unwrap().certs()?,
             }
         };
         let _ = p.reply.send(Some(grant));
+        // Tell already-connected devices now; otherwise they would only learn of it on their next reconnect.
+        if let Ok(certs) = self.devices() {
+            self.broadcast(Req::PushCerts(certs));
+        }
         Ok(())
     }
 
@@ -496,8 +532,27 @@ impl Daemon {
 
     // ---- vault -----------------------------------------------------------
 
-    fn vault_key(&self) -> Result<SecretKey> {
-        self.inner.vault_key.read().unwrap().clone().ok_or_else(|| Error::msg("not initialized"))
+    /// The key new entries are sealed with (newest epoch).
+    fn current_key(&self) -> Result<(u32, SecretKey)> {
+        self.inner
+            .vault_keys
+            .read()
+            .unwrap()
+            .iter()
+            .next_back()
+            .map(|(e, k)| (*e, k.clone()))
+            .ok_or_else(|| Error::msg("not initialized"))
+    }
+
+    fn set_vault_keys(&self, keys: Vec<(u32, [u8; 32])>) -> Result<()> {
+        let mut buf = Vec::new();
+        ciborium::into_writer(&keys, &mut buf).map_err(|_| Error::msg("cannot encode keys"))?;
+        self.ks_put("vault-keys", &buf)?;
+        let mut m = self.inner.vault_keys.write().unwrap();
+        for (e, k) in keys {
+            m.insert(e, SecretKey::from_bytes(k));
+        }
+        Ok(())
     }
 
     fn local_op(&self, entry: EntryId, kind: OpKind) -> SignedOp {
@@ -515,11 +570,24 @@ impl Daemon {
         Ok(())
     }
 
+    /// Entry ciphertext on the wire and at rest: `epoch (4 bytes) || sealed entry`.
+    fn seal(&self, id: &EntryId, entry: &Entry) -> Result<Vec<u8>> {
+        let (epoch, key) = self.current_key()?;
+        let mut blob = epoch.to_be_bytes().to_vec();
+        blob.extend(hush_vault::seal_entry(&key, id, entry));
+        Ok(blob)
+    }
+
+    fn open(&self, id: &EntryId, blob: &[u8]) -> Option<Entry> {
+        let epoch = u32::from_be_bytes(blob.get(..4)?.try_into().ok()?);
+        let key = self.inner.vault_keys.read().unwrap().get(&epoch)?.clone();
+        hush_vault::open_entry(&key, id, &blob[4..]).ok()
+    }
+
     pub fn vault_put(&self, id: Option<EntryId>, entry: &Entry) -> Result<EntryId> {
-        let key = self.vault_key()?;
         let id = id.unwrap_or_else(hush_vault::new_id);
-        let op = self.local_op(id, OpKind::Put(hush_vault::seal_entry(&key, &id, entry)));
-        self.commit_local(op)?;
+        let blob = self.seal(&id, entry)?;
+        self.commit_local(self.local_op(id, OpKind::Put(blob)))?;
         Ok(id)
     }
 
@@ -529,21 +597,22 @@ impl Daemon {
     }
 
     pub fn vault_get(&self, id: &EntryId) -> Result<Option<Entry>> {
-        let key = self.vault_key()?;
+        self.current_key()?;
         let lww = self.inner.lww.lock().unwrap();
         match lww.get(id) {
-            Some(blob) => Ok(Some(hush_vault::open_entry(&key, id, blob)?)),
+            Some(blob) => Ok(Some(self.open(id, blob).ok_or_else(|| Error::msg("this entry uses a newer key than this device has yet; connect to your other devices"))?)),
             None => Ok(None),
         }
     }
 
     pub fn vault_list(&self) -> Result<Vec<EntrySummary>> {
-        let key = self.vault_key()?;
+        self.current_key()?;
         let lww = self.inner.lww.lock().unwrap();
         let mut out: Vec<EntrySummary> = lww
             .live()
+            .filter(|(id, _)| !is_keyrot(id))
             .filter_map(|(id, blob)| {
-                let e = hush_vault::open_entry(&key, id, blob).ok()?;
+                let e = self.open(id, blob)?;
                 Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone() })
             })
             .collect();
@@ -552,9 +621,94 @@ impl Daemon {
     }
 
     pub fn vault_all(&self) -> Result<Vec<Entry>> {
-        let key = self.vault_key()?;
+        self.current_key()?;
         let lww = self.inner.lww.lock().unwrap();
-        Ok(lww.live().filter_map(|(id, blob)| hush_vault::open_entry(&key, id, blob).ok()).collect())
+        Ok(lww.live().filter(|(id, _)| !is_keyrot(id)).filter_map(|(id, blob)| self.open(id, blob)).collect())
+    }
+
+    /// Start a new vault key epoch. The new key is stored in the log wrapped under the previous one, so a
+    /// device that was offline can follow the chain when it reconnects; a removed device cannot.
+    pub fn rotate_vault_key(&self) -> Result<u32> {
+        let (prev_epoch, prev) = self.current_key()?;
+        let epoch = prev_epoch + 1;
+        let new = SecretKey::generate();
+        let id = keyrot_id(epoch);
+        let wrapped = hush_core::crypto::wrap_key(&prev, &keyrot_aad(&id), &new);
+        self.set_vault_keys(vec![(epoch, *new.as_bytes())])?;
+        self.commit_local(self.local_op(id, OpKind::Put(wrapped)))?;
+        Ok(epoch)
+    }
+
+    /// Learn newer vault keys from rotation records in the log, following the chain epoch by epoch.
+    fn adopt_rotations(&self) {
+        loop {
+            let (epoch, key) = match self.current_key() {
+                Ok(c) => c,
+                Err(_) => return,
+            };
+            let id = keyrot_id(epoch + 1);
+            let wrapped = self.inner.lww.lock().unwrap().get(&id).map(|b| b.to_vec());
+            let Some(wrapped) = wrapped else { return };
+            match hush_core::crypto::unwrap_key(&key, &keyrot_aad(&id), &wrapped) {
+                Ok(next) => {
+                    if self.set_vault_keys(vec![(epoch + 1, *next.as_bytes())]).is_err() {
+                        return;
+                    }
+                }
+                Err(_) => return,
+            }
+        }
+    }
+
+    // ---- removing devices ----------------------------------------------------------
+
+    /// Remove a device from the network: it is no longer trusted here or (once they sync) anywhere,
+    /// and new vault entries use a fresh key it never receives. It keeps what it already had.
+    pub async fn remove_device(&self, target: &PublicKey) -> Result<()> {
+        if *target == self.device_key() {
+            return Err(Error::msg("cannot remove this device from itself; use another device"));
+        }
+        if !self.is_trusted(target) {
+            return Err(Error::msg("that device is not part of this network"));
+        }
+        let rev = {
+            let id = self.inner.identity.read().unwrap();
+            id.as_ref().ok_or_else(|| Error::msg("not initialized"))?.revoke(*target, now_ms())
+        };
+        // Tell the device itself first, best effort, so it knows why it stopped syncing.
+        let conn = self.inner.conns.lock().unwrap().get(target).cloned();
+        if let Some(c) = conn {
+            let _ = tokio::time::timeout(Duration::from_secs(2), request(&c, &Req::PushRevocations(vec![rev.clone()]))).await;
+        }
+        self.apply_revocation(rev.clone())?;
+        self.rotate_vault_key()?;
+        self.broadcast(Req::PushRevocations(vec![rev]));
+        Ok(())
+    }
+
+    fn apply_revocation(&self, rev: Revocation) -> Result<()> {
+        let idp = self.inner.identity_pub.read().unwrap().ok_or_else(|| Error::msg("not initialized"))?;
+        rev.verify(&idp)?;
+        {
+            let s = self.inner.store.lock().unwrap();
+            s.put_revocation(&rev)?;
+            s.remove_cert(&rev.device)?;
+        }
+        self.inner.revoked.write().unwrap().insert(rev.device);
+        self.inner.trusted.write().unwrap().remove(&rev.device);
+        self.inner.known.lock().unwrap().remove(&rev.device);
+        if let Some(c) = self.inner.conns.lock().unwrap().remove(&rev.device) {
+            c.close(2u32.into(), b"removed");
+        }
+        Ok(())
+    }
+
+    fn absorb_revocations(&self, revs: Vec<Revocation>) {
+        for r in revs {
+            if !self.inner.revoked.read().unwrap().contains(&r.device) {
+                let _ = self.apply_revocation(r);
+            }
+        }
     }
 
     // ---- clips -----------------------------------------------------------
@@ -699,6 +853,9 @@ impl Daemon {
         tokio::spawn(async move {
             let mut tick = 0u64;
             loop {
+                if d.is_closed() {
+                    break;
+                }
                 if d.initialized() {
                     d.dial_known().await;
                     if tick % 20 == 0 {
@@ -773,12 +930,17 @@ impl Daemon {
         if let Resp::Certs(cs) = request(conn, &Req::PullCerts).await? {
             self.absorb_certs(cs);
         }
+        if let Resp::Revocations(rs) = request(conn, &Req::PullRevocations).await? {
+            self.absorb_revocations(rs);
+        }
         if let Resp::Ops(ops) = request(conn, &Req::PullOps).await? {
             self.absorb_ops(ops);
         }
         if let Resp::Clips(cs) = request(conn, &Req::ListClips).await? {
             self.absorb_clips(cs);
         }
+        let revs = self.inner.store.lock().unwrap().revocations()?;
+        request(conn, &Req::PushRevocations(revs)).await?;
         let ops = self.inner.store.lock().unwrap().load_ops()?;
         request(conn, &Req::PushOps(ops)).await?;
         let mine: Vec<ClipMeta> = self
@@ -797,7 +959,7 @@ impl Daemon {
     fn absorb_certs(&self, certs: Vec<DeviceCert>) {
         let Some(idp) = *self.inner.identity_pub.read().unwrap() else { return };
         for c in certs {
-            if c.verify(&idp).is_ok() {
+            if c.verify(&idp).is_ok() && !self.inner.revoked.read().unwrap().contains(&c.device) {
                 let _ = self.inner.store.lock().unwrap().put_cert(&c);
                 self.inner.trusted.write().unwrap().insert(c.device);
             }
@@ -815,6 +977,7 @@ impl Daemon {
                 let _ = self.inner.store.lock().unwrap().append_op(&op);
             }
         }
+        self.adopt_rotations();
     }
 
     fn absorb_clips(&self, clips: Vec<ClipMeta>) {
@@ -861,7 +1024,16 @@ impl Daemon {
         match req {
             Req::Join { .. } => unreachable!(),
             Req::PullCerts => Resp::Certs(self.devices().unwrap_or_default()),
+            Req::PushCerts(cs) => {
+                self.absorb_certs(cs);
+                Resp::Ok
+            }
             Req::PullOps => Resp::Ops(self.inner.store.lock().unwrap().load_ops().unwrap_or_default()),
+            Req::PullRevocations => Resp::Revocations(self.inner.store.lock().unwrap().revocations().unwrap_or_default()),
+            Req::PushRevocations(rs) => {
+                self.absorb_revocations(rs);
+                Resp::Ok
+            }
             Req::PushOps(ops) => {
                 self.absorb_ops(ops);
                 Resp::Ok
@@ -938,4 +1110,34 @@ pub(crate) async fn request(conn: &quinn::Connection, req: &Req) -> Result<Resp>
     write_msg(&mut s, req).await?;
     let _ = s.finish();
     Ok(read_msg(&mut r).await?)
+}
+
+const KEYROT_PREFIX: &[u8; 12] = b"hush.keyrot.";
+
+fn keyrot_id(epoch: u32) -> EntryId {
+    let mut id = [0u8; 16];
+    id[..12].copy_from_slice(KEYROT_PREFIX);
+    id[12..].copy_from_slice(&epoch.to_be_bytes());
+    id
+}
+
+fn is_keyrot(id: &EntryId) -> bool {
+    &id[..12] == KEYROT_PREFIX
+}
+
+fn keyrot_aad(id: &EntryId) -> Vec<u8> {
+    let mut a = b"hush/key-rotation/v1".to_vec();
+    a.extend_from_slice(id);
+    a
+}
+
+fn load_vault_keys(ks: &dyn KeyStore, profile: &str) -> Result<BTreeMap<u32, SecretKey>> {
+    let mut out = BTreeMap::new();
+    if let Some(v) = ks.get(&ks_name(profile, "vault-keys"))? {
+        let list: Vec<(u32, [u8; 32])> = ciborium::from_reader(v.as_slice()).map_err(|_| Error::msg("corrupt vault keys"))?;
+        for (e, k) in list {
+            out.insert(e, SecretKey::from_bytes(k));
+        }
+    }
+    Ok(out)
 }

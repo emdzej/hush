@@ -63,6 +63,13 @@ impl Identity {
         self.signing.verifying_key().to_bytes()
     }
 
+    /// Sign a revocation: peers that see it stop trusting `device`.
+    pub fn revoke(&self, device: PublicKey, at_ms: u64) -> Revocation {
+        let mut r = Revocation { identity: self.public(), device, at_ms, sig: Vec::new() };
+        r.sig = self.signing.sign(&r.signing_bytes()).to_bytes().to_vec();
+        r
+    }
+
     /// Certify a device. Called on an already-trusted device after the user approves a join.
     pub fn issue_cert(&self, device: PublicKey, name: &str, issued_at_ms: u64) -> DeviceCert {
         let mut cert = DeviceCert {
@@ -74,6 +81,30 @@ impl Identity {
         };
         cert.sig = self.signing.sign(&cert.signing_bytes()).to_bytes().to_vec();
         cert
+    }
+}
+
+/// Identity-signed statement that a device is no longer trusted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Revocation {
+    pub identity: PublicKey,
+    pub device: PublicKey,
+    pub at_ms: u64,
+    pub sig: Vec<u8>,
+}
+
+impl Revocation {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = b"hush/revocation/v1".to_vec();
+        ciborium::into_writer(&(&self.identity, &self.device, self.at_ms), &mut out).expect("serialising to a Vec cannot fail");
+        out
+    }
+
+    pub fn verify(&self, identity: &PublicKey) -> Result<()> {
+        if &self.identity != identity {
+            return Err(Error::WrongIdentity);
+        }
+        verify_sig(identity, &self.signing_bytes(), &self.sig)
     }
 }
 
@@ -159,6 +190,19 @@ mod tests {
         let cert = id.issue_cert(dev.public(), "MacBook", 1);
         assert!(cert.verify(&id.public()).is_ok());
         assert_eq!(cert.verify(&other.public()), Err(Error::WrongIdentity));
+    }
+
+    #[test]
+    fn revocations_verify_only_for_their_identity() {
+        let (id, _) = Identity::generate();
+        let (other, _) = Identity::generate();
+        let dev = DeviceKey::generate().public();
+        let r = id.revoke(dev, 5);
+        assert!(r.verify(&id.public()).is_ok());
+        assert_eq!(r.verify(&other.public()), Err(Error::WrongIdentity));
+        let mut forged = r.clone();
+        forged.device = DeviceKey::generate().public();
+        assert_eq!(forged.verify(&id.public()), Err(Error::BadSignature));
     }
 
     #[test]

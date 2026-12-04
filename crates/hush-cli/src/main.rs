@@ -28,8 +28,13 @@ enum Cmd {
     Status,
     /// Create a new identity on this device (prints the recovery phrase once).
     Init,
+    /// Rebuild your identity from the 24-word recovery phrase on a fresh device (prompts for it).
+    /// Then bring your passwords back with `hush vault import-encrypted`.
+    Restore,
     /// List the devices in this identity.
     Devices,
+    /// Remove a device from this network (by name or key prefix). New passwords get a key it never sees.
+    Remove { device: String },
     /// List devices in this identity and whether they are connected.
     Peers,
     /// List Hush devices seen on the local network.
@@ -233,12 +238,21 @@ async fn run(cli: Cli) -> Result<(), String> {
                 println!("  {}", w.iter().enumerate().map(|(j, w)| format!("{:>2}. {:<10}", i * 4 + j + 1, w)).collect::<String>());
             }
         }
+        Cmd::Restore => {
+            let phrase = passphrase("Recovery phrase (24 words): ", false)?;
+            rpc(IpcReq::Restore { phrase }).await?;
+            println!("identity restored. Next: `hush vault import-encrypted <backup>` to bring your passwords back,\nthen `hush join` your other devices if they are still around.");
+        }
         Cmd::Devices => {
             let v = rpc(IpcReq::Devices).await?;
             if json { return Ok(out(&v)); }
             for d in v.as_array().unwrap() {
                 println!("{:<20} {}{}", s(d, "name"), &s(d, "key")[..16], if d["this"].as_bool() == Some(true) { "  (this device)" } else { "" });
             }
+        }
+        Cmd::Remove { device } => {
+            rpc(IpcReq::DeviceRemove { target: device }).await?;
+            println!("removed. It keeps what it already had, but cannot sync new data, and new passwords use a new key.");
         }
         Cmd::Peers => {
             let v = rpc(IpcReq::Peers).await?;

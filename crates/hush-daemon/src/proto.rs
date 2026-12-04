@@ -1,6 +1,6 @@
 //! Messages exchanged between devices over an authenticated QUIC connection.
 
-use hush_core::identity::{DeviceCert, PublicKey};
+use hush_core::identity::{DeviceCert, PublicKey, Revocation};
 use hush_core::oplog::SignedOp;
 use hush_store::{ClipId, ClipMeta};
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,10 @@ pub enum Req {
     /// From an unknown device asking to join. The only request an untrusted peer may make.
     Join { name: String },
     PullCerts,
+    /// A newly approved device's certificate, so connected peers trust it at once.
+    PushCerts(Vec<DeviceCert>),
+    PullRevocations,
+    PushRevocations(Vec<Revocation>),
     PullOps,
     PushOps(Vec<SignedOp>),
     PushClips(Vec<ClipMeta>),
@@ -23,6 +27,7 @@ pub enum Resp {
     Ok,
     Err(String),
     Certs(Vec<DeviceCert>),
+    Revocations(Vec<Revocation>),
     Ops(Vec<SignedOp>),
     Clips(Vec<ClipMeta>),
     Chunk { total: u64, data: Vec<u8> },
@@ -39,7 +44,8 @@ pub const CHUNK: u64 = 4 * 1024 * 1024;
 pub struct Grant {
     pub identity_pub: PublicKey,
     pub identity_seed: [u8; 32],
-    pub vault_key: [u8; 32],
+    /// Every vault key epoch, oldest first: `(epoch, key)`.
+    pub vault_keys: Vec<(u32, [u8; 32])>,
     pub certs: Vec<DeviceCert>,
 }
 
@@ -53,6 +59,8 @@ impl Drop for Grant {
     fn drop(&mut self) {
         use zeroize::Zeroize;
         self.identity_seed.zeroize();
-        self.vault_key.zeroize();
+        for (_, k) in self.vault_keys.iter_mut() {
+            k.zeroize();
+        }
     }
 }
