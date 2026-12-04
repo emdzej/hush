@@ -112,6 +112,8 @@ class EndToEndTest {
 
         // Add a password on the phone; the host script checks it arrived.
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("addPassword").fetchSemanticsNodes().isNotEmpty() }
+        // The "Copied" snackbar sits over the FAB until it times out.
+        rule.waitUntil(15_000) { rule.onAllNodesWithText("Copied", substring = true).fetchSemanticsNodes().isEmpty() }
         shot("07-before-add")
         rule.onNodeWithTag("addPassword").performClick()
         try {
