@@ -328,7 +328,7 @@ export component MainWindow inherits Window {
                 horizontal-stretch: 1;
             }
             Button {
-                text: "Dismiss";
+                text: @tr("Dismiss");
                 clicked => { root.dismiss-banner(); }
             }
         }
@@ -357,19 +357,19 @@ export component MainWindow inherits Window {
                             height: 72px;
                             horizontal-alignment: left;
                         }
-                        Heading { text: "Welcome to Hush"; }
-                        Body { text: "Your clipboard and passwords, shared between your own devices. No server, no account."; }
+                        Heading { text: @tr("Welcome to Hush"); }
+                        Body { text: @tr("Your clipboard and passwords, shared between your own devices. No server, no account."); }
                         Card {
                             height: 116px;
                             VerticalLayout {
                                 padding: 16px;
                                 spacing: 6px;
-                                Text { text: "This is my first device"; color: Theme.text; font-size: 16px; font-weight: 700; }
-                                Body { text: "Create a new identity. You will get 24 recovery words to write down."; }
+                                Text { text: @tr("This is my first device"); color: Theme.text; font-size: 16px; font-weight: 700; }
+                                Body { text: @tr("Create a new identity. You will get 24 recovery words to write down."); }
                                 HorizontalLayout {
                                     alignment: start;
                                     Button {
-                                        text: "Create identity";
+                                        text: @tr("Create identity");
                                         primary: true;
                                         clicked => { root.start-create(); }
                                         changed absolute-position => {
@@ -385,12 +385,12 @@ export component MainWindow inherits Window {
                             VerticalLayout {
                                 padding: 16px;
                                 spacing: 6px;
-                                Text { text: "I already use Hush on another device"; color: Theme.text; font-size: 16px; font-weight: 700; }
-                                Body { text: "Join your existing network. The other device must approve this one."; }
+                                Text { text: @tr("I already use Hush on another device"); color: Theme.text; font-size: 16px; font-weight: 700; }
+                                Body { text: @tr("Join your existing network. The other device must approve this one."); }
                                 HorizontalLayout {
                                     alignment: start;
                                     Button {
-                                        text: "Join my other devices";
+                                        text: @tr("Join my other devices");
                                         clicked => { root.start-join(); }
                                     }
                                 }
@@ -399,7 +399,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             alignment: start;
                             Button {
-                                text: "I lost all my devices";
+                                text: @tr("I lost all my devices");
                                 clicked => { root.start-restore(); }
                             }
                         }
@@ -408,20 +408,20 @@ export component MainWindow inherits Window {
                     // ---- 2 create intro
                     if root.screen == 2: VerticalLayout {
                         spacing: 16px;
-                        Heading { text: "Create your identity"; }
-                        Body { text: "Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."; }
-                        Body { text: "Have a pen and paper ready. Do not take a screenshot or save them on this computer."; }
+                        Heading { text: @tr("Create your identity"); }
+                        Body { text: @tr("Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."); }
+                        Body { text: @tr("Have a pen and paper ready. Do not take a screenshot or save them on this computer."); }
                         Field {
-                            label: "Identity name";
-                            LineEdit { text <=> root.identity-name-input; placeholder-text: "e.g. your name"; }
+                            label: @tr("Identity name");
+                            LineEdit { text <=> root.identity-name-input; placeholder-text: @tr("e.g. your name"); }
                         }
-                        Text { text: "Your other devices see this name when they join, so you know what you are joining."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                        Text { text: @tr("Your other devices see this name when they join, so you know what you are joining."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                         HorizontalLayout {
                             spacing: 12px;
                             alignment: start;
-                            Button { text: "Back"; clicked => { root.back(); } }
+                            Button { text: @tr("Back"); clicked => { root.back(); } }
                             Button {
-                                text: root.busy ? "Creating…" : "Show my recovery words";
+                                text: root.busy ? @tr("Creating…") : @tr("Show my recovery words");
                                 primary: true;
                                 enabled: !root.busy;
                                 clicked => { root.show-phrase(); }
@@ -432,7 +432,7 @@ export component MainWindow inherits Window {
                     // ---- 3 the recovery words (shown once)
                     if root.screen == 3: VerticalLayout {
                         spacing: 12px;
-                        Heading { text: "Write down your recovery words"; font-size: 24px; }
+                        Heading { text: @tr("Write down your recovery words"); font-size: 24px; }
                         Rectangle {
                             background: Palette.alternate-background;
                             border-radius: 8px;
@@ -440,7 +440,7 @@ export component MainWindow inherits Window {
                             Text {
                                 x: 12px;
                                 width: parent.width - 24px;
-                                text: "This is the only time they are shown. Anyone with these words can rebuild your identity, so keep your copy somewhere safe, private and offline.";
+                                text: @tr("This is the only time they are shown. Anyone with these words can rebuild your identity, so keep your copy somewhere safe, private and offline.");
                                 color: Theme.text;
                                 font-size: 13px;
                                 wrap: word-wrap;
@@ -468,11 +468,11 @@ export component MainWindow inherits Window {
                             spacing: 12px;
                             alignment: start;
                             Button {
-                                text: "Save to file…";
+                                text: @tr("Save to file…");
                                 clicked => { root.save-phrase(); }
                             }
                             Text {
-                                text: "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick.";
+                                text: @tr("A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick.");
                                 color: Theme.sub;
                                 font-size: 12px;
                                 wrap: word-wrap;
@@ -481,7 +481,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         CheckBox {
-                            text: "I wrote all 24 words down, or saved them somewhere safe";
+                            text: @tr("I wrote all 24 words down, or saved them somewhere safe");
                             checked <=> root.wrote-down;
                             changed absolute-position => {
                                 root.t-wrote-x = self.absolute-position.x + 12px;
@@ -491,7 +491,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             alignment: start;
                             Button {
-                                text: "Continue";
+                                text: @tr("Continue");
                                 primary: true;
                                 enabled: root.wrote-down;
                                 clicked => { root.finish-create(); }
@@ -506,14 +506,14 @@ export component MainWindow inherits Window {
                     // ---- 4 join: choose
                     if root.screen == 4: VerticalLayout {
                         spacing: 12px;
-                        Heading { text: "Join your other devices"; }
-                        Body { text: "Pick a device on this network, or enter its address. You will then see a code to check on that device."; }
+                        Heading { text: @tr("Join your other devices"); }
+                        Body { text: @tr("Pick a device on this network, or enter its address. You will then see a code to check on that device."); }
                         Card {
                             height: 190px;
                             if root.found.length == 0: Text {
                                 width: parent.width;
                                 height: parent.height;
-                                text: "Looking for devices on this network…";
+                                text: @tr("Looking for devices on this network…");
                                 color: Theme.sub;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
@@ -535,7 +535,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        Text { text: "Or enter an address (another network, or over a VPN such as Tailscale)"; color: Theme.sub; font-size: 12px; }
+                        Text { text: @tr("Or enter an address (another network, or over a VPN such as Tailscale)"); color: Theme.sub; font-size: 12px; }
                         HorizontalLayout {
                             spacing: 8px;
                             LineEdit {
@@ -545,7 +545,7 @@ export component MainWindow inherits Window {
                                 accepted(t) => { root.join-address(t); }
                             }
                             Button {
-                                text: "Join";
+                                text: @tr("Join");
                                 primary: true;
                                 enabled: root.manual-address != "" && !root.busy;
                                 clicked => { root.join-address(root.manual-address); }
@@ -554,15 +554,15 @@ export component MainWindow inherits Window {
                         if root.join-error != "": Text { text: root.join-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
                         HorizontalLayout {
                             alignment: start;
-                            Button { text: "Back"; clicked => { root.back(); } }
+                            Button { text: @tr("Back"); clicked => { root.back(); } }
                         }
                     }
 
                     // ---- 5 join: waiting or failed
                     if root.screen == 5 && !root.join-failed: VerticalLayout {
                         spacing: 14px;
-                        Heading { text: "Approve this on your other device"; }
-                        Body { text: "Check that the other device shows exactly this code, then approve it there."; }
+                        Heading { text: @tr("Approve this on your other device"); }
+                        Body { text: @tr("Check that the other device shows exactly this code, then approve it there."); }
                         Card {
                             height: 120px;
                             Text {
@@ -574,30 +574,30 @@ export component MainWindow inherits Window {
                                 vertical-alignment: center;
                             }
                         }
-                        Body { text: "On that device open Hush, go to Devices and approve this request only if the code is identical. If it is different, deny it: something is between the two devices."; }
-                        Text { text: "Waiting for approval…"; color: Theme.sub; font-size: 13px; }
+                        Body { text: @tr("On that device open Hush, go to Devices and approve this request only if the code is identical. If it is different, deny it: something is between the two devices."); }
+                        Text { text: @tr("Waiting for approval…"); color: Theme.sub; font-size: 13px; }
                         HorizontalLayout {
                             alignment: start;
-                            Button { text: "Cancel"; clicked => { root.cancel-join(); } }
+                            Button { text: @tr("Cancel"); clicked => { root.cancel-join(); } }
                         }
                     }
                     if root.screen == 5 && root.join-failed: VerticalLayout {
                         spacing: 14px;
-                        Heading { text: "This device was not added"; }
+                        Heading { text: @tr("This device was not added"); }
                         Body { text: root.join-failed-text; }
                         HorizontalLayout {
                             spacing: 12px;
                             alignment: start;
-                            Button { text: "Back"; clicked => { root.back(); } }
-                            Button { text: "Try again"; primary: true; clicked => { root.try-again(); } }
+                            Button { text: @tr("Back"); clicked => { root.back(); } }
+                            Button { text: @tr("Try again"); primary: true; clicked => { root.try-again(); } }
                         }
                     }
 
                     // ---- 6 restore
                     if root.screen == 6: VerticalLayout {
                         spacing: 12px;
-                        Heading { text: "Restore from your recovery words"; font-size: 24px; }
-                        Body { text: "Enter the 24 words you wrote down when you created your identity. This brings back your identity, not your passwords: after this you can import a backup."; }
+                        Heading { text: @tr("Restore from your recovery words"); font-size: 24px; }
+                        Body { text: @tr("Enter the 24 words you wrote down when you created your identity. This brings back your identity, not your passwords: after this you can import a backup."); }
                         TextEdit {
                             text <=> root.restore-text;
                             placeholder-text: "word1 word2 word3 …";
@@ -613,9 +613,9 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             spacing: 12px;
                             alignment: start;
-                            Button { text: "Back"; clicked => { root.back(); } }
+                            Button { text: @tr("Back"); clicked => { root.back(); } }
                             Button {
-                                text: root.busy ? "Restoring…" : "Restore identity";
+                                text: root.busy ? @tr("Restoring…") : @tr("Restore identity");
                                 primary: true;
                                 enabled: root.restore-ok && !root.busy;
                                 clicked => { root.do-restore(); }
@@ -626,13 +626,13 @@ export component MainWindow inherits Window {
                     // ---- 7 restore done
                     if root.screen == 7: VerticalLayout {
                         spacing: 14px;
-                        Heading { text: "Identity restored"; }
-                        Body { text: "Your passwords are not on this device yet. If you made a backup with Export backup, import it now. If your other devices are still around, join them instead and everything syncs."; }
+                        Heading { text: @tr("Identity restored"); }
+                        Body { text: @tr("Your passwords are not on this device yet. If you made a backup with Export backup, import it now. If your other devices are still around, join them instead and everything syncs."); }
                         HorizontalLayout {
                             spacing: 12px;
                             alignment: start;
-                            Button { text: "Import a backup…"; primary: true; clicked => { root.restore-import-backup(); } }
-                            Button { text: "Continue"; clicked => { root.restore-finish(); } }
+                            Button { text: @tr("Import a backup…"); primary: true; clicked => { root.restore-import-backup(); } }
+                            Button { text: @tr("Continue"); clicked => { root.restore-finish(); } }
                         }
                     }
                 }
@@ -660,10 +660,10 @@ export component MainWindow inherits Window {
                     Image { source: @image-url("../assets/icon.png"); width: 34px; height: 34px; }
                     Text { text: "Hush"; color: Theme.text; font-size: 20px; font-weight: 700; vertical-alignment: center; }
                 }
-                NavItem { text: "Clips"; active: root.page == 0; clicked => { root.page = 0; root.goto(0); } }
-                NavItem { text: "Passwords"; active: root.page == 1; clicked => { root.page = 1; root.goto(1); } }
-                NavItem { text: "Devices"; active: root.page == 2; count: root.pending.length; clicked => { root.page = 2; root.goto(2); } }
-                NavItem { text: "Settings"; active: root.page == 3; clicked => { root.page = 3; root.goto(3); } }
+                NavItem { text: @tr("Clips"); active: root.page == 0; clicked => { root.page = 0; root.goto(0); } }
+                NavItem { text: @tr("Passwords"); active: root.page == 1; clicked => { root.page = 1; root.goto(1); } }
+                NavItem { text: @tr("Devices"); active: root.page == 2; count: root.pending.length; clicked => { root.page = 2; root.goto(2); } }
+                NavItem { text: @tr("Settings"); active: root.page == 3; clicked => { root.page = 3; root.goto(3); } }
                 Rectangle { vertical-stretch: 1; }
                 Text { text: root.service-text; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
             }
@@ -680,13 +680,13 @@ export component MainWindow inherits Window {
                 spacing: 12px;
                 HorizontalLayout {
                     spacing: 8px;
-                    Heading { text: "Clips"; horizontal-stretch: 1; }
-                    Button { text: "Send clipboard"; clicked => { root.send-clipboard(); } }
-                    Button { text: "Send file…"; clicked => { root.send-file(); } }
+                    Heading { text: @tr("Clips"); horizontal-stretch: 1; }
+                    Button { text: @tr("Send clipboard"); clicked => { root.send-clipboard(); } }
+                    Button { text: @tr("Send file…"); clicked => { root.send-file(); } }
                 }
                 LineEdit {
                     text <=> root.clip-search;
-                    placeholder-text: "Search clips";
+                    placeholder-text: @tr("Search clips");
                     edited(t) => { root.clip-search-edited(t); }
                 }
                 Card {
@@ -729,8 +729,8 @@ export component MainWindow inherits Window {
                                     HorizontalLayout {
                                         spacing: 6px;
                                         alignment: end;
-                                        Button { text: c.pinned ? "Unpin" : "Pin"; clicked => { root.clip-pin(i); } }
-                                        Button { text: "Copy"; clicked => { root.clip-copy(i); } }
+                                        Button { text: c.pinned ? @tr("Unpin") : @tr("Pin"); clicked => { root.clip-pin(i); } }
+                                        Button { text: @tr("Copy"); clicked => { root.clip-copy(i); } }
                                     }
                                 }
                             }
@@ -746,11 +746,11 @@ export component MainWindow inherits Window {
                 spacing: 12px;
                 HorizontalLayout {
                     spacing: 8px;
-                    Heading { text: "Passwords"; horizontal-stretch: 1; }
-                    Button { text: "Add login"; primary: true; clicked => { root.login-add(); } }
-                    Button { text: "Import CSV…"; clicked => { root.import-csv(); } }
-                    Button { text: "Import backup…"; clicked => { root.import-backup(); } }
-                    Button { text: "Export backup…"; clicked => { root.export-backup(); } }
+                    Heading { text: @tr("Passwords"); horizontal-stretch: 1; }
+                    Button { text: @tr("Add login"); primary: true; clicked => { root.login-add(); } }
+                    Button { text: @tr("Import CSV…"); clicked => { root.import-csv(); } }
+                    Button { text: @tr("Import backup…"); clicked => { root.import-backup(); } }
+                    Button { text: @tr("Export backup…"); clicked => { root.export-backup(); } }
                 }
                 HorizontalLayout {
                     spacing: 16px;
@@ -759,7 +759,7 @@ export component MainWindow inherits Window {
                         spacing: 8px;
                         LineEdit {
                             text <=> root.login-search;
-                            placeholder-text: "Search logins";
+                            placeholder-text: @tr("Search logins");
                             edited(t) => { root.login-search-edited(t); }
                         }
                         Card {
@@ -797,7 +797,7 @@ export component MainWindow inherits Window {
                         if root.login-selected < 0: Text {
                             width: parent.width;
                             height: parent.height;
-                            text: "Select a login to see it, or add one.";
+                            text: @tr("Select a login to see it, or add one.");
                             color: Theme.sub;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -808,49 +808,49 @@ export component MainWindow inherits Window {
                             alignment: start;
                             Text { text: root.detail-title; color: Theme.text; font-size: 22px; font-weight: 700; overflow: elide; }
                             Field {
-                                label: "Username";
+                                label: @tr("Username");
                                 HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: root.detail-user; color: Theme.text; font-size: 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                                    Button { text: "Copy"; clicked => { root.detail-copy-user(); } }
+                                    Button { text: @tr("Copy"); clicked => { root.detail-copy-user(); } }
                                 }
                             }
                             Field {
-                                label: "Password";
+                                label: @tr("Password");
                                 HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: root.detail-pass; color: Theme.text; font-size: 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                                    Button { text: root.detail-revealed ? "Hide" : "Reveal"; clicked => { root.detail-reveal(); } }
-                                    Button { text: "Copy"; clicked => { root.detail-copy-pass(); } }
+                                    Button { text: root.detail-revealed ? @tr("Hide") : @tr("Reveal"); clicked => { root.detail-reveal(); } }
+                                    Button { text: @tr("Copy"); clicked => { root.detail-copy-pass(); } }
                                 }
                             }
                             Field {
-                                label: "Website";
+                                label: @tr("Website");
                                 Text { text: root.detail-url; color: Theme.text; font-size: 15px; overflow: elide; }
                             }
                             if root.detail-has-otp: Field {
-                                label: "One-time code";
+                                label: @tr("One-time code");
                                 HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: root.detail-otp-code; color: Theme.text; font-size: 20px; font-weight: 700; font-family: "Consolas"; vertical-alignment: center; }
                                     Text {
-                                        text: root.detail-otp-left + " s";
+                                        text: @tr("{} s", root.detail-otp-left);
                                         color: root.detail-otp-left <= 5 ? Theme.danger : Theme.sub;
                                         font-size: 13px; vertical-alignment: center; horizontal-stretch: 1;
                                     }
-                                    Button { text: "Copy"; clicked => { root.detail-copy-code(); } }
+                                    Button { text: @tr("Copy"); clicked => { root.detail-copy-code(); } }
                                 }
                             }
                             if root.detail-notes != "": Field {
-                                label: "Notes";
+                                label: @tr("Notes");
                                 Text { text: root.detail-notes; color: Theme.text; font-size: 14px; wrap: word-wrap; }
                             }
-                            Text { text: "A copied password is removed from the clipboard after 30 seconds."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                            Text { text: @tr("A copied password is removed from the clipboard after 30 seconds."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                             HorizontalLayout {
                                 spacing: 8px;
                                 alignment: start;
-                                Button { text: "Edit"; clicked => { root.detail-edit(); } }
-                                Button { text: "Delete"; clicked => { root.detail-delete(); } }
+                                Button { text: @tr("Edit"); clicked => { root.detail-edit(); } }
+                                Button { text: @tr("Delete"); clicked => { root.detail-delete(); } }
                             }
                         }
                     }
@@ -861,10 +861,10 @@ export component MainWindow inherits Window {
             if root.page == 2: VerticalLayout {
                 padding: 24px;
                 spacing: 12px;
-                Heading { text: "Devices"; }
+                Heading { text: @tr("Devices"); }
                 if root.pending.length > 0: VerticalLayout {
                     spacing: 8px;
-                    Text { text: "Waiting for your approval"; color: Theme.text; font-size: 16px; font-weight: 700; }
+                    Text { text: @tr("Waiting for your approval"); color: Theme.text; font-size: 16px; font-weight: 700; }
                     for p[i] in root.pending: Rectangle {
                         height: 96px;
                         background: Palette.alternate-background;
@@ -877,15 +877,15 @@ export component MainWindow inherits Window {
                             VerticalLayout {
                                 alignment: center;
                                 horizontal-stretch: 1;
-                                Text { text: p.name + " wants to join"; color: Theme.text; font-size: 16px; font-weight: 600; overflow: elide; }
-                                Text { text: "Approve only if that device shows exactly this code."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                                Text { text: @tr("{} wants to join", p.name); color: Theme.text; font-size: 16px; font-weight: 600; overflow: elide; }
+                                Text { text: @tr("Approve only if that device shows exactly this code."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                             }
                             Text { text: p.code; color: Theme.accent; font-size: 34px; font-weight: 700; vertical-alignment: center; }
                             VerticalLayout {
                                 alignment: center;
                                 spacing: 6px;
                                 Button {
-                                    text: "Approve";
+                                    text: @tr("Approve");
                                     primary: true;
                                     clicked => { root.approve(i); }
                                     changed absolute-position => {
@@ -895,12 +895,12 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
-                                Button { text: "Deny"; clicked => { root.deny(i); } }
+                                Button { text: @tr("Deny"); clicked => { root.deny(i); } }
                             }
                         }
                     }
                 }
-                Text { text: "Your devices"; color: Theme.text; font-size: 16px; font-weight: 700; }
+                Text { text: @tr("Your devices"); color: Theme.text; font-size: 16px; font-weight: 700; }
                 Card {
                     vertical-stretch: 1;
                     ListView {
@@ -926,14 +926,14 @@ export component MainWindow inherits Window {
                                 if !d.this-device: VerticalLayout {
                                     width: 90px;
                                     alignment: center;
-                                    Button { text: "Remove"; clicked => { root.remove-device(i); } }
+                                    Button { text: @tr("Remove"); clicked => { root.remove-device(i); } }
                                 }
                             }
                             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
                         }
                     }
                 }
-                Body { text: "To add a device, install Hush on it and choose \"Join my other devices\". It will show a code here for you to approve."; }
+                Body { text: @tr("To add a device, install Hush on it and choose “Join my other devices”. It will show a code here for you to approve."); }
             }
 
             // ---- settings
@@ -941,19 +941,19 @@ export component MainWindow inherits Window {
                 padding: 24px;
                 spacing: 14px;
                 alignment: start;
-                Heading { text: "Settings"; }
+                Heading { text: @tr("Settings"); }
                 Card {
                     height: 96px;
                     VerticalLayout {
                         padding: 16px;
                         spacing: 6px;
-                        Text { text: "Identity: " + (root.identity-name == "" ? "Unnamed" : root.identity-name); color: Theme.text; font-size: 15px; font-weight: 600; }
+                        Text { text: @tr("Identity: {}", root.identity-name == "" ? @tr("Unnamed") : root.identity-name); color: Theme.text; font-size: 15px; font-weight: 600; }
                         HorizontalLayout {
                             spacing: 8px;
-                            LineEdit { text <=> root.rename-input; placeholder-text: "New name"; horizontal-stretch: 1; }
-                            Button { text: "Rename"; enabled: root.rename-input != ""; clicked => { root.rename-identity(); } }
+                            LineEdit { text <=> root.rename-input; placeholder-text: @tr("New name"); horizontal-stretch: 1; }
+                            Button { text: @tr("Rename"); enabled: root.rename-input != ""; clicked => { root.rename-identity(); } }
                         }
-                        Text { text: "Devices that join see this name. A rename reaches your other devices when they next connect."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                        Text { text: @tr("Devices that join see this name. A rename reaches your other devices when they next connect."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                     }
                 }
                 Card {
@@ -964,8 +964,8 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 1;
-                            Text { text: "Pause recording copies"; color: Theme.text; font-size: 15px; font-weight: 600; }
-                            Text { text: "While paused, nothing you copy on this device is recorded or sent."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                            Text { text: @tr("Pause recording copies"); color: Theme.text; font-size: 15px; font-weight: 600; }
+                            Text { text: @tr("While paused, nothing you copy on this device is recorded or sent."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                         }
                         Switch { checked <=> root.paused; toggled => { root.pause-toggled(self.checked); } }
                     }
@@ -978,8 +978,8 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 1;
-                            Text { text: "Start Hush when I sign in to Windows"; color: Theme.text; font-size: 15px; font-weight: 600; }
-                            Text { text: "Hush then starts in the tray and keeps your devices in sync."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                            Text { text: @tr("Start Hush when I sign in to Windows"); color: Theme.text; font-size: 15px; font-weight: 600; }
+                            Text { text: @tr("Hush then starts in the tray and keeps your devices in sync."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                         }
                         Switch { checked <=> root.autostart; toggled => { root.autostart-toggled(self.checked); } }
                     }
@@ -989,9 +989,9 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 16px;
                         spacing: 4px;
-                        Text { text: "Shortcuts"; color: Theme.text; font-size: 15px; font-weight: 600; }
+                        Text { text: @tr("Shortcuts"); color: Theme.text; font-size: 15px; font-weight: 600; }
                         Text { text: root.hotkeys; color: Theme.text; font-size: 14px; wrap: word-wrap; }
-                        Text { text: "The shortcuts are fixed in this version."; color: Theme.sub; font-size: 12px; }
+                        Text { text: @tr("The shortcuts are fixed in this version."); color: Theme.sub; font-size: 12px; }
                     }
                 }
                 Text { text: root.version; color: Theme.sub; font-size: 12px; }
@@ -1026,11 +1026,11 @@ export component MainWindow inherits Window {
                 padding: 20px;
                 spacing: 8px;
                 Text { text: root.form-heading; color: Theme.text; font-size: 20px; font-weight: 700; }
-                Field { label: "Name"; LineEdit { text <=> root.form-title; placeholder-text: "GitHub"; } }
-                Field { label: "Website"; LineEdit { text <=> root.form-url; placeholder-text: "https://github.com"; } }
-                Field { label: "Username"; LineEdit { text <=> root.form-user; placeholder-text: "you@example.com"; } }
+                Field { label: @tr("Name"); LineEdit { text <=> root.form-title; placeholder-text: "GitHub"; } }
+                Field { label: @tr("Website"); LineEdit { text <=> root.form-url; placeholder-text: "https://github.com"; } }
+                Field { label: @tr("Username"); LineEdit { text <=> root.form-user; placeholder-text: "you@example.com"; } }
                 Field {
-                    label: "Password";
+                    label: @tr("Password");
                     HorizontalLayout {
                         spacing: 8px;
                         LineEdit {
@@ -1038,25 +1038,25 @@ export component MainWindow inherits Window {
                             input-type: root.form-show-pass ? InputType.text : InputType.password;
                             horizontal-stretch: 1;
                         }
-                        Button { text: root.form-show-pass ? "Hide" : "Show"; clicked => { root.form-show-pass = !root.form-show-pass; } }
+                        Button { text: root.form-show-pass ? @tr("Hide") : @tr("Show"); clicked => { root.form-show-pass = !root.form-show-pass; } }
                     }
                 }
                 Field {
-                    label: "One-time code";
+                    label: @tr("One-time code");
                     HorizontalLayout {
                         spacing: 8px;
-                        LineEdit { text <=> root.form-otp; input-type: InputType.password; placeholder-text: "otpauth:// link or setup key"; horizontal-stretch: 1; }
-                        if root.form-otp != "": Button { text: "Remove"; clicked => { root.form-otp = ""; } }
+                        LineEdit { text <=> root.form-otp; input-type: InputType.password; placeholder-text: @tr("otpauth:// link or setup key"); horizontal-stretch: 1; }
+                        if root.form-otp != "": Button { text: @tr("Remove"); clicked => { root.form-otp = ""; } }
                     }
                 }
-                Field { label: "Notes"; TextEdit { text <=> root.form-notes; height: 70px; } }
+                Field { label: @tr("Notes"); TextEdit { text <=> root.form-notes; height: 70px; } }
                 if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
-                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
-                    Button { text: "Save"; primary: true; clicked => { root.form-save(); } }
+                    Button { text: @tr("Cancel"); clicked => { root.cancel-sheet(); } }
+                    Button { text: @tr("Save"); primary: true; clicked => { root.form-save(); } }
                 }
             }
 
@@ -1070,7 +1070,7 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
-                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
+                    Button { text: @tr("Cancel"); clicked => { root.cancel-sheet(); } }
                     Button { text: root.confirm-button; primary: true; clicked => { root.confirm-sheet(); } }
                 }
             }
@@ -1079,17 +1079,17 @@ export component MainWindow inherits Window {
             if root.sheet == 3: VerticalLayout {
                 padding: 20px;
                 spacing: 10px;
-                Text { text: "Export an encrypted backup"; color: Theme.text; font-size: 20px; font-weight: 700; }
-                Text { text: "The backup holds all your passwords, encrypted with a passphrase you choose. You need this file and your 24 recovery words to restore after losing every device. Store the file somewhere safe."; color: Theme.sub; font-size: 13px; wrap: word-wrap; }
-                Field { label: "Passphrase"; LineEdit { text <=> root.export-pass1; input-type: InputType.password; } }
-                Field { label: "Repeat the passphrase"; LineEdit { text <=> root.export-pass2; input-type: InputType.password; } }
+                Text { text: @tr("Export an encrypted backup"); color: Theme.text; font-size: 20px; font-weight: 700; }
+                Text { text: @tr("The backup holds all your passwords, encrypted with a passphrase you choose. You need this file and your 24 recovery words to restore after losing every device. Store the file somewhere safe."); color: Theme.sub; font-size: 13px; wrap: word-wrap; }
+                Field { label: @tr("Passphrase"); LineEdit { text <=> root.export-pass1; input-type: InputType.password; } }
+                Field { label: @tr("Repeat the passphrase"); LineEdit { text <=> root.export-pass2; input-type: InputType.password; } }
                 if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
-                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
-                    Button { text: "Choose where to save…"; primary: true; clicked => { root.export-run(); } }
+                    Button { text: @tr("Cancel"); clicked => { root.cancel-sheet(); } }
+                    Button { text: @tr("Choose where to save…"); primary: true; clicked => { root.export-run(); } }
                 }
             }
 
@@ -1097,16 +1097,16 @@ export component MainWindow inherits Window {
             if root.sheet == 4: VerticalLayout {
                 padding: 20px;
                 spacing: 10px;
-                Text { text: "Import a backup"; color: Theme.text; font-size: 20px; font-weight: 700; }
-                Text { text: "File: " + root.backup-file; color: Theme.sub; font-size: 13px; overflow: elide; }
-                Field { label: "Backup passphrase"; LineEdit { text <=> root.backup-pass; input-type: InputType.password; } }
+                Text { text: @tr("Import a backup"); color: Theme.text; font-size: 20px; font-weight: 700; }
+                Text { text: @tr("File: ") + root.backup-file; color: Theme.sub; font-size: 13px; overflow: elide; }
+                Field { label: @tr("Backup passphrase"); LineEdit { text <=> root.backup-pass; input-type: InputType.password; } }
                 if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
-                    Button { text: "Cancel"; clicked => { root.cancel-sheet(); } }
-                    Button { text: "Import"; primary: true; clicked => { root.backup-run(); } }
+                    Button { text: @tr("Cancel"); clicked => { root.cancel-sheet(); } }
+                    Button { text: @tr("Import"); primary: true; clicked => { root.backup-run(); } }
                 }
             }
         }

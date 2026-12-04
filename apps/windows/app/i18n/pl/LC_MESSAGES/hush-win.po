@@ -1,0 +1,314 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pl\n"
+
+msgid "A copied password is removed from the clipboard after 30 seconds."
+msgstr "Skopiowane hasło znika ze schowka po 30 sekundach."
+
+msgid "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick."
+msgstr "Kopia tekstowa z 24 ponumerowanymi słowami. Trzymaj ją poza siecią, np. na pendrivie."
+
+msgid "Add login"
+msgstr "Dodaj hasło"
+
+msgid "Approve"
+msgstr "Zatwierdź"
+
+msgid "Approve only if that device shows exactly this code."
+msgstr "Zatwierdź tylko wtedy, gdy tamto urządzenie pokazuje dokładnie ten kod."
+
+msgid "Approve this on your other device"
+msgstr "Zatwierdź to na drugim urządzeniu"
+
+msgid "Back"
+msgstr "Wstecz"
+
+msgid "Backup passphrase"
+msgstr "Hasło kopii"
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "Check that the other device shows exactly this code, then approve it there."
+msgstr "Sprawdź, czy drugie urządzenie pokazuje dokładnie ten kod, i tam je zatwierdź."
+
+msgid "Choose where to save…"
+msgstr "Wybierz, gdzie zapisać…"
+
+msgid "Clips"
+msgstr "Schowek"
+
+msgid "Continue"
+msgstr "Dalej"
+
+msgid "Copy"
+msgstr "Kopiuj"
+
+msgid "Create a new identity. You will get 24 recovery words to write down."
+msgstr "Utwórz nową tożsamość. Dostaniesz 24 słowa odzyskiwania do zapisania."
+
+msgid "Create identity"
+msgstr "Utwórz tożsamość"
+
+msgid "Create your identity"
+msgstr "Utwórz swoją tożsamość"
+
+msgid "Creating…"
+msgstr "Tworzenie…"
+
+msgid "Delete"
+msgstr "Usuń"
+
+msgid "Deny"
+msgstr "Odrzuć"
+
+msgid "Devices"
+msgstr "Urządzenia"
+
+msgid "Devices that join see this name. A rename reaches your other devices when they next connect."
+msgstr "Dołączające urządzenia widzą tę nazwę. Nowa nazwa trafi do pozostałych urządzeń, gdy następnym razem się połączą."
+
+msgid "Dismiss"
+msgstr "Zamknij"
+
+msgid "Edit"
+msgstr "Edytuj"
+
+msgid "Enter the 24 words you wrote down when you created your identity. This brings back your identity, not your passwords: after this you can import a backup."
+msgstr "Wpisz 24 słowa zapisane przy tworzeniu tożsamości. Przywracają tożsamość, nie hasła: potem możesz zaimportować kopię."
+
+msgid "Export an encrypted backup"
+msgstr "Eksportuj zaszyfrowaną kopię"
+
+msgid "Export backup…"
+msgstr "Eksportuj kopię…"
+
+msgid "File: "
+msgstr "Plik: "
+
+msgid "Have a pen and paper ready. Do not take a screenshot or save them on this computer."
+msgstr "Przygotuj kartkę i długopis. Nie rób zrzutu ekranu i nie zapisuj ich na tym komputerze."
+
+msgid "Hide"
+msgstr "Ukryj"
+
+msgid "Hush then starts in the tray and keeps your devices in sync."
+msgstr "Hush uruchomi się wtedy w zasobniku i będzie synchronizować Twoje urządzenia."
+
+msgid "I already use Hush on another device"
+msgstr "Używam już Hush na innym urządzeniu"
+
+msgid "I lost all my devices"
+msgstr "Nie mam już żadnego urządzenia"
+
+msgid "I wrote all 24 words down, or saved them somewhere safe"
+msgstr "Wszystkie 24 słowa są zapisane w bezpiecznym miejscu"
+
+msgid "Identity name"
+msgstr "Nazwa tożsamości"
+
+msgid "Identity restored"
+msgstr "Przywrócono tożsamość"
+
+msgid "Identity: {}"
+msgstr "Tożsamość: {}"
+
+msgid "Import"
+msgstr "Importuj"
+
+msgid "Import CSV…"
+msgstr "Importuj CSV…"
+
+msgid "Import a backup"
+msgstr "Importuj kopię"
+
+msgid "Import a backup…"
+msgstr "Importuj kopię…"
+
+msgid "Import backup…"
+msgstr "Importuj kopię…"
+
+msgid "Join"
+msgstr "Dołącz"
+
+msgid "Join my other devices"
+msgstr "Dołącz do moich urządzeń"
+
+msgid "Join your existing network. The other device must approve this one."
+msgstr "Dołącz do swojej sieci. Drugie urządzenie musi zatwierdzić to."
+
+msgid "Join your other devices"
+msgstr "Dołącz do swoich urządzeń"
+
+msgid "Looking for devices on this network…"
+msgstr "Szukam urządzeń w tej sieci…"
+
+msgid "Name"
+msgstr "Nazwa"
+
+msgid "New name"
+msgstr "Nowa nazwa"
+
+msgid "Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."
+msgstr "Za chwilę zobaczysz 24 słowa odzyskiwania. To jedyny sposób na powrót, jeśli stracisz wszystkie urządzenia, i nikt, łącznie z nami, nie odzyska ich za Ciebie."
+
+msgid "Notes"
+msgstr "Notatki"
+
+msgid "On that device open Hush, go to Devices and approve this request only if the code is identical. If it is different, deny it: something is between the two devices."
+msgstr "Na tamtym urządzeniu otwórz Hush, przejdź do Urządzeń i zatwierdź tę prośbę tylko wtedy, gdy kod jest identyczny. Jeśli jest inny, odrzuć ją: coś stoi między urządzeniami."
+
+msgid "One-time code"
+msgstr "Kod jednorazowy"
+
+msgid "Or enter an address (another network, or over a VPN such as Tailscale)"
+msgstr "Albo wpisz adres (inna sieć lub VPN, np. Tailscale)"
+
+msgid "Passphrase"
+msgstr "Hasło kopii"
+
+msgid "Password"
+msgstr "Hasło"
+
+msgid "Passwords"
+msgstr "Hasła"
+
+msgid "Pause recording copies"
+msgstr "Wstrzymaj zapisywanie kopii"
+
+msgid "Pick a device on this network, or enter its address. You will then see a code to check on that device."
+msgstr "Wybierz urządzenie w tej sieci albo wpisz jego adres. Zobaczysz kod do sprawdzenia na tamtym urządzeniu."
+
+msgid "Pin"
+msgstr "Przypnij"
+
+msgid "Remove"
+msgstr "Usuń"
+
+msgid "Rename"
+msgstr "Zmień nazwę"
+
+msgid "Repeat the passphrase"
+msgstr "Powtórz hasło kopii"
+
+msgid "Restore from your recovery words"
+msgstr "Przywróć ze słów odzyskiwania"
+
+msgid "Restore identity"
+msgstr "Przywróć tożsamość"
+
+msgid "Restoring…"
+msgstr "Przywracanie…"
+
+msgid "Reveal"
+msgstr "Pokaż"
+
+msgid "Save"
+msgstr "Zapisz"
+
+msgid "Save to file…"
+msgstr "Zapisz do pliku…"
+
+msgid "Search clips"
+msgstr "Szukaj w schowku"
+
+msgid "Search logins"
+msgstr "Szukaj haseł"
+
+msgid "Select a login to see it, or add one."
+msgstr "Wybierz hasło, aby je zobaczyć, albo dodaj nowe."
+
+msgid "Send clipboard"
+msgstr "Wyślij schowek"
+
+msgid "Send file…"
+msgstr "Wyślij plik…"
+
+msgid "Settings"
+msgstr "Ustawienia"
+
+msgid "Shortcuts"
+msgstr "Skróty"
+
+msgid "Show"
+msgstr "Pokaż"
+
+msgid "Show my recovery words"
+msgstr "Pokaż moje słowa odzyskiwania"
+
+msgid "Start Hush when I sign in to Windows"
+msgstr "Uruchamiaj Hush po zalogowaniu do Windows"
+
+msgid "The backup holds all your passwords, encrypted with a passphrase you choose. You need this file and your 24 recovery words to restore after losing every device. Store the file somewhere safe."
+msgstr "Kopia zawiera wszystkie hasła, zaszyfrowane wybranym hasłem kopii. Po utracie wszystkich urządzeń do przywrócenia potrzebujesz tego pliku i 24 słów odzyskiwania. Trzymaj plik w bezpiecznym miejscu."
+
+msgid "The shortcuts are fixed in this version."
+msgstr "W tej wersji skrótów nie można zmienić."
+
+msgid "This device was not added"
+msgstr "To urządzenie nie zostało dodane"
+
+msgid "This is my first device"
+msgstr "To moje pierwsze urządzenie"
+
+msgid "This is the only time they are shown. Anyone with these words can rebuild your identity, so keep your copy somewhere safe, private and offline."
+msgstr "Są pokazywane tylko ten jeden raz. Każdy, kto zna te słowa, może odtworzyć Twoją tożsamość, więc trzymaj kopię w bezpiecznym, prywatnym miejscu poza siecią."
+
+msgid "To add a device, install Hush on it and choose “Join my other devices”. It will show a code here for you to approve."
+msgstr "Aby dodać urządzenie, zainstaluj na nim Hush i wybierz „Dołącz do moich urządzeń”. Pokaże kod tutaj do zatwierdzenia."
+
+msgid "Try again"
+msgstr "Spróbuj ponownie"
+
+msgid "Unnamed"
+msgstr "Bez nazwy"
+
+msgid "Unpin"
+msgstr "Odepnij"
+
+msgid "Username"
+msgstr "Nazwa użytkownika"
+
+msgid "Waiting for approval…"
+msgstr "Czekam na zatwierdzenie…"
+
+msgid "Waiting for your approval"
+msgstr "Czeka na Twoje zatwierdzenie"
+
+msgid "Website"
+msgstr "Strona"
+
+msgid "Welcome to Hush"
+msgstr "Witaj w Hush"
+
+msgid "While paused, nothing you copy on this device is recorded or sent."
+msgstr "Po wstrzymaniu nic, co skopiujesz na tym urządzeniu, nie jest zapisywane ani wysyłane."
+
+msgid "Write down your recovery words"
+msgstr "Zapisz swoje słowa odzyskiwania"
+
+msgid "Your clipboard and passwords, shared between your own devices. No server, no account."
+msgstr "Twój schowek i hasła, współdzielone między Twoimi urządzeniami. Bez serwera, bez konta."
+
+msgid "Your devices"
+msgstr "Twoje urządzenia"
+
+msgid "Your other devices see this name when they join, so you know what you are joining."
+msgstr "Twoje pozostałe urządzenia zobaczą tę nazwę przy dołączaniu, więc wiesz, do czego dołączasz."
+
+msgid "Your passwords are not on this device yet. If you made a backup with Export backup, import it now. If your other devices are still around, join them instead and everything syncs."
+msgstr "Haseł nie ma jeszcze na tym urządzeniu. Jeśli masz kopię z Eksportuj kopię, zaimportuj ją teraz. Jeśli masz jeszcze inne urządzenia, dołącz do nich, a wszystko się zsynchronizuje."
+
+msgid "e.g. your name"
+msgstr "np. Twoje imię"
+
+msgid "otpauth:// link or setup key"
+msgstr "link otpauth:// lub klucz konfiguracji"
+
+msgid "{} s"
+msgstr "{} s"
+
+msgid "{} wants to join"
+msgstr "{} chce dołączyć"
+

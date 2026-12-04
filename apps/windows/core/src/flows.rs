@@ -153,12 +153,12 @@ impl Onboarding {
             return JoinProgress::Joined;
         }
         if status.joining_code.is_none() {
-            let reason = "The other device did not approve this request (it was denied, or the connection was lost).".to_owned();
+            let reason = crate::i18n::tr("The other device did not approve this request (it was denied, or the connection was lost).").to_owned();
             self.screen = Screen::JoinFailed { reason: reason.clone() };
             return JoinProgress::Failed(reason);
         }
         if now_ms.saturating_sub(since) > JOIN_TIMEOUT_MS {
-            let reason = "Nobody approved this request in 10 minutes.".to_owned();
+            let reason = crate::i18n::tr("Nobody approved this request in 10 minutes.").to_owned();
             self.screen = Screen::JoinFailed { reason: reason.clone() };
             return JoinProgress::Failed(reason);
         }

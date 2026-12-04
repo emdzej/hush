@@ -2,6 +2,7 @@
 //! out the choices (paste a clip, type a login). Lives on the UI thread; everything else reaches it through
 //! `slint::invoke_from_event_loop`.
 
+use hush_win_core::trf;
 use crate::input::{Hotkey, InputEvent, InputThread};
 use crate::{capture, clipboard, typing, util, Picker, RowData};
 use hush_client::models::ClipContent;
@@ -325,10 +326,10 @@ impl Controller {
 
     fn choose_clip(&mut self, c: hush_client::models::ClipSummary) {
         if display::state(&c) == ClipState::DeviceOffline {
-            return self.notice(format!("{} is offline, so this clip cannot be fetched", c.origin_name));
+            return self.notice(trf!("{device} is offline, so this clip cannot be fetched", device = c.origin_name));
         }
         if !c.cached {
-            self.model.message = Some(format!("Fetching from {}…", c.origin_name));
+            self.model.message = Some(trf!("Fetching from {device}…", device = c.origin_name));
             self.sync_ui();
         }
         let client = self.client.clone();

@@ -46,7 +46,7 @@ pub fn short_key(key: &str) -> String {
 pub fn parse_address(text: &str) -> Result<String, &'static str> {
     let t = text.trim();
     if t.is_empty() {
-        return Err("Enter the other device's address, for example 192.168.1.10:4433.");
+        return Err(crate::i18n::tr("Enter the other device's address, for example 192.168.1.10:4433."));
     }
     if let Ok(sa) = t.parse::<SocketAddr>() {
         return Ok(sa.to_string());
@@ -54,7 +54,7 @@ pub fn parse_address(text: &str) -> Result<String, &'static str> {
     if let Ok(ip) = t.trim_matches(['[', ']']).parse::<IpAddr>() {
         return Ok(SocketAddr::new(ip, DEFAULT_PORT).to_string());
     }
-    Err("That does not look like an address. Use an IP address and port, for example 192.168.1.10:4433.")
+    Err(crate::i18n::tr("That does not look like an address. Use an IP address and port, for example 192.168.1.10:4433."))
 }
 
 // ---- devices -------------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ pub fn device_rows(devices: &[Device], peers: &[Peer]) -> Vec<DeviceRow> {
                 key: d.key.clone(),
                 name: d.name.clone(),
                 detail: short_key(&d.key),
-                state: if d.this { "This device".to_owned() } else if online { "Connected".to_owned() } else { "Offline".to_owned() },
+                state: crate::i18n::tr(if d.this { "This device" } else if online { "Connected" } else { "Offline" }).to_owned(),
                 this_device: d.this,
                 online,
             }
@@ -120,10 +120,10 @@ impl std::fmt::Debug for EntryForm {
 impl EntryForm {
     pub fn validate(&self) -> Result<(), &'static str> {
         if self.title.trim().is_empty() {
-            return Err("Give the login a name.");
+            return Err(crate::i18n::tr("Give the login a name."));
         }
         if self.password.is_empty() {
-            return Err("Enter a password.");
+            return Err(crate::i18n::tr("Enter a password."));
         }
         Ok(())
     }
@@ -136,13 +136,13 @@ pub const MIN_BACKUP_PASSPHRASE: usize = 8;
 /// An export passphrase must be typed twice and be long enough to be worth having.
 pub fn backup_passphrase(first: &str, second: &str) -> Result<(), &'static str> {
     if first.is_empty() {
-        return Err("Choose a passphrase for the backup.");
+        return Err(crate::i18n::tr("Choose a passphrase for the backup."));
     }
     if first.chars().count() < MIN_BACKUP_PASSPHRASE {
-        return Err("Use at least 8 characters.");
+        return Err(crate::i18n::tr("Use at least 8 characters."));
     }
     if first != second {
-        return Err("The two entries are different.");
+        return Err(crate::i18n::tr("The two entries are different."));
     }
     Ok(())
 }
@@ -153,7 +153,7 @@ pub fn backup_file_name(date: &str) -> String {
 
 /// Shown after a CSV import: the file holds every password in plain text.
 pub fn csv_reminder(count: usize, file: &str) -> String {
-    format!("Imported {count} logins. The file {file} holds all your passwords in plain text: delete it now.")
+    crate::trf!("Imported {count} logins. The file {file} holds all your passwords in plain text: delete it now.", count = count, file = file)
 }
 
 // ---- lists ---------------------------------------------------------------------------------------
@@ -187,8 +187,8 @@ pub fn clip_rows(clips: &[ClipSummary], query: &str, now_ms: u64) -> Vec<ClipRow
                 },
                 state: match st {
                     display::ClipState::Ready => "",
-                    display::ClipState::OnDemand => "On demand",
-                    display::ClipState::DeviceOffline => "Device offline",
+                    display::ClipState::OnDemand => crate::i18n::tr("On demand"),
+                    display::ClipState::DeviceOffline => crate::i18n::tr("Device offline"),
                 },
                 dim: st == display::ClipState::DeviceOffline,
                 pinned: c.pinned,
@@ -199,9 +199,9 @@ pub fn clip_rows(clips: &[ClipSummary], query: &str, now_ms: u64) -> Vec<ClipRow
 
 pub fn clips_empty_text(total: usize, query: &str) -> &'static str {
     if total > 0 && !query.trim().is_empty() {
-        "No clips match your search."
+        crate::i18n::tr("No clips match your search.")
     } else {
-        "Nothing was copied on your devices in the last 24 hours. Copy something and it shows up here."
+        crate::i18n::tr("Nothing was copied on your devices in the last 24 hours. Copy something and it shows up here.")
     }
 }
 
@@ -223,16 +223,16 @@ pub fn login_rows(entries: &[EntrySummary], query: &str) -> Vec<LoginRow> {
                 (true, false) => host,
                 (true, true) => String::new(),
             };
-            LoginRow { id: e.id, title: if e.title.is_empty() { "(no name)".to_owned() } else { e.title }, subtitle }
+            LoginRow { id: e.id, title: if e.title.is_empty() { crate::i18n::tr("(no name)").to_owned() } else { e.title }, subtitle }
         })
         .collect()
 }
 
 pub fn logins_empty_text(total: usize, query: &str) -> &'static str {
     if total > 0 && !query.trim().is_empty() {
-        "No logins match your search."
+        crate::i18n::tr("No logins match your search.")
     } else {
-        "No logins yet. Add one, or import a CSV from Apple Passwords or another password manager."
+        crate::i18n::tr("No logins yet. Add one, or import a CSV from Apple Passwords or another password manager.")
     }
 }
 

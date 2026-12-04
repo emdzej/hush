@@ -3,6 +3,7 @@
 //! tests here pin it down so the Win32 layer can stay thin.
 
 pub mod badge;
+pub mod i18n;
 pub mod display;
 pub mod flows;
 pub mod formats;
