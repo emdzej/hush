@@ -24,6 +24,58 @@
     "%lld. %@": {
       "shouldTranslate": false
     },
+    "%llu seconds left": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%llu second left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%llu seconds left"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zostały %llu sekundy"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zostało %llu sekund"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Została %llu sekunda"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zostało %llu sekundy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A backup plus your 24-word recovery phrase restores everything if you lose every device.": {
       "localizations": {
         "pl": {
@@ -204,6 +256,16 @@
         }
       }
     },
+    "Copy code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj kod"
+          }
+        }
+      }
+    },
     "Copy here. Paste there. Tell no one.": {
       "localizations": {
         "pl": {
@@ -380,6 +442,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wypełnij hasło z Hush"
+          }
+        }
+      }
+    },
+    "From the site's two-factor setup page. Hush then shows the code next to this login.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ze strony konfiguracji uwierzytelniania dwuskładnikowego. Hush pokaże wtedy kod obok tego hasła."
           }
         }
       }
@@ -731,6 +803,16 @@
         }
       }
     },
+    "No logins with a one-time code yet.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żadne hasło nie ma jeszcze kodu jednorazowego."
+          }
+        }
+      }
+    },
     "No passwords yet": {
       "localizations": {
         "pl": {
@@ -781,6 +863,16 @@
         }
       }
     },
+    "Nothing to paste. Copy the otpauth:// link or the setup key, or a screenshot of the QR code.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie ma czego wkleić. Skopiuj link otpauth://, klucz konfiguracji albo zrzut ekranu kodu QR."
+          }
+        }
+      }
+    },
     "OK": {
       "shouldTranslate": false
     },
@@ -790,6 +882,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offline"
+          }
+        }
+      }
+    },
+    "One-time code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kod jednorazowy"
+          }
+        }
+      }
+    },
+    "One-time codes for %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kody jednorazowe dla %@"
           }
         }
       }
@@ -874,6 +986,16 @@
         }
       }
     },
+    "Paste link or QR screenshot": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wklej link lub zrzut kodu QR"
+          }
+        }
+      }
+    },
     "Pause sending": {
       "localizations": {
         "pl": {
@@ -934,6 +1056,16 @@
         }
       }
     },
+    "Remove one-time code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń kod jednorazowy"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "pl": {
@@ -970,6 +1102,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zapisz do pliku…"
+          }
+        }
+      }
+    },
+    "Scan QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeskanuj kod QR"
           }
         }
       }
@@ -1417,6 +1559,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "na żądanie"
+          }
+        }
+      }
+    },
+    "otpauth:// link or setup key": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "link otpauth:// lub klucz konfiguracji"
           }
         }
       }

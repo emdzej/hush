@@ -28,7 +28,7 @@ A menu-bar app (SwiftUI and AppKit) with a management window, global shortcuts a
 | ⌥⇧⌘V | Open the clips picker (last 24 hours, search, ⌘P pins) |
 | ⌥⌘P | Open the credentials picker |
 
-In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and typing searches. In the credentials picker ↵ types the password, ⇥ types the username, a Tab and then the password, ⌘U types only the username, ⌘R reveals the highlighted password for 10 seconds and ⌘C copies it (cleared after 30 seconds).
+In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and typing searches. In the credentials picker ↵ types the password, ⇥ types the username, a Tab and then the password, ⌘U types only the username, ⌘O types the one-time code, ⌘R reveals the highlighted password for 10 seconds and ⌘C copies it (cleared after 30 seconds).
 
 ### How it behaves
 

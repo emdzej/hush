@@ -106,6 +106,8 @@ targets:
           NSExtensionAttributes:
             ASCredentialProviderExtensionCapabilities:
               ProvidesPasswords: true
+              # One-time-code fields (macOS 15+): the TOTP of the login for that site.
+              ProvidesOneTimeCodes: true
               SupportsCredentialExchange: true
               SupportedCredentialExchangeVersions: ["1.0"]
     settings:

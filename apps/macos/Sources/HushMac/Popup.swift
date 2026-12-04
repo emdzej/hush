@@ -176,6 +176,7 @@ final class PopupController {
             case "r" where model.mode == .passwords: reveal(); return true
             case "c" where model.mode == .passwords: activate(.copy); return true
             case "u" where model.mode == .passwords: activate(.userOnly); return true
+            case "o" where model.mode == .passwords: activate(.code); return true
             case "p" where model.mode == .clips: pin(); return true
             case "1", "2", "3", "4", "5", "6", "7", "8", "9": quick(Int(chars)! - 1); return true
             default: return false
@@ -196,7 +197,7 @@ final class PopupController {
 
     // MARK: actions
 
-    enum Action { case primary, userThenPass, userOnly, copy }
+    enum Action { case primary, userThenPass, userOnly, copy, code }
 
     func activate(_ action: Action) {
         guard model.count > 0 else { return }
@@ -224,6 +225,15 @@ final class PopupController {
     func chooseEntry(_ e: EntrySummary, _ action: Action) {
         Task {
             do {
+                if action == .code {
+                    // The one-time code: computed now by hushd, typed like a password, never on the clipboard.
+                    guard e.hasOtp else { model.message = String(localized: "\(e.title) has no one-time code. Add one in Hush > Passwords > Edit."); return }
+                    let c = try await client.vaultCode(query: e.id)
+                    hide()
+                    try? await Task.sleep(nanoseconds: 120_000_000)
+                    try await Paster.typeLogin(username: nil, password: c.code, tabBetween: false)
+                    return
+                }
                 // The password is fetched now, at the moment of choosing, never when listing.
                 let full = try await client.vaultGet(query: e.id)
                 if action == .copy {
@@ -355,7 +365,7 @@ struct PopupView: View {
             } else if model.mode == .clips {
                 Hint("↵", String(localized: "paste")); Hint("⌘P", String(localized: "pin")); Hint("1–9", String(localized: "quick pick")); Hint("esc", String(localized: "close"))
             } else {
-                Hint("↵", String(localized: "password")); Hint("⇥", String(localized: "user, then pass")); Hint("⌘U", String(localized: "user")); Hint("⌘R", String(localized: "reveal")); Hint("⌘C", String(localized: "copy"))
+                Hint("↵", String(localized: "password")); Hint("⇥", String(localized: "user, then pass")); Hint("⌘U", String(localized: "user")); Hint("⌘O", String(localized: "code")); Hint("⌘R", String(localized: "reveal")); Hint("⌘C", String(localized: "copy"))
             }
             Spacer(minLength: 0)
         }
@@ -422,6 +432,10 @@ struct EntryRow: View {
                 Text(entry.username).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if entry.hasOtp {
+                Image(systemName: "clock.badge.checkmark").font(.system(size: 11)).foregroundStyle(.secondary)
+                    .help("Has a one-time code: ⌘O types it").accessibilityLabel("Has a one-time code")
+            }
             Text(revealed ?? Display.mask()).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(.horizontal, 14).frame(height: 48)

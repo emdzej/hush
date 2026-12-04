@@ -26,6 +26,8 @@
 	<array>
 		<string>_hush._udp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Hush uses the camera only to scan the QR code of a site's two-factor setup.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hush finds your other devices on the local network and syncs with them. Nothing leaves your network.</string>
 	<key>NSUserActivityTypes</key>

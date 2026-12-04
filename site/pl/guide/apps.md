@@ -28,7 +28,7 @@ Aplikacja w pasku menu (SwiftUI i AppKit) z oknem zarządzania, globalnymi skró
 | ⌥⇧⌘V | Otwórz wybór ze schowka (ostatnie 24 godziny, wyszukiwanie, ⌘P przypina) |
 | ⌥⌘P | Otwórz wybór danych logowania |
 
-W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybierają wiersz, a pisanie wyszukuje. W wyborze danych logowania ↵ wpisuje hasło, ⇥ wpisuje nazwę użytkownika, Tab i hasło, ⌘U tylko nazwę użytkownika, ⌘R pokazuje zaznaczone hasło na 10 sekund, a ⌘C kopiuje je (schowek jest czyszczony po 30 sekundach).
+W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybierają wiersz, a pisanie wyszukuje. W wyborze danych logowania ↵ wpisuje hasło, ⇥ wpisuje nazwę użytkownika, Tab i hasło, ⌘U tylko nazwę użytkownika, ⌘O kod jednorazowy, ⌘R pokazuje zaznaczone hasło na 10 sekund, a ⌘C kopiuje je (schowek jest czyszczony po 30 sekundach).
 
 ### Zachowanie
 
