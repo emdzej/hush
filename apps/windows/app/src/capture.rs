@@ -79,7 +79,34 @@ unsafe fn finish(screen: HDC, dc: HDC, bmp: HBITMAP, old: HGDIOBJ, w: i32, h: i3
 
 pub fn save_png(hwnd: HWND, path: &std::path::Path) -> Result<(u32, u32), String> {
     let (w, h, rgba) = window_rgba(hwnd)?;
+    let (w, h, rgba) = crop_to_visible_frame(hwnd, w, h, rgba);
     write_png(path, w, h, &rgba)
+}
+
+/// A framed window's rectangle includes Windows 10/11's invisible resize border, which PrintWindow paints
+/// black; cut the picture down to the frame DWM actually draws. Borderless windows are returned unchanged.
+fn crop_to_visible_frame(hwnd: HWND, w: u32, h: u32, rgba: Vec<u8>) -> (u32, u32, Vec<u8>) {
+    use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    unsafe {
+        let (mut wr, mut vis): (RECT, RECT) = (std::mem::zeroed(), std::mem::zeroed());
+        if GetWindowRect(hwnd, &mut wr) == 0
+            || DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS as u32, &mut vis as *mut RECT as _, std::mem::size_of::<RECT>() as u32) != 0
+        {
+            return (w, h, rgba);
+        }
+        let (l, t) = ((vis.left - wr.left).max(0) as u32, (vis.top - wr.top).max(0) as u32);
+        let (r, b) = ((vis.right - wr.left).max(0) as u32, (vis.bottom - wr.top).max(0) as u32);
+        let (r, b) = (r.min(w), b.min(h));
+        if r <= l || b <= t || (l, t, r, b) == (0, 0, w, h) {
+            return (w, h, rgba);
+        }
+        let mut out = Vec::with_capacity(((r - l) * (b - t) * 4) as usize);
+        for y in t..b {
+            let row = (y * w * 4) as usize;
+            out.extend_from_slice(&rgba[row + (l * 4) as usize..row + (r * 4) as usize]);
+        }
+        (r - l, b - t, out)
+    }
 }
 
 pub fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> Result<(u32, u32), String> {
