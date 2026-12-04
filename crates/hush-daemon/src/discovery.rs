@@ -82,22 +82,13 @@ pub fn spawn(d: Daemon) {
                         info.get_addresses().iter().filter(|a| usable(a)).map(|a| SocketAddr::new(*a, port)).collect();
                     by_full.insert(info.get_fullname().to_owned(), key.to_owned());
                     let identity_name = p.get_property_val_str("idn").unwrap_or_default().to_owned();
-                    let rec = Discovered { name: name.to_owned(), identity_name, key: key.to_owned(), net: net.to_owned(), addrs: addrs.clone() };
+                    let rec = Discovered { name: name.to_owned(), identity_name, key: key.to_owned(), net: net.to_owned(), addrs };
                     let d = d.clone();
-                    let (key, name, net) = (key.to_owned(), name.to_owned(), net.to_owned());
-                    handle.spawn(async move {
-                        d.inner.discovered.lock().unwrap().insert(key.clone(), rec);
-                        let ours = d.status().net_id.map(|n| n == net).unwrap_or(false);
-                        if ours {
-                            if let Some(k) = hex::decode(&key).ok().and_then(|v| <[u8; 32]>::try_from(v).ok()) {
-                                d.note_peer(k, name, addrs);
-                            }
-                        }
-                    });
+                    handle.spawn(async move { d.note_discovered(rec) });
                 }
                 ServiceEvent::ServiceRemoved(_, full) => {
                     if let Some(key) = by_full.remove(&full) {
-                        d.inner.discovered.lock().unwrap().remove(&key);
+                        d.forget_discovered(&key);
                     }
                 }
                 _ => {}

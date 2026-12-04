@@ -116,6 +116,36 @@ pub struct EntryDetail {
     pub notes: String,
 }
 
+/// This device's mDNS/Bonjour record, for platforms that advertise it themselves.
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct Advertisement {
+    /// Service instance name (first 16 hex digits of the device key).
+    pub instance: String,
+    pub port: u16,
+    /// TXT `key`: device key, hex.
+    pub key: String,
+    /// TXT `net`: network id, empty before this device has an identity.
+    pub net: String,
+    /// TXT `name`: device name.
+    pub name: String,
+    /// TXT `idn`: identity name, may be empty.
+    pub identity_name: String,
+}
+
+fn parse_discovered_addrs(addrs: &[String]) -> Vec<SocketAddr> {
+    addrs
+        .iter()
+        .filter_map(|a| a.parse::<SocketAddr>().ok())
+        .filter(|a| match a {
+            SocketAddr::V4(v4) => !v4.ip().is_loopback() || cfg!(test),
+            // Link-local is only reachable with its interface (scope id).
+            SocketAddr::V6(v6) => {
+                !v6.ip().is_loopback() && ((v6.ip().segments()[0] & 0xffc0) != 0xfe80 || v6.scope_id() != 0)
+            }
+        })
+        .collect()
+}
+
 fn unhex16(s: &str) -> Res<[u8; 16]> {
     hex::decode(s).ok().and_then(|v| v.try_into().ok()).ok_or_else(|| fail("bad id"))
 }
@@ -248,6 +278,38 @@ impl Hush {
                 addrs: x.addrs.iter().map(|a| a.to_string()).collect(),
             })
             .collect()
+    }
+
+    /// Report a device found by the platform's own browser (Bonjour on iOS, where the engine's mDNS
+    /// needs a multicast entitlement). Lands where the engine's mDNS results go, so `discovered()`,
+    /// joining and dialling work the same. `addrs` are "ip:port" or "[ipv6%scope]:port"; unparsable,
+    /// loopback and unscoped link-local addresses are dropped.
+    pub fn note_discovered(&self, name: String, key: String, net: String, identity_name: String, addrs: Vec<String>) {
+        if unhex32(&key).is_err() {
+            return;
+        }
+        let addrs = parse_discovered_addrs(&addrs);
+        self.d.note_discovered(hush_daemon::daemon::Discovered { name, identity_name, key, net, addrs });
+    }
+
+    /// A device reported by `note_discovered` stopped advertising.
+    pub fn forget_discovered(&self, key: String) {
+        self.d.forget_discovered(&key);
+    }
+
+    /// What to advertise for this device when the platform does the advertising (iOS Bonjour).
+    /// Matches the engine's own mDNS record: instance name, port and TXT `key`, `net`, `name`, `idn`.
+    pub fn advertisement(&self) -> Option<Advertisement> {
+        let port = self.d.local_addr().ok()?.port();
+        let s = self.d.status();
+        Some(Advertisement {
+            instance: s.device_key[..16].to_owned(),
+            port,
+            key: s.device_key,
+            net: s.net_id.unwrap_or_default(),
+            name: s.device_name,
+            identity_name: s.identity_name.unwrap_or_default(),
+        })
     }
 
     /// Ask the device at any of `addrs` ("ip:port") to let this one join. Returns the code to compare.
@@ -558,6 +620,66 @@ mod tests {
         let clips = r.clip_list(10).unwrap();
         assert_eq!(clips.len(), 1);
         assert_eq!(r.clip_text(clips[0].id.clone()).unwrap().as_deref(), Some("hello from the laptop"));
+        a.shutdown();
+        b.shutdown();
+    }
+
+    #[test]
+    fn discovered_addresses_keep_scoped_link_local_and_drop_the_rest() {
+        let got = parse_discovered_addrs(&[
+            "192.168.1.10:4433".into(),
+            "[fe80::1%4]:4433".into(),
+            "[fe80::1]:4433".into(),
+            "[2001:db8::1]:4433".into(),
+            "[::1]:4433".into(),
+            "nonsense".into(),
+        ]);
+        let got: Vec<String> = got.iter().map(|a| a.to_string()).collect();
+        assert_eq!(got, ["192.168.1.10:4433", "[fe80::1%4]:4433", "[2001:db8::1]:4433"]);
+    }
+
+    /// The path iOS takes: the engine's mDNS is off and the app reports Bonjour results.
+    #[test]
+    fn platform_discovery_lists_devices_and_dials_ours() {
+        let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let a = start(da.path(), "laptop");
+        let b = start(db.path(), "phone");
+        a.init().unwrap();
+
+        let ad = a.advertisement().unwrap();
+        assert_eq!(ad.key, a.status().device_key);
+        assert_eq!(ad.instance, ad.key[..16]);
+        assert_eq!(Some(ad.net.clone()), a.status().net_id);
+        assert_eq!(ad.name, "laptop");
+        assert_eq!(b.advertisement().unwrap().net, "", "no identity yet, no net");
+
+        // B (not yet joined) lists A, and can join it with the addresses it was given.
+        let addr = format!("127.0.0.1:{}", ad.port);
+        b.note_discovered(ad.name.clone(), ad.key.clone(), ad.net.clone(), String::new(), vec![addr.clone()]);
+        let seen = b.discovered();
+        assert_eq!(seen.len(), 1);
+        assert_eq!((seen[0].name.as_str(), seen[0].addrs.clone(), seen[0].ours), ("laptop", vec![addr.clone()], false));
+
+        // Our own advertisement and malformed keys are ignored.
+        let me = b.advertisement().unwrap();
+        b.note_discovered(me.name, me.key, me.net, String::new(), vec![addr.clone()]);
+        b.note_discovered("x".into(), "zz".into(), "".into(), String::new(), vec![]);
+        assert_eq!(b.discovered().len(), 1);
+
+        let code = b.join_start(seen[0].addrs.clone()).unwrap();
+        wait("pending", || a.pending().into_iter().next());
+        a.approve(code).unwrap();
+        wait("joined", || b.status().initialized.then_some(()));
+
+        // A learns of B only through a reported discovery (no add_peer) and dials it.
+        let bd = b.advertisement().unwrap();
+        assert_eq!(bd.net, ad.net, "after joining, B advertises A's network");
+        a.note_discovered(bd.name, bd.key.clone(), bd.net, String::new(), vec![format!("127.0.0.1:{}", bd.port)]);
+        assert!(a.discovered().iter().any(|x| x.key == bd.key && x.ours));
+        wait("link", || (a.status().connected > 0 && b.status().connected > 0).then_some(()));
+
+        b.forget_discovered(ad.key);
+        assert!(b.discovered().is_empty());
         a.shutdown();
         b.shutdown();
     }
