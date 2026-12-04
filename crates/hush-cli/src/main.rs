@@ -27,7 +27,11 @@ enum Cmd {
     /// Show this device and its network.
     Status,
     /// Create a new identity on this device (prints the recovery phrase once).
-    Init,
+    Init {
+        /// Also write the recovery phrase to this file (created new, owner-only).
+        #[arg(long, value_name = "FILE")]
+        save: Option<std::path::PathBuf>,
+    },
     /// Rebuild your identity from the 24-word recovery phrase on a fresh device (prompts for it).
     /// Then bring your passwords back with `hush vault import-encrypted`.
     Restore,
@@ -131,6 +135,21 @@ enum VaultCmd {
     ImportEncrypted { file: PathBuf },
 }
 
+/// Write the recovery phrase as numbered words. Refuses to overwrite; owner-only on Unix.
+fn save_phrase(path: &std::path::Path, words: &[String]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(path)?;
+    writeln!(f, "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n")?;
+    for (i, w) in words.iter().enumerate() {
+        writeln!(f, "{:>2}. {w}", i + 1)?;
+    }
+    f.sync_all()
+}
+
 fn passphrase(prompt: &str, confirm: bool) -> Result<String, String> {
     if let Ok(p) = std::env::var("HUSH_PASSPHRASE") {
         return Ok(p);
@@ -229,13 +248,20 @@ async fn run(cli: Cli) -> Result<(), String> {
                 println!("{} device(s) waiting for approval: `hush pending`", v["pending_joins"]);
             }
         }
-        Cmd::Init => {
+        Cmd::Init { save } => {
             let v = rpc(IpcReq::Init).await?;
+            let words: Vec<_> = s(&v, "phrase").split_whitespace().map(str::to_owned).collect();
+            // Save before printing anything, so a failure is reported while the words are still on screen.
+            let saved = save.as_deref().map(|p| save_phrase(p, &words).map(|_| p.display().to_string()));
             if json { return Ok(out(&v)); }
             println!("Identity created. Write down this recovery phrase and keep it safe.\nIt is shown only once, and nobody can recover your data without it.\n");
-            let words: Vec<_> = s(&v, "phrase").split_whitespace().map(str::to_owned).collect();
             for (i, w) in words.chunks(4).enumerate() {
                 println!("  {}", w.iter().enumerate().map(|(j, w)| format!("{:>2}. {:<10}", i * 4 + j + 1, w)).collect::<String>());
+            }
+            match saved {
+                Some(Ok(p)) => println!("\nSaved to {p}. Anyone with that file can rebuild your identity: keep it offline."),
+                Some(Err(e)) => eprintln!("\nCould not save the phrase ({e}). Write it down now."),
+                None => {}
             }
         }
         Cmd::Restore => {

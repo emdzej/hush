@@ -11,7 +11,7 @@ hushd &
 hush init
 ```
 
-`hush init` wypisuje **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze. Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska. Na telefonie ten sam wybór jest na ekranie powitalnym:
+`hush init` wypisuje **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze albo dodaj `--save <plik>`, żeby zapisać je też do nowego pliku dostępnego tylko dla Ciebie (w aplikacjach na tym samym ekranie jest przycisk Zapisz do pliku). Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska. Na telefonie ten sam wybór jest na ekranie powitalnym:
 
 <div class="shots phones">
 <figure><img src="/screens/ios-first-run.png" alt="Ekran powitalny Hush na iOS" /><figcaption>Na iPhonie: utwórz tożsamość albo dołącz do urządzenia, które już masz.</figcaption></figure>
