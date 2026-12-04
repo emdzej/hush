@@ -240,6 +240,11 @@ export component MainWindow inherits Window {
     in property <string> detail-pass;
     in property <string> detail-notes;
     in property <bool> detail-revealed;
+    in property <bool> detail-has-otp;
+    in property <string> detail-otp-code;
+    in property <int> detail-otp-left;
+    in property <int> detail-otp-period: 30;
+    callback detail-copy-code();
     callback detail-reveal();
     callback detail-copy-pass();
     callback detail-copy-user();
@@ -255,6 +260,7 @@ export component MainWindow inherits Window {
     in-out property <string> form-user;
     in-out property <string> form-pass;
     in-out property <string> form-notes;
+    in-out property <string> form-otp;
     in-out property <bool> form-show-pass;
     callback form-save();
     in property <string> confirm-title;
@@ -274,6 +280,12 @@ export component MainWindow inherits Window {
     callback approve(int);
     callback deny(int);
     callback remove-device(int);
+
+    // ---- identity name (set at creation, renamed in Settings)
+    in-out property <string> identity-name-input;
+    in property <string> identity-name;
+    in-out property <string> rename-input;
+    callback rename-identity();
 
     // ---- settings
     in-out property <bool> paused;
@@ -399,6 +411,11 @@ export component MainWindow inherits Window {
                         Heading { text: "Create your identity"; }
                         Body { text: "Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."; }
                         Body { text: "Have a pen and paper ready. Do not take a screenshot or save them on this computer."; }
+                        Field {
+                            label: "Identity name";
+                            LineEdit { text <=> root.identity-name-input; placeholder-text: "e.g. your name"; }
+                        }
+                        Text { text: "Your other devices see this name when they join, so you know what you are joining."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                         HorizontalLayout {
                             spacing: 12px;
                             alignment: start;
@@ -811,6 +828,19 @@ export component MainWindow inherits Window {
                                 label: "Website";
                                 Text { text: root.detail-url; color: Theme.text; font-size: 15px; overflow: elide; }
                             }
+                            if root.detail-has-otp: Field {
+                                label: "One-time code";
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: root.detail-otp-code; color: Theme.text; font-size: 20px; font-weight: 700; font-family: "Consolas"; vertical-alignment: center; }
+                                    Text {
+                                        text: root.detail-otp-left + " s";
+                                        color: root.detail-otp-left <= 5 ? Theme.danger : Theme.sub;
+                                        font-size: 13px; vertical-alignment: center; horizontal-stretch: 1;
+                                    }
+                                    Button { text: "Copy"; clicked => { root.detail-copy-code(); } }
+                                }
+                            }
                             if root.detail-notes != "": Field {
                                 label: "Notes";
                                 Text { text: root.detail-notes; color: Theme.text; font-size: 14px; wrap: word-wrap; }
@@ -913,6 +943,20 @@ export component MainWindow inherits Window {
                 alignment: start;
                 Heading { text: "Settings"; }
                 Card {
+                    height: 96px;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        Text { text: "Identity: " + (root.identity-name == "" ? "Unnamed" : root.identity-name); color: Theme.text; font-size: 15px; font-weight: 600; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            LineEdit { text <=> root.rename-input; placeholder-text: "New name"; horizontal-stretch: 1; }
+                            Button { text: "Rename"; enabled: root.rename-input != ""; clicked => { root.rename-identity(); } }
+                        }
+                        Text { text: "Devices that join see this name. A rename reaches your other devices when they next connect."; color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+                Card {
                     height: 76px;
                     HorizontalLayout {
                         padding: 16px;
@@ -995,6 +1039,14 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                         }
                         Button { text: root.form-show-pass ? "Hide" : "Show"; clicked => { root.form-show-pass = !root.form-show-pass; } }
+                    }
+                }
+                Field {
+                    label: "One-time code";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit { text <=> root.form-otp; input-type: InputType.password; placeholder-text: "otpauth:// link or setup key"; horizontal-stretch: 1; }
+                        if root.form-otp != "": Button { text: "Remove"; clicked => { root.form-otp = ""; } }
                     }
                 }
                 Field { label: "Notes"; TextEdit { text <=> root.form-notes; height: 70px; } }

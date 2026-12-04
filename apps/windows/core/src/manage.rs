@@ -24,11 +24,13 @@ pub fn candidates(found: &[Discovered], own_key: &str) -> Vec<Candidate> {
     let mut v: Vec<Candidate> = found
         .iter()
         .filter(|d| !d.net.is_empty() && d.key != own_key)
+        // Listed by identity ("Alex, via MacBook Pro"), so you can tell what you are joining.
         .map(|d| Candidate {
-            name: d.name.clone(),
+            name: if d.identity_name.is_empty() { d.name.clone() } else { d.identity_name.clone() },
             key: d.key.clone(),
             address: d.addrs.first().cloned().unwrap_or_default(),
-            detail: format!("{} · {}", short_key(&d.key), if d.addrs.is_empty() { "no address".to_owned() } else { d.addrs.join(", ") }),
+            detail: format!("{}{} · {}", if d.identity_name.is_empty() { String::new() } else { format!("via {} · ", d.name) }, short_key(&d.key),
+                            if d.addrs.is_empty() { "no address".to_owned() } else { d.addrs.join(", ") }),
         })
         .collect();
     v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.key.cmp(&b.key)));
@@ -287,7 +289,7 @@ mod tests {
     use super::*;
 
     fn found(name: &str, key: &str, net: &str, addrs: &[&str]) -> Discovered {
-        Discovered { name: name.into(), key: key.into(), net: net.into(), addrs: addrs.iter().map(|s| s.to_string()).collect(), ours: false }
+        Discovered { name: name.into(), identity_name: String::new(), key: key.into(), net: net.into(), addrs: addrs.iter().map(|s| s.to_string()).collect(), ours: false }
     }
 
     #[test]
@@ -440,5 +442,14 @@ mod tests {
     #[test]
     fn hotkeys_are_listed() {
         assert!(HOTKEYS.iter().any(|(_, k)| *k == "Ctrl+Alt+P"));
+    }
+
+    #[test]
+    fn candidates_are_listed_by_identity_name_with_the_device_underneath() {
+        let mut d = found("MacBook Pro", "abcdef0123", "net1", &["10.0.0.2:4433"]);
+        d.identity_name = "Alex".into();
+        let c = candidates(&[d], "mine");
+        assert_eq!(c[0].name, "Alex");
+        assert!(c[0].detail.starts_with("via MacBook Pro · abcdef01"), "{}", c[0].detail);
     }
 }
