@@ -1,4 +1,5 @@
 import SwiftUI
+import AuthenticationServices
 import UIKit
 
 
@@ -138,6 +139,7 @@ final class AppModel: ObservableObject {
         clips = s.clips
         if entries.map(\.id) != s.entries.map(\.id) || entries.map(\.title) != s.entries.map(\.title) { entries = s.entries }
         syncAutoFillIdentities()
+        if s.status.initialized { await sendShared() }
         #if DEBUG
         await demoJoinIfRequested()
         await demoFetchIfRequested()
@@ -176,6 +178,42 @@ final class AppModel: ObservableObject {
     /// `name` is what devices joining this identity see ("Michał", "Family").
     func createIdentity(name: String) async {
         await attempt { recoveryPhrase = try await engine { try $0.initNamed(name: name) } }
+        await refresh()
+    }
+
+    /// Send whatever was shared to Hush from other apps while it was closed (see Outbox).
+    private var sending = false
+    func sendShared() async {
+        guard !sending, !Outbox.shared.pending().isEmpty else { return }
+        sending = true; defer { sending = false }
+        let n = (try? await engine { h in
+            Outbox.shared.drain { item in
+                let data = try Data(contentsOf: item.data)
+                _ = try h.clipSend(data: data, mime: item.meta.mime, name: item.meta.name, concealed: item.meta.concealed)
+            }
+        }) ?? 0
+        if n > 0 { message = n == 1 ? "Sent 1 shared item to your devices" : "Sent \(n) shared items to your devices" }
+    }
+
+    /// Apple Passwords' "Export Data to Another App": fetch the logins with the one-time token and add them.
+    func importFromPasswords(token: UUID) async {
+        guard #available(iOS 26.0, *) else { failure = "Importing from Passwords needs iOS 26."; return }
+        guard status?.initialized == true else {
+            failure = "Create or join an identity first, then export from Passwords again."; return
+        }
+        do {
+            let export = try await ASCredentialImportManager().importCredentials(token: token)
+            let (logins, skipped) = CredentialExchange.logins(from: export)
+            let n = try await engine { h in
+                for l in logins { _ = try h.vaultPut(id: nil, title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes) }
+                return logins.count
+            }
+            var text = "Imported \(n) login\(n == 1 ? "" : "s") from \(export.exporterDisplayName)"
+            if skipped > 0 { text += "; skipped \(skipped) item\(skipped == 1 ? "" : "s") Hush does not store (such as passkeys or cards)" }
+            message = text
+        } catch {
+            failure = "Import from Passwords failed: \(describe(error))"
+        }
         await refresh()
     }
 

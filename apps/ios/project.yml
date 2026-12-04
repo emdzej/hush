@@ -32,6 +32,8 @@ targets:
         embed: true
       - target: HushAutoFill
         embed: true
+      - target: HushShare
+        embed: true
     attributes:
       SystemCapabilities:
         com.apple.ApplicationGroups.iOS:
@@ -55,6 +57,8 @@ targets:
         NSLocalNetworkUsageDescription: Hush finds your other devices on the local network and syncs with them. Nothing leaves your network.
         NSBonjourServices: ["_hush._udp"]
         ITSAppUsesNonExemptEncryption: false
+        # Apple Passwords' "Export Data to Another App" hands off with this activity (Credential Exchange).
+        NSUserActivityTypes: [ASCredentialExchangeActivity]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush
@@ -129,11 +133,48 @@ targets:
           NSExtensionAttributes:
             ASCredentialProviderExtensionCapabilities:
               ProvidesPasswords: true
+              # Offered as a destination in Apple Passwords' "Export Data to Another App" (iOS 26+).
+              SupportsCredentialExchange: true
+              SupportedCredentialExchangeVersions: ["1.0"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.autofill
         APPLICATION_EXTENSION_API_ONLY: YES
         OTHER_LDFLAGS: ["-lresolv", "-framework", "Security", "-framework", "SystemConfiguration", "-framework", "CoreFoundation"]
+
+  HushShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Shared/SharedConfig.swift
+      - path: Shared/Outbox.swift
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.iOS:
+          enabled: 1
+    entitlements:
+      path: ShareExtension/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.pl.emdzej.hush]
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Hush
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsMovieWithMaxCount: 3
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.share
+        APPLICATION_EXTENSION_API_ONLY: YES
 
   # SIMULATOR-ONLY: drives Safari and Settings to exercise the keyboard and AutoFill extensions.
   # Needs a prepared simulator (see README.md); not part of the normal `test` action.
@@ -156,6 +197,9 @@ targets:
     sources:
       - path: HushTests
       - path: Shared/Formatting.swift
+      - path: Shared/SharedConfig.swift
+      - path: Shared/Outbox.swift
+      - path: Shared/CredentialExchange.swift
       - path: Hush/BonjourRecord.swift
     settings:
       base:
