@@ -29,10 +29,15 @@ class AutofillTest {
         device.executeShellCommand("settings put secure autofill_service app.hush/app.hush.HushAutofillService")
         val current = device.executeShellCommand("settings get secure autofill_service").trim()
         assertEquals("app.hush/app.hush.HushAutofillService", current)
+        // The system binds the service a moment after the setting changes; an activity started before that has no autofill session with it.
+        Thread.sleep(4000)
 
         val intent = Intent(inst.targetContext, FillTargetActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<FillTargetActivity>(intent).use { scenario ->
             val user = device.wait(Until.findObject(By.res("app.hush:id/fill_user")), 15_000) ?: error("form did not appear")
+            // Move focus around so the system starts a fresh fill request now that the service is bound.
+            device.wait(Until.findObject(By.res("app.hush:id/fill_password")), 5_000)?.click()
+            Thread.sleep(1000)
             user.click()
             shot("20-autofill-focus")
             // The system offers the single authentication entry from the service.
