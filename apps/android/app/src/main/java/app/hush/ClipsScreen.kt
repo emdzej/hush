@@ -1,5 +1,7 @@
 package app.hush
 
+import androidx.compose.ui.res.stringResource
+
 import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -32,13 +34,13 @@ fun ClipsScreen(model: AppModel, snap: Snapshot) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
-        TopAppBar(title = { Text("Clips") }, actions = {
-            IconButton(onClick = model::sendClipboard, modifier = Modifier.testTag("sendClipboard")) { Icon(Icons.Default.Send, "Send clipboard") }
+        TopAppBar(title = { Text(stringResource(R.string.tab_clips)) }, actions = {
+            IconButton(onClick = model::sendClipboard, modifier = Modifier.testTag("sendClipboard")) { Icon(Icons.Default.Send, stringResource(R.string.clip_send)) }
         })
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("clipList")) {
             if (snap.clips.isEmpty()) item {
-                Text("No clips yet. Copy something on another device, or send what is on this one with the button above. Clips are kept for 24 hours.",
+                Text(stringResource(R.string.clips_empty),
                     Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(snap.clips, key = { it.id }) { c ->
@@ -76,16 +78,16 @@ private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () 
             Text(Fmt.clipTitle(c.name, c.snippet, c.mime, c.size.toLong()), maxLines = 2)
             image?.let { Image(it, null, Modifier.heightIn(max = 120.dp).clip(RoundedCornerShape(8.dp)).testTag("clipImage"), contentScale = ContentScale.Fit) }
             Text(buildString {
-                append(c.originName.ifEmpty { "unknown" }); append(" · "); append(Fmt.age(c.createdMs.toLong()))
+                append(c.originName.ifEmpty { stringResource(R.string.clip_unknown) }); append(" · "); append(ageText(c.createdMs.toLong()))
                 if (c.size > 0u && c.snippet == null) append(" · ${Fmt.bytes(c.size.toLong())}")
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(onClick = onPin, Modifier.size(28.dp)) {
-                Icon(if (c.pinned) Icons.Default.PushPin else Icons.Outlined.PushPin, if (c.pinned) "Unpin" else "Pin", tint = MaterialTheme.colorScheme.primary)
+                Icon(if (c.pinned) Icons.Default.PushPin else Icons.Outlined.PushPin, if (c.pinned) stringResource(R.string.clip_unpin) else stringResource(R.string.clip_pin), tint = MaterialTheme.colorScheme.primary)
             }
-            if (!c.mime.startsWith("text/") && c.cached) IconButton(onClick = onShare, Modifier.size(28.dp).testTag("shareClip")) { Icon(Icons.Default.Share, "Share") }
-            if (!c.cached) Badge(if (c.online) "on demand" else "offline", c.online)
+            if (!c.mime.startsWith("text/") && c.cached) IconButton(onClick = onShare, Modifier.size(28.dp).testTag("shareClip")) { Icon(Icons.Default.Share, stringResource(R.string.clip_share)) }
+            if (!c.cached) Badge(if (c.online) stringResource(R.string.clip_on_demand) else stringResource(R.string.clip_offline), c.online)
         }
     }
 }

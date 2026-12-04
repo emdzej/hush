@@ -10,13 +10,19 @@ object Fmt {
 
     /** "now", "5 m", "3 h", "2 d" from a millisecond timestamp. */
     fun age(ms: Long, nowMs: Long = System.currentTimeMillis()): String {
+        val (unit, n) = ageParts(ms, nowMs)
+        return when (unit) { 0 -> "now"; 1 -> "$n s"; 2 -> "$n m"; 3 -> "$n h"; else -> "$n d" }
+    }
+
+    /** The unit (0 now, 1 s, 2 m, 3 h, 4 d) and the count behind [age], so the UI can localise it. */
+    fun ageParts(ms: Long, nowMs: Long = System.currentTimeMillis()): Pair<Int, Int> {
         val secs = ((nowMs - ms) / 1000).toInt()
         return when {
-            secs < 10 -> "now"
-            secs < 60 -> "$secs s"
-            secs < 3600 -> "${secs / 60} m"
-            secs < 86400 -> "${secs / 3600} h"
-            else -> "${secs / 86400} d"
+            secs < 10 -> 0 to 0
+            secs < 60 -> 1 to secs
+            secs < 3600 -> 2 to secs / 60
+            secs < 86400 -> 3 to secs / 3600
+            else -> 4 to secs / 86400
         }
     }
 
@@ -24,8 +30,9 @@ object Fmt {
         phrase.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.mapIndexed { i, w -> (i + 1) to w }
 
     /** The text of the "Save to file" recovery phrase export. */
-    fun recoveryFile(phrase: String): String =
-        "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n" +
+    fun recoveryFile(phrase: String, title: String = "Hush recovery phrase",
+                     note: String = "Anyone with these words can rebuild your identity. Keep this file offline."): String =
+        "$title\n$note\n\n" +
             numberedWords(phrase).joinToString("\n") { "${it.first}. ${it.second}" } + "\n"
 
     fun digits(s: String): String = s.filter { it.isDigit() }
@@ -48,5 +55,18 @@ object Fmt {
         val b = host(service)
         if (a.isEmpty() || b.isEmpty()) return false
         return a == b || a.endsWith(".$b") || b.endsWith(".$a")
+    }
+}
+
+/** [Fmt.age] in the user's language. */
+@androidx.compose.runtime.Composable
+fun ageText(ms: Long): String {
+    val (unit, n) = Fmt.ageParts(ms)
+    return when (unit) {
+        0 -> androidx.compose.ui.res.stringResource(R.string.age_now)
+        1 -> androidx.compose.ui.res.stringResource(R.string.age_s, n)
+        2 -> androidx.compose.ui.res.stringResource(R.string.age_m, n)
+        3 -> androidx.compose.ui.res.stringResource(R.string.age_h, n)
+        else -> androidx.compose.ui.res.stringResource(R.string.age_d, n)
     }
 }
