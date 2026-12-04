@@ -44,7 +44,7 @@ cd apps/macos && ./build-app.sh     # budowanie w Xcode: build/Hush.app z rozsze
 open build/Hush.app
 ```
 
-Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i ochrona. Bez niego okno otwiera się przy wskaźniku myszy, elementy zostają w schowku do ręcznego wklejenia, a hasła nie mogą być wpisywane. Monitorowanie wejścia nie jest potrzebne. Budowanie wymaga Xcode zalogowanego do zespołu deweloperskiego (ustawionego w `apps/macos/project.yml`); `UNSIGNED=1 ./build-app.sh` tworzy aplikację podpisaną lokalnie (ad hoc), w której rozszerzenia nie działają.
+Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i ochrona > Dostępność (w macOS 27: **Sterowanie urządzeniami i dostęp do danych**). Bez niego okno otwiera się przy wskaźniku myszy, elementy zostają w schowku do ręcznego wklejenia, a hasła nie mogą być wpisywane. Monitorowanie wejścia nie jest potrzebne. Budowanie wymaga Xcode zalogowanego do zespołu deweloperskiego (ustawionego w `apps/macos/project.yml`); `UNSIGNED=1 ./build-app.sh` tworzy aplikację podpisaną lokalnie (ad hoc), w której rozszerzenia nie działają.
 
 **Podpisane i zainstalowane, jeszcze niewypróbowane:** **dostawca AutoFill**, dzięki któremu pola haseł w Safari i innych aplikacjach proponują dane z Hush (najpierw Touch ID lub hasło), **rozszerzenie udostępniania** (Udostępnij → Hush wysyła od razu) oraz Hush jako cel funkcji **Eksportuj dane do innej aplikacji** w Hasłach Apple. macOS rejestruje oba rozszerzenia; AutoFill włączysz w Ustawieniach systemowych > Ogólne > Autouzupełnianie i hasła.
 
