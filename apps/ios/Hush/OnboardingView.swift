@@ -23,7 +23,7 @@ struct OnboardingView: View {
                 }
                 .padding()
             }
-            .background { Watermark().ignoresSafeArea() }
+            .background { ZStack { Brand.background; MeshWatermark(tint: Brand.accent) }.ignoresSafeArea() }
             .navigationTitle(model.recoveryPhrase == nil ? "Welcome" : "Recovery phrase")
         }
     }
@@ -141,23 +141,5 @@ struct PhraseFile: FileDocument {
     init(configuration: ReadConfiguration) throws { text = "" }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: Data(text.utf8))
-    }
-}
-
-/// A large, faint device-mesh mark behind the welcome screen: brand presence without a logo on top.
-struct Watermark: View {
-    var body: some View {
-        GeometryReader { g in
-            ZStack {
-                Brand.background
-                Image(systemName: "point.3.connected.trianglepath.dotted")
-                    .resizable().scaledToFit()
-                    .fontWeight(.ultraLight)
-                    .foregroundStyle(Brand.accent.opacity(0.07))
-                    .frame(width: g.size.width * 1.1)
-                    .offset(x: g.size.width * 0.35, y: g.size.height * 0.28)
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

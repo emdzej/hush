@@ -134,9 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func updateIcon() {
         guard let b = item.button else { return }
-        let img = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Hush")
-        img?.isTemplate = true
-        b.image = img
+        b.image = MeshMark.templateImage()
         b.title = pending.isEmpty ? "" : " \(pending.count)"
         b.toolTip = reachable ? "Hush" : "Hush: hushd is not running"
         b.appearsDisabled = !reachable

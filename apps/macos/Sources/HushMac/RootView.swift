@@ -78,6 +78,11 @@ struct MainView: View {
                 case .settings: SettingsView(model: model)
                 }
             }
+            // Lists and forms let the window show through, so the faint mesh sits behind every section.
+            .scrollContentBackground(.hidden)
+            .background {
+                ZStack { Color(nsColor: .windowBackgroundColor); MeshWatermark(tint: .accentColor) }.ignoresSafeArea()
+            }
             .navigationTitle(model.section.title)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
