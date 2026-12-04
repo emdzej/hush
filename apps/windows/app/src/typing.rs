@@ -11,8 +11,31 @@ fn key(vk: u16, scan: u16, flags: u32, extra: usize) -> INPUT {
     }
 }
 
-fn send(inputs: &[INPUT]) {
-    unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
+fn send(inputs: &[INPUT]) -> u32 {
+    unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32) }
+}
+
+/// Tap a key nobody uses (F24) and report how many events the system accepted: 0 means there is no
+/// interactive desktop to inject into, so nothing that depends on injected input can be tested.
+pub fn probe() -> u32 {
+    send(&[key(VK_F24, 0, 0, MAGIC), key(VK_F24, 0, KEYEVENTF_KEYUP, MAGIC)])
+}
+
+/// A single key tap as the user's own keyboard would produce it (not marked as ours).
+pub fn tap_as_user(vk: u16) {
+    send(&[key(vk, 0, 0, 0)]);
+    std::thread::sleep(std::time::Duration::from_millis(15));
+    send(&[key(vk, 0, KEYEVENTF_KEYUP, 0)]);
+}
+
+/// A printable character as the user would type it (a unicode key event not marked as ours).
+pub fn char_as_user(c: char) {
+    let mut b = [0u16; 2];
+    for u in c.encode_utf16(&mut b) {
+        send(&[key(0, *u, KEYEVENTF_UNICODE, 0)]);
+        std::thread::sleep(std::time::Duration::from_millis(15));
+        send(&[key(0, *u, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0)]);
+    }
 }
 
 /// Type text as Unicode key events. Never touches the clipboard, so it never shows up in clipboard history.

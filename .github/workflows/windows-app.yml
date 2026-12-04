@@ -1,0 +1,57 @@
+name: windows-app
+on:
+  push:
+    branches: [windows-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/windows -> target
+
+      - name: engine and CLI (release)
+        run: cargo build --release -p hush-daemon -p hush-cli
+
+      - name: app unit tests (core logic, formats, client types)
+        working-directory: apps/windows
+        run: cargo test --workspace
+
+      - name: app (release)
+        working-directory: apps/windows
+        run: cargo build --release -p hush-win
+
+      - name: end-to-end self-test on the interactive desktop
+        shell: pwsh
+        run: ./apps/windows/ci/selftest.ps1 -Out selftest-out
+
+      - name: what the desktop looked like (diagnostic)
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+          New-Item -ItemType Directory -Force selftest-out | Out-Null
+          $bmp.Save("selftest-out/desktop-at-end.png")
+          "session: $([System.Diagnostics.Process]::GetCurrentProcess().SessionId), screen $($b.Width)x$($b.Height), user $env:USERNAME" | Out-File selftest-out/session.txt
+
+      - name: upload report, logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-selftest
+          path: selftest-out/
+          if-no-files-found: warn

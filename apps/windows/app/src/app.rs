@@ -38,6 +38,9 @@ pub struct Shared {
     pub chip: Mutex<Option<String>>,
     pub notice: Mutex<Option<String>>,
     pub opened: AtomicUsize,
+    /// Index of the highlighted row within the whole (filtered) list.
+    pub selected: AtomicUsize,
+    pub query: Mutex<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -445,6 +448,8 @@ impl Controller {
             .collect();
         *self.shared.rows.lock().unwrap() = rows.iter().map(|r| r.title.to_string()).collect();
         *self.shared.chip.lock().unwrap() = m.chip.clone();
+        self.shared.selected.store(m.selected, Ordering::SeqCst);
+        *self.shared.query.lock().unwrap() = m.query.clone();
         let p = &self.picker;
         p.set_rows(ModelRc::new(VecModel::from(rows)));
         p.set_selected(m.selected_in_window() as i32);

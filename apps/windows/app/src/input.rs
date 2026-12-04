@@ -153,6 +153,11 @@ fn translate(vk: u32, scan: u32, m: Mods) -> Key {
         VK_BACK => return Key::Backspace,
         _ => {}
     }
+    if vk as u16 == VK_PACKET {
+        // On-screen keyboards, remote-desktop and input-method tools deliver a character as a "packet":
+        // the UTF-16 unit rides in the scan-code field.
+        return char::from_u32(scan).map(Key::Char).unwrap_or(Key::Other);
+    }
     if m.ctrl && !m.alt {
         if let 0x30..=0x39 | 0x41..=0x5A = vk {
             return Key::Char((vk as u8 as char).to_ascii_lowercase());

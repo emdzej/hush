@@ -137,3 +137,12 @@ pub fn inspect_front() -> Front {
         f
     }
 }
+
+pub use hush_win_core::geometry::Rect as RectPx;
+
+/// True when the foreground window is `top` or one of its children.
+pub fn foreground_root_is(top: HWND) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GA_ROOT};
+    let fg = foreground();
+    !fg.is_null() && unsafe { GetAncestor(fg, GA_ROOT) } == top
+}
