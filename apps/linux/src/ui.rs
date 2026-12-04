@@ -79,7 +79,7 @@ pub struct Picker {
 fn css() {
     let p = gtk::CssProvider::new();
     p.load_from_string(
-        "window.hush { background: @theme_bg_color; border-radius: 12px; border: 1px solid alpha(@theme_fg_color, 0.18); }
+        "window.hush { border-radius: 12px; border: 1px solid alpha(@theme_fg_color, 0.18); }
          .hush entry { margin: 10px 10px 6px 10px; }
          .hush .chip { margin: 0 10px 4px 10px; padding: 2px 8px; border-radius: 10px; background: alpha(@theme_selected_bg_color, 0.2); }
          .hush list { background: transparent; }
