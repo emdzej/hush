@@ -38,6 +38,9 @@ pub struct Status {
     pub listen: String,
     #[serde(default)]
     pub revoked: bool,
+    /// The name of the identity (shown to devices that join it).
+    #[serde(default)]
+    pub identity_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -61,6 +64,9 @@ pub struct Discovered {
     #[serde(default)]
     pub net: String,
     pub addrs: Vec<String>,
+    /// Empty when the identity has no name.
+    #[serde(default)]
+    pub identity_name: String,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -192,11 +198,14 @@ impl Client {
     pub fn vault_list(&self) -> Result<Vec<EntrySummary>, String> {
         self.typed(json!({"cmd": "vault_list"}))
     }
-    pub fn init(&self) -> Result<String, String> {
-        self.call(json!({"cmd": "init"}))?["phrase"].as_str().map(String::from).ok_or_else(|| "hushd did not return a recovery phrase".into())
+    pub fn init(&self, name: &str) -> Result<String, String> {
+        self.call(json!({"cmd": "init", "name": name}))?["phrase"].as_str().map(String::from).ok_or_else(|| "hushd did not return a recovery phrase".into())
     }
-    pub fn restore(&self, phrase: &str) -> Result<(), String> {
-        self.call(json!({"cmd": "restore", "phrase": phrase})).map(|_| ())
+    pub fn restore(&self, phrase: &str, name: Option<&str>) -> Result<(), String> {
+        self.call(json!({"cmd": "restore", "phrase": phrase, "name": name})).map(|_| ())
+    }
+    pub fn set_identity_name(&self, name: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "set_identity_name", "name": name})).map(|_| ())
     }
     pub fn devices(&self) -> Result<Vec<Device>, String> {
         self.typed(json!({"cmd": "devices"}))

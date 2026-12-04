@@ -41,6 +41,15 @@ widgets and the system theme (light or dark follows your desktop); there are no 
   Approve / Deny. A desktop notification announces a new request.
 * **Settings:** pause, shortcuts, start at login (an XDG autostart entry, started with `--background`).
 
+### Identity name, icons, watermark
+
+* The create screen asks for an **identity name** (required, prefilled from your account's real name); discovered devices are listed by
+  identity name in bold with "via <device>" beneath; restore has an optional name; **Settings → Identity** shows the name and renames it.
+* The app icon and tray mark are drawn by `data/gen-icons.py` from `scripts/icon.py`. `data/icons/hicolor` is meant to be installed
+  under `~/.local/share/icons` (or `/usr/share/icons`) so the window and the tray can use `app.hush.linux` and the symbolic
+  `app.hush.linux-symbolic`; until it is installed the tray falls back to an embedded grey pixmap. The faint mesh watermark is drawn behind
+  the window, bleeding off the bottom-right corner.
+
 ### What CI verified for the window (Xvfb, `tests/ci-ui.sh`, run 47368812110)
 
 Three real hushd instances plus the app. `hush-gtk --uitest` calls the widgets' handlers in-process (it sets text and emits clicks; it
@@ -55,10 +64,11 @@ injects no input events) and checks what the window and the daemons then do. The
 | Synced clip listed with the "on demand" badge; synced password listed; the entry dialog shows the decrypted password | verified |
 | Add a password in the window; it reaches the other device | verified |
 | A third device asks to join; the request and its code appear under Devices, the code matches, Approve admits it | verified |
+| Create is disabled until an identity name is entered; the name reaches the daemon; Settings shows the name that came with a join, and Rename reaches the daemon | verified in the next CI run (see below) |
 | Pause reaches the daemon; start-at-login writes and removes the autostart entry | verified |
 
 Screenshots of every step were read. **Not verified:** the file chooser dialogs (Save to file…, import, export, send file), the
-confirmation dialogs (remove device, delete password), the restore-from-words flow in the window, the tray's notification for a new
+confirmation dialogs (remove device, delete password), the restore-from-words flow in the window, the discovered-device rows with identity names (mDNS is off in CI), icon installation and how the tray icon looks on a real panel, the tray's notification for a new
 request, Copy (clipboard) in the window, Wayland, and libadwaita-styled desktops other than the plain GTK theme used on the runner.
 
 ## Behaviour

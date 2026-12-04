@@ -161,6 +161,12 @@ async fn create(r: &Run) {
     r.until("welcome page on a fresh device", 30, || r.m.page() == "welcome").await;
     r.shot(&format!("{tag}01-welcome")).await;
 
+    r.set_text("identity-name", "");
+    if find_any("create-identity").map(|w| w.is_sensitive()).unwrap_or(true) {
+        r.fail("Create identity is enabled with an empty name");
+    }
+    r.ok("Create identity is disabled until an identity name is entered");
+    r.set_text("identity-name", "CI Home Create");
     r.click("create-identity");
     r.until("recovery phrase page", 30, || r.m.page() == "phrase").await;
     let grid = find_any("recovery-words").expect("grid");
@@ -209,6 +215,11 @@ async fn create(r: &Run) {
         r.fail("the words are still in the widget tree after Continue");
     }
     r.ok("the words are gone from the widget tree after Continue");
+    let named = crate::ipc::Client::new().status().ok().and_then(|s| s.identity_name);
+    if named.as_deref() != Some("CI Home Create") {
+        r.fail(&format!("the daemon reports identity name {named:?}"));
+    }
+    r.ok("the identity name reached the daemon");
     r.shot(&format!("{tag}03-clips-empty")).await;
     r.m.show_tab("passwords");
     r.shot(&format!("{tag}04-passwords-empty")).await;
@@ -277,9 +288,13 @@ async fn join(r: &Run) {
     r.until("approval removes the request and lists the new device", 60, || find_any("pending-code").is_none() && any_label_contains("Device C")).await;
     r.shot("15-devices").await;
 
-    // Settings: pause and start-at-login.
+    // Settings: the identity name came with the join; rename it; pause and start-at-login.
     r.m.show_tab("settings");
     let client = crate::ipc::Client::new();
+    r.until("settings show the identity name from the other device", 30, || r.text_of("identity-shown") == "CI Home").await;
+    r.set_text("rename-entry", "CI Renamed");
+    r.click("rename-go");
+    r.until("rename reaches the daemon and the window", 30, || client.status().ok().and_then(|s| s.identity_name).as_deref() == Some("CI Renamed") && r.text_of("identity-shown") == "CI Renamed").await;
     let pause = find_any("pause-switch").unwrap().downcast::<gtk::Switch>().unwrap();
     pause.set_active(true);
     r.until("pause reaches the daemon", 10, || client.status().map(|s| s.paused).unwrap_or(false)).await;

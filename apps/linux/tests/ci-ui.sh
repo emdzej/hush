@@ -25,7 +25,7 @@ H() { local d=$1; shift; HUSH_HOME=$OUT/$d "$BIN/hush" "$@"; }
 
 # --- device A: the existing network, with neutral demo data
 start A "Device A" 4433
-H A init >/dev/null
+H A init --name "CI Home" >/dev/null
 printf 'Title,URL,Username,Password,Notes,OTPAuth\nExample Mail,https://mail.example.org,demo@example.org,demo-pass-1,,\n' >"$OUT/seed.csv"
 H A vault import "$OUT/seed.csv" >/dev/null; rm -f "$OUT/seed.csv"
 H A send "hello from A" >/dev/null

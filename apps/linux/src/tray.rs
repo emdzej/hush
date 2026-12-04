@@ -20,7 +20,18 @@ impl ksni::Tray for HushTray {
         "Hush".into()
     }
     fn icon_name(&self) -> String {
-        if self.paused { "media-playback-pause" } else { "edit-paste" }.into()
+        if self.paused { "media-playback-pause" } else { "app.hush.linux-symbolic" }.into()
+    }
+    /// The mark as a neutral grey pixmap, for when the symbolic icon is not installed (the theme then
+    /// falls back to this). A pixmap cannot follow light/dark, so it is a mid grey that reads on both.
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        if self.paused {
+            return vec![];
+        }
+        vec![
+            ksni::Icon { width: 22, height: 22, data: include_bytes!("../data/tray-22.argb").to_vec() },
+            ksni::Icon { width: 32, height: 32, data: include_bytes!("../data/tray-32.argb").to_vec() },
+        ]
     }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::*;
