@@ -110,6 +110,9 @@ unsafe fn install() {
         return;
     }
     let h = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), GetModuleHandleW(std::ptr::null()), 0);
+    if !h.is_null() {
+        INSTALLS.fetch_add(1, Ordering::Relaxed);
+    }
     HOOK.store(h as usize, Ordering::SeqCst);
     *SWALLOWED.lock().unwrap() = [false; 256];
 }
@@ -196,13 +199,20 @@ pub static SWALLOWED_N: AtomicUsize = AtomicUsize::new(0);
 pub static LAST: AtomicUsize = AtomicUsize::new(0);
 /// Key events the controller received on the UI thread.
 pub static HANDLED: AtomicUsize = AtomicUsize::new(0);
+/// Every call of the hook procedure (key-ups too), and every install.
+pub static CALLS: AtomicUsize = AtomicUsize::new(0);
+pub static INSTALLS: AtomicUsize = AtomicUsize::new(0);
 
 pub fn diag() -> String {
     let last = LAST.load(Ordering::Relaxed);
     format!(
-        "hook saw {} key-downs, swallowed {}, controller handled {}, last vk 0x{:02x} mods c{}a{}s{}w{}",
+        "hook installed {}x, called {}x, saw {} key-downs, swallowed {}",
+        INSTALLS.load(Ordering::Relaxed),
+        CALLS.load(Ordering::Relaxed),
         SEEN.load(Ordering::Relaxed),
         SWALLOWED_N.load(Ordering::Relaxed),
+    ) + &format!(
+        ", controller handled {}, last vk 0x{:02x} mods c{}a{}s{}w{}",
         HANDLED.load(Ordering::Relaxed),
         last >> 8,
         last & 1,
@@ -215,6 +225,7 @@ pub fn diag() -> String {
 unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let k = &*(lparam as *const KBDLLHOOKSTRUCT);
+        CALLS.fetch_add(1, Ordering::Relaxed);
         if wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN {
             SEEN.fetch_add(1, Ordering::Relaxed);
         }

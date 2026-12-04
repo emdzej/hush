@@ -216,6 +216,12 @@ impl Controller {
         self.load(mode);
     }
 
+    /// Test aid: remove and reinstall the keyboard hook (to tell a hook Windows dropped from one never called).
+    pub fn t_reinstall_hook(&self) {
+        self.input.set_hook(false);
+        self.input.set_hook(true);
+    }
+
     pub fn hide(&mut self) {
         let hwnd = self.hwnd();
         self.input.set_hook(false);

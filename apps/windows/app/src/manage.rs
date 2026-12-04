@@ -173,11 +173,38 @@ impl Manage {
         if let Some(h) = self.hwnd() {
             unsafe {
                 ShowWindow(h, SW_RESTORE);
+                self.fit_on_screen(h);
                 SetForegroundWindow(h);
             }
         }
         self.apply_capture();
         self.poll();
+    }
+
+    /// The designed size (1000x680) does not fit every screen (the CI runner's display was about 894x638, and
+    /// small laptops at 150% are similar): keep the whole window, title bar included, on the work area.
+    unsafe fn fit_on_screen(&self, h: HWND) {
+        use hush_win_core::geometry::{fit_window, Rect, Size};
+        use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+        let (mut wr, mut cr): (windows_sys::Win32::Foundation::RECT, windows_sys::Win32::Foundation::RECT) = (std::mem::zeroed(), std::mem::zeroed());
+        if GetWindowRect(h, &mut wr) == 0 || GetClientRect(h, &mut cr) == 0 {
+            return;
+        }
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut info) == 0 {
+            return;
+        }
+        let window = Rect::new(wr.left, wr.top, wr.right, wr.bottom);
+        let work = Rect::new(info.rcWork.left, info.rcWork.top, info.rcWork.right, info.rcWork.bottom);
+        // The Slint minimum (780x560 logical) plus the frame around the client area.
+        let scale = self.win.window().scale_factor();
+        let frame = (window.width() - (cr.right - cr.left), window.height() - (cr.bottom - cr.top));
+        let min = Size { w: (780.0 * scale) as i32 + frame.0, h: (560.0 * scale) as i32 + frame.1 };
+        let fitted = fit_window(window, work, (8.0 * scale) as i32, min);
+        if fitted != window {
+            SetWindowPos(h, std::ptr::null_mut(), fitted.left, fitted.top, fitted.width(), fitted.height(), SWP_NOZORDER | SWP_NOACTIVATE);
+        }
     }
 
     pub fn open_page(&mut self, page: i32) {
@@ -1318,6 +1345,22 @@ impl Manage {
             wrote: (w.get_t_wrote_x(), w.get_t_wrote_y()),
             cont: (w.get_t_continue_x(), w.get_t_continue_y()),
             approve: (w.get_t_approve_x(), w.get_t_approve_y()),
+        }
+    }
+
+    /// Whether the whole window is on its monitor's work area, with both rectangles.
+    pub fn t_on_screen(&self) -> (bool, String) {
+        use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+        let Some(h) = self.hwnd() else { return (false, "no window".into()) };
+        unsafe {
+            let mut wr: windows_sys::Win32::Foundation::RECT = std::mem::zeroed();
+            GetWindowRect(h, &mut wr);
+            let mut info: MONITORINFO = std::mem::zeroed();
+            info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+            GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut info);
+            let w = info.rcWork;
+            let ok = wr.left >= w.left && wr.top >= w.top && wr.right <= w.right && wr.bottom <= w.bottom;
+            (ok, format!("window ({},{})-({},{}), work area ({},{})-({},{})", wr.left, wr.top, wr.right, wr.bottom, w.left, w.top, w.right, w.bottom))
         }
     }
 
