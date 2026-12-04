@@ -68,12 +68,12 @@ class EndToEndTest {
         waitText("hello from host")
         waitText("on demand")
         shot("03-clips")
-        rule.onAllNodesWithTag("clipImage").assertCountEquals(0)
+        rule.onAllNodesWithTag("clipImage", useUnmergedTree = true).assertCountEquals(0)
 
         // Tapping the image clip fetches it lazily (verified against its hash) and it then renders inline.
         rule.onNodeWithText("pixel.png", substring = true).performClick()
         try {
-            rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         } catch (e: Throwable) {
             shot("04-image-failed")
             rule.onRoot().printToLog("HushTest")
