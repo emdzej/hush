@@ -1,0 +1,1449 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ is larger than 100 MB, the most Hush sends.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ma ponad 100 MB, a tyle maksymalnie wysyła Hush."
+          }
+        }
+      }
+    },
+    "%@ removed": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunięto %@"
+          }
+        }
+      }
+    },
+    "%lld. %@": {
+      "shouldTranslate": false
+    },
+    "A backup plus your 24-word recovery phrase restores everything if you lose every device.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopia razem z 24 słowami odzyskiwania przywraca wszystko, jeśli stracisz wszystkie urządzenia."
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informacje"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj"
+          }
+        }
+      }
+    },
+    "Add one, or import an Apple Passwords export (Passwords app → File → Export).": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj hasło albo zaimportuj eksport z Haseł Apple (aplikacja Hasła → Plik → Eksportuj)."
+          }
+        }
+      }
+    },
+    "Anyone with these words can rebuild your identity. Keep this file offline.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każdy, kto zna te słowa, może odtworzyć Twoją tożsamość. Trzymaj ten plik poza siecią."
+          }
+        }
+      }
+    },
+    "Approve": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatwierdź"
+          }
+        }
+      }
+    },
+    "Approve only if this exact code is shown on that device.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatwierdź tylko wtedy, gdy dokładnie ten kod widać na tamtym urządzeniu."
+          }
+        }
+      }
+    },
+    "Approve this device there only if the code matches exactly.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatwierdź tam to urządzenie tylko wtedy, gdy kod jest identyczny."
+          }
+        }
+      }
+    },
+    "AutoFill and keyboard": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autouzupełnianie i klawiatura"
+          }
+        }
+      }
+    },
+    "Backup": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopia zapasowa"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anuluj"
+          }
+        }
+      }
+    },
+    "Check this code on your other device": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź ten kod na drugim urządzeniu"
+          }
+        }
+      }
+    },
+    "Clips": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schowek"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połączone"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dalej"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skopiowano"
+          }
+        }
+      }
+    },
+    "Copied passwords clear from the pasteboard after 30 seconds and are not shared through Universal Clipboard.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skopiowane hasła znikają ze schowka po 30 sekundach i nie trafiają do Uniwersalnego schowka."
+          }
+        }
+      }
+    },
+    "Copied. Clears in 30 seconds.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skopiowano. Zniknie po 30 sekundach."
+          }
+        }
+      }
+    },
+    "Copy here. Paste there. Tell no one.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj tu. Wklejaj tam. Nikomu nie mów."
+          }
+        }
+      }
+    },
+    "Copy something on another device, or send what is on this one with the button above. Clips are kept for 24 hours.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skopiuj coś na innym urządzeniu albo wyślij zawartość tego przyciskiem powyżej. Elementy są przechowywane przez 24 godziny."
+          }
+        }
+      }
+    },
+    "Could not queue it: %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się dodać do kolejki: %@"
+          }
+        }
+      }
+    },
+    "Create a new identity. You will get a 24-word recovery phrase.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwórz nową tożsamość. Dostaniesz 24 słowa odzyskiwania."
+          }
+        }
+      }
+    },
+    "Create identity": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwórz tożsamość"
+          }
+        }
+      }
+    },
+    "Create or join an identity first, then export from Passwords again.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najpierw utwórz tożsamość albo do niej dołącz, a potem ponownie wyeksportuj z Haseł."
+          }
+        }
+      }
+    },
+    "Debug: extension reader": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debug: odczyt rozszerzeń"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń"
+          }
+        }
+      }
+    },
+    "Deny": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odrzuć"
+          }
+        }
+      }
+    },
+    "Device": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Urządzenie"
+          }
+        }
+      }
+    },
+    "Devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Urządzenia"
+          }
+        }
+      }
+    },
+    "Devices that join see this name. A rename reaches your other devices when they next connect.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dołączające urządzenia widzą tę nazwę. Nowa nazwa trafi do pozostałych urządzeń, gdy następnym razem się połączą."
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edytuj"
+          }
+        }
+      }
+    },
+    "Enter your 24-word recovery phrase": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz 24 słowa odzyskiwania"
+          }
+        }
+      }
+    },
+    "Export": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eksportuj"
+          }
+        }
+      }
+    },
+    "Export passwords (encrypted)…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eksportuj hasła (zaszyfrowane)…"
+          }
+        }
+      }
+    },
+    "File": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plik"
+          }
+        }
+      }
+    },
+    "Fill a password from Hush": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wypełnij hasło z Hush"
+          }
+        }
+      }
+    },
+    "Hush": {
+      "shouldTranslate": false
+    },
+    "Hush recovery phrase": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fraza odzyskiwania Hush"
+          }
+        }
+      }
+    },
+    "I have written it down or saved it": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Słowa są zapisane"
+          }
+        }
+      }
+    },
+    "I lost all my devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie mam już żadnego urządzenia"
+          }
+        }
+      }
+    },
+    "Identity": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tożsamość"
+          }
+        }
+      }
+    },
+    "Identity name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa tożsamości"
+          }
+        }
+      }
+    },
+    "Identity name, e.g. your name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa tożsamości, np. Twoje imię"
+          }
+        }
+      }
+    },
+    "Image copied": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skopiowano obraz"
+          }
+        }
+      }
+    },
+    "Import CSV": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importuj CSV"
+          }
+        }
+      }
+    },
+    "Import from Passwords failed: %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import z Haseł nie powiódł się: %@"
+          }
+        }
+      }
+    },
+    "Imported %lld logins from %@": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Imported %lld login from %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Imported %lld logins from %@"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %lld hasła z aplikacji %@"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %lld haseł z aplikacji %@"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %lld hasło z aplikacji %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %lld hasła z aplikacji %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Imported %u passwords. Delete the CSV file now: it holds them in plain text.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Imported %u password. Delete the CSV file now: it holds it in plain text."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Imported %u passwords. Delete the CSV file now: it holds them in plain text."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %u hasła. Usuń teraz plik CSV: zawiera je jawnym tekstem."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %u haseł. Usuń teraz plik CSV: zawiera je jawnym tekstem."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %u hasło. Usuń teraz plik CSV: zawiera je jawnym tekstem."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zaimportowano %u hasła. Usuń teraz plik CSV: zawiera je jawnym tekstem."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Importing from Passwords needs iOS 26.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import z Haseł wymaga iOS 26."
+          }
+        }
+      }
+    },
+    "It keeps what it already had, but cannot sync new data. New passwords will use a new key.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zachowa to, co już ma, ale nie zsynchronizuje nowych danych. Nowe hasła użyją nowego klucza."
+          }
+        }
+      }
+    },
+    "Join": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dołącz"
+          }
+        }
+      }
+    },
+    "Join my other devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dołącz do moich urządzeń"
+          }
+        }
+      }
+    },
+    "Key epoch": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Epoka klucza"
+          }
+        }
+      }
+    },
+    "Listening": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasłuchiwanie"
+          }
+        }
+      }
+    },
+    "Logins for %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasła dla %@"
+          }
+        }
+      }
+    },
+    "Looking on your network…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szukam w Twojej sieci…"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa"
+          }
+        }
+      }
+    },
+    "Network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieć"
+          }
+        }
+      }
+    },
+    "Network id": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identyfikator sieci"
+          }
+        }
+      }
+    },
+    "New name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowa nazwa"
+          }
+        }
+      }
+    },
+    "New password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowe hasło"
+          }
+        }
+      }
+    },
+    "No clips in the last 24 hours.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak elementów z ostatnich 24 godzin."
+          }
+        }
+      }
+    },
+    "No clips yet": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schowek jest pusty"
+          }
+        }
+      }
+    },
+    "No passwords yet": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie ma jeszcze haseł"
+          }
+        }
+      }
+    },
+    "No passwords yet.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie ma jeszcze haseł."
+          }
+        }
+      }
+    },
+    "No preview on other devices, and it expires after 60 seconds.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bez podglądu na innych urządzeniach, wygasa po 60 sekundach."
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notatki"
+          }
+        }
+      }
+    },
+    "Nothing Hush can send here.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie ma tu nic, co Hush mógłby wysłać."
+          }
+        }
+      }
+    },
+    "OK": {
+      "shouldTranslate": false
+    },
+    "Offline": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        }
+      }
+    },
+    "Open Hush once to set it up.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz raz Hush, aby go skonfigurować."
+          }
+        }
+      }
+    },
+    "Open Hush to fetch": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz Hush, by pobrać"
+          }
+        }
+      }
+    },
+    "Or enter an address": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albo wpisz adres"
+          }
+        }
+      }
+    },
+    "Other devices on this network find this one automatically. Over a VPN, give them this port and your VPN address.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inne urządzenia w tej sieci znajdą to samo. Przez VPN podaj im ten port i swój adres VPN."
+          }
+        }
+      }
+    },
+    "Passphrase": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasło kopii"
+          }
+        }
+      }
+    },
+    "Passphrase for the backup": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasło kopii"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasło"
+          }
+        }
+      }
+    },
+    "Passwords": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasła"
+          }
+        }
+      }
+    },
+    "Pause sending": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wstrzymaj wysyłanie"
+          }
+        }
+      }
+    },
+    "Pin": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypnij"
+          }
+        }
+      }
+    },
+    "Queued. Hush sends it to your devices as soon as the app is open.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W kolejce. Hush wyśle to na Twoje urządzenia, gdy tylko aplikacja będzie otwarta."
+          }
+        }
+      }
+    },
+    "Recovery phrase": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fraza odzyskiwania"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunąć %@?"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmień nazwę"
+          }
+        }
+      }
+    },
+    "Restore identity": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywróć tożsamość"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz"
+          }
+        }
+      }
+    },
+    "Save to file…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz do pliku…"
+          }
+        }
+      }
+    },
+    "Search passwords": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szukaj haseł"
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyślij"
+          }
+        }
+      }
+    },
+    "Send as a secret": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyślij jako sekret"
+          }
+        }
+      }
+    },
+    "Send pasteboard": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyślij schowek"
+          }
+        }
+      }
+    },
+    "Send to your devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyślij na swoje urządzenia"
+          }
+        }
+      }
+    },
+    "Sent %lld shared items to your devices": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sent %lld shared item to your devices"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sent %lld shared items to your devices"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wysłano %lld udostępnione elementy na Twoje urządzenia"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wysłano %lld udostępnionych elementów na Twoje urządzenia"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wysłano %lld udostępniony element na Twoje urządzenia"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wysłano %lld udostępnionego elementu na Twoje urządzenia"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Sent to your other devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysłano na Twoje pozostałe urządzenia"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustawienia"
+          }
+        }
+      }
+    },
+    "Settings → General → AutoFill & Passwords → turn on Hush.\nSettings → General → Keyboard → Keyboards → add Hush Clips.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustawienia → Ogólne → Autouzupełnianie i hasła → włącz Hush.\nUstawienia → Ogólne → Klawiatura → Klawiatury → dodaj Hush Clips."
+          }
+        }
+      }
+    },
+    "Skipped %lld items Hush does not store, such as passkeys or cards.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Skipped %lld item Hush does not store, such as a passkey or card."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Skipped %lld items Hush does not store, such as passkeys or cards."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pominięto %lld elementy, których Hush nie przechowuje (np. klucze dostępu lub karty)."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pominięto %lld elementów, których Hush nie przechowuje (np. klucze dostępu lub karty)."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pominięto %lld element, którego Hush nie przechowuje (np. klucz dostępu lub kartę)."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pominięto %lld elementu, których Hush nie przechowuje (np. klucze dostępu lub karty)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uruchamianie…"
+          }
+        }
+      }
+    },
+    "The engine is not running": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silnik nie działa"
+          }
+        }
+      }
+    },
+    "The pasteboard is empty": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schowek jest pusty"
+          }
+        }
+      }
+    },
+    "Then import an encrypted backup from Settings to bring your passwords back.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potem zaimportuj zaszyfrowaną kopię w Ustawieniach, by odzyskać hasła."
+          }
+        }
+      }
+    },
+    "This device": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To urządzenie"
+          }
+        }
+      }
+    },
+    "This is my first device": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To moje pierwsze urządzenie"
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa"
+          }
+        }
+      }
+    },
+    "Unlocking…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odblokowywanie…"
+          }
+        }
+      }
+    },
+    "Unnamed identity": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tożsamość bez nazwy"
+          }
+        }
+      }
+    },
+    "Unpin": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odepnij"
+          }
+        }
+      }
+    },
+    "Username": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa użytkownika"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wersja"
+          }
+        }
+      }
+    },
+    "Waiting for approval…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czekam na zatwierdzenie…"
+          }
+        }
+      }
+    },
+    "Waiting for your approval": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czeka na Twoje zatwierdzenie"
+          }
+        }
+      }
+    },
+    "Website": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strona"
+          }
+        }
+      }
+    },
+    "Welcome": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Witaj"
+          }
+        }
+      }
+    },
+    "Write these 24 words down or save them to a file, and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz te 24 słowa na kartce albo do pliku i trzymaj je w bezpiecznym miejscu. Są pokazywane tylko raz i bez nich nikt nie odzyska Twoich danych."
+          }
+        }
+      }
+    },
+    "You will need it to import the backup. It cannot be recovered.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Będzie potrzebne do importu kopii. Nie da się go odzyskać."
+          }
+        }
+      }
+    },
+    "Your clipboard and passwords, shared between your own devices. No server, no account.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój schowek i hasła, współdzielone między Twoimi urządzeniami. Bez serwera, bez konta."
+          }
+        }
+      }
+    },
+    "Your devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje urządzenia"
+          }
+        }
+      }
+    },
+    "Your other devices see it in their clips (last 24 hours). It goes out when Hush is open: iOS does not let it send in the background.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozostałe urządzenia zobaczą to w schowku (ostatnie 24 godziny). Wysyłka nastąpi, gdy Hush będzie otwarty: iOS nie pozwala wysyłać w tle."
+          }
+        }
+      }
+    },
+    "Your other devices see this name when they join.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje pozostałe urządzenia zobaczą tę nazwę przy dołączaniu."
+          }
+        }
+      }
+    },
+    "host:port": {
+      "shouldTranslate": false
+    },
+    "iOS does not let apps watch the clipboard in the background, so Hush only sends when you tap the send button. Use the Hush keyboard to paste clips from your other devices.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS nie pozwala aplikacjom obserwować schowka w tle, więc Hush wysyła tylko po dotknięciu przycisku wysyłania. Elementy z pozostałych urządzeń wklejaj klawiaturą Hush."
+          }
+        }
+      }
+    },
+    "now": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "teraz"
+          }
+        }
+      }
+    },
+    "offline": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "offline"
+          }
+        }
+      }
+    },
+    "on demand": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "na żądanie"
+          }
+        }
+      }
+    },
+    "space": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "spacja"
+          }
+        }
+      }
+    },
+    "via %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "przez %@"
+          }
+        }
+      }
+    },
+    "·": {
+      "shouldTranslate": false
+    }
+  },
+  "version": "1.0"
+}

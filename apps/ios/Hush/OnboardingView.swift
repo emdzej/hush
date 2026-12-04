@@ -24,7 +24,7 @@ struct OnboardingView: View {
                 .padding()
             }
             .background { ZStack { Brand.background; MeshWatermark(tint: Brand.accent) }.ignoresSafeArea() }
-            .navigationTitle(model.recoveryPhrase == nil ? "Welcome" : "Recovery phrase")
+            .navigationTitle(model.recoveryPhrase == nil ? String(localized: "Welcome") : String(localized: "Recovery phrase"))
         }
     }
 
@@ -61,7 +61,7 @@ struct OnboardingView: View {
                         HStack {
                             Image(systemName: "laptopcomputer")
                             VStack(alignment: .leading) {
-                                Text(d.identityName.isEmpty ? "Unnamed identity" : d.identityName).font(.body.weight(.semibold))
+                                Text(d.identityName.isEmpty ? String(localized: "Unnamed identity") : d.identityName).font(.body.weight(.semibold))
                                 Text("via \(d.name)").font(.caption).foregroundStyle(Brand.secondaryText)
                             }
                             Spacer(); Image(systemName: "chevron.right").font(.caption)
@@ -81,7 +81,7 @@ struct OnboardingView: View {
             }
         }
 
-        Button(restoring ? "Cancel" : "I lost all my devices") { restoring.toggle() }.font(.footnote)
+        Button(restoring ? String(localized: "Cancel") : String(localized: "I lost all my devices")) { restoring.toggle() }.font(.footnote)
         if restoring {
             Card {
                 VStack(alignment: .leading, spacing: 8) {
@@ -114,7 +114,7 @@ struct RecoveryPhrase: View {
         .padding().background(Brand.card, in: RoundedRectangle(cornerRadius: 14))
         Button("Save to file…") { saving = true }
             .fileExporter(isPresented: $saving, document: PhraseFile(text: Fmt.recoveryFile(phrase)),
-                          contentType: .plainText, defaultFilename: "Hush recovery phrase") { _ in }
+                          contentType: .plainText, defaultFilename: String(localized: "Hush recovery phrase")) { _ in }
         Toggle("I have written it down or saved it", isOn: $confirmed)
         Button("Continue", action: done).buttonStyle(.borderedProminent).disabled(!confirmed)
     }

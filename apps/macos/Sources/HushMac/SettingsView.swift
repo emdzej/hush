@@ -11,13 +11,13 @@ struct SettingsView: View {
     @State private var newName = ""
 
     private var inApp: Bool { Bundle.main.bundlePath.hasSuffix(".app") }
-    private var version: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "development build" }
+    private var version: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? String(localized: "development build") }
 
     private func rename() async {
         let n = newName.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty, await model.attempt({ try await model.client.renameIdentity(n) }) != nil else { return }
         newName = ""
-        model.show("Identity renamed to \(n)")
+        model.show(String(localized: "Identity renamed to \(n)"))
         await model.refresh()
     }
 
@@ -25,7 +25,7 @@ struct SettingsView: View {
         Form {
             Section {
                 LabeledContent("Name") {
-                    Text(model.status?.identityName ?? "Unnamed").foregroundStyle(model.status?.identityName == nil ? .secondary : .primary)
+                    Text(model.status?.identityName ?? String(localized: "Unnamed")).foregroundStyle(model.status?.identityName == nil ? .secondary : .primary)
                         .testID("identity-name-current")
                 }
                 HStack {
@@ -59,7 +59,7 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: axTrusted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                             .foregroundStyle(axTrusted ? Color.green : Color.red)
-                        Text(axTrusted ? "Allowed" : "Not allowed yet").testID("settings-ax-status")
+                        Text(axTrusted ? String(localized: "Allowed") : String(localized: "Not allowed yet")).testID("settings-ax-status")
                         if !axTrusted { Button("Open System Settings") { AX.openSettings() }.testID("settings-ax-open") }
                     }
                 }
@@ -99,7 +99,7 @@ struct SettingsView: View {
             launchAtLogin = SMAppService.mainApp.status == .enabled
         } catch {
             launchAtLogin = SMAppService.mainApp.status == .enabled
-            launchNote = "Could not change this: \(error.localizedDescription)"
+            launchNote = String(localized: "Could not change this: \(error.localizedDescription)")
         }
     }
 }

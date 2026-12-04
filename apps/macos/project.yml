@@ -1,0 +1,154 @@
+# The Hush.app bundle for macOS, with its AutoFill and Share extensions. Generate with `xcodegen generate`;
+# build-app.sh drives it. The code itself lives in the Swift package next to this file (swift build / swift test
+# keep working without Xcode).
+name: HushMacApp
+options:
+  bundleIdPrefix: pl.emdzej.hush
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  # English source strings, Polish translation: App/Localizable.xcstrings (see apps/l10n).
+  developmentLanguage: en
+packages:
+  HushPackage:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "Apple Development"
+    DEVELOPMENT_TEAM: A2WT9CD8P3
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ENABLE_HARDENED_RUNTIME: YES
+
+targets:
+  Hush:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/HushMac
+      - path: App
+    dependencies:
+      - package: HushPackage
+        product: HushKit
+      - target: HushMacAutoFill
+        embed: true
+      - target: HushMacShare
+        embed: true
+    entitlements:
+      path: App/Hush.entitlements
+      properties:
+        # Team-prefixed group: no portal registration needed on macOS. The extensions reach hushd through a
+        # control socket inside this group's container.
+        com.apple.security.application-groups: ["$(TeamIdentifierPrefix)pl.emdzej.hush"]
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleName: Hush
+        CFBundleDisplayName: Hush
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: Hush. Copy here. Paste there. Tell no one.
+        HushAppGroup: $(TeamIdentifierPrefix)pl.emdzej.hush
+        # Apple Passwords' "Export Data to Another App" hands off with this activity (Credential Exchange).
+        NSUserActivityTypes: [ASCredentialExchangeActivity]
+    settings:
+      base:
+        PRODUCT_NAME: Hush
+        # Not "Hush": the bundled CLI is "hush" and macOS file names are case-insensitive.
+        EXECUTABLE_NAME: HushMac
+        PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.mac
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # main.swift starts the app by hand.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited)"
+    postBuildScripts:
+      - name: Bundle hushd and hush
+        script: |
+          set -e
+          BIN="${HUSH_BIN_DIR:-$SRCROOT/../../target/release}"
+          DEST="$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH"
+          for b in hushd hush; do
+            if [ -x "$BIN/$b" ]; then
+              cp "$BIN/$b" "$DEST/$b"
+              codesign --force --options runtime --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$DEST/$b"
+            else
+              echo "warning: $BIN/$b not found; run cargo build --release -p hush-daemon -p hush-cli"
+            fi
+          done
+        basedOnDependencyAnalysis: false
+
+  HushMacAutoFill:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Extensions/AutoFill
+      - path: App/Localizable.xcstrings
+    dependencies:
+      - package: HushPackage
+        product: HushKit
+    entitlements:
+      path: Extensions/AutoFill/AutoFill.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: ["$(TeamIdentifierPrefix)pl.emdzej.hush"]
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+    info:
+      path: Extensions/AutoFill/Info.plist
+      properties:
+        CFBundleDisplayName: Hush
+        HushAppGroup: $(TeamIdentifierPrefix)pl.emdzej.hush
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesPasswords: true
+              SupportsCredentialExchange: true
+              SupportedCredentialExchangeVersions: ["1.0"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.mac.autofill
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  HushMacShare:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Extensions/Share
+      - path: App/Localizable.xcstrings
+    dependencies:
+      - package: HushPackage
+        product: HushKit
+    entitlements:
+      path: Extensions/Share/Share.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: ["$(TeamIdentifierPrefix)pl.emdzej.hush"]
+    info:
+      path: Extensions/Share/Info.plist
+      properties:
+        CFBundleDisplayName: Hush
+        HushAppGroup: $(TeamIdentifierPrefix)pl.emdzej.hush
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsMovieWithMaxCount: 3
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.mac.share
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+schemes:
+  Hush:
+    build:
+      targets:
+        Hush: all

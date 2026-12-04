@@ -15,7 +15,7 @@ struct ClipsView: View {
                     ClipRow(clip: c)
                         .contentShape(Rectangle())
                         .onTapGesture { Task { if let u = await model.copy(c) { shareURL = u } } }
-                        .swipeActions(edge: .leading) { Button(c.pinned ? "Unpin" : "Pin") { Task { await model.pin(c) } }.tint(Brand.deepIndigo) }
+                        .swipeActions(edge: .leading) { Button(c.pinned ? String(localized: "Unpin") : String(localized: "Pin")) { Task { await model.pin(c) } }.tint(Brand.deepIndigo) }
                 }
             }
             .navigationTitle("Clips")
@@ -48,7 +48,7 @@ struct ClipRow: View {
             }
             Spacer()
             if clip.pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(Brand.accent) }
-            if !clip.cached { Badge(text: clip.online ? "on demand" : "offline", tint: clip.online ? Brand.accent : .gray) }
+            if !clip.cached { Badge(text: clip.online ? String(localized: "on demand") : String(localized: "offline"), tint: clip.online ? Brand.accent : .gray) }
         }
         .opacity(clip.cached || clip.online ? 1 : 0.55)
         .task(id: clip.cached) { if clip.mime.hasPrefix("image/") { image = await model.image(for: clip) } }

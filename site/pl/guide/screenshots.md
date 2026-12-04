@@ -25,15 +25,15 @@ Prawdziwe zrzuty ekranu z każdej aplikacji. Obrazy z komputerów to okna wyboru
 ## iPhone
 
 <div class="shots phones">
-<figure><img src="/screens/ios-first-run.png" alt="Ekran powitalny" /><figcaption>Powitanie</figcaption></figure>
-<figure><img src="/screens/ios-join-code.png" alt="Kod dołączenia" /><figcaption>Kod dołączenia</figcaption></figure>
-<figure><img src="/screens/ios-devices.png" alt="Urządzenia" /><figcaption>Urządzenia</figcaption></figure>
-<figure><img src="/screens/ios-clips.png" alt="Schowek" /><figcaption>Schowek</figcaption></figure>
-<figure><img src="/screens/ios-clips-dark.png" alt="Schowek w trybie ciemnym" /><figcaption>Schowek, tryb ciemny</figcaption></figure>
-<figure><img src="/screens/ios-passwords.png" alt="Hasła" /><figcaption>Hasła</figcaption></figure>
-<figure><img src="/screens/ios-passwords-dark.png" alt="Hasła w trybie ciemnym" /><figcaption>Hasła, tryb ciemny</figcaption></figure>
+<figure><img src="/screens/pl/ios-first-run.png" alt="Ekran powitalny" /><figcaption>Powitanie</figcaption></figure>
+<figure><img src="/screens/pl/ios-join-code.png" alt="Kod dołączenia" /><figcaption>Kod dołączenia</figcaption></figure>
+<figure><img src="/screens/pl/ios-devices.png" alt="Urządzenia" /><figcaption>Urządzenia</figcaption></figure>
+<figure><img src="/screens/pl/ios-clips.png" alt="Schowek" /><figcaption>Schowek</figcaption></figure>
+<figure><img src="/screens/pl/ios-clips-dark.png" alt="Schowek w trybie ciemnym" /><figcaption>Schowek, tryb ciemny</figcaption></figure>
+<figure><img src="/screens/pl/ios-passwords.png" alt="Hasła" /><figcaption>Hasła</figcaption></figure>
+<figure><img src="/screens/pl/ios-passwords-dark.png" alt="Hasła w trybie ciemnym" /><figcaption>Hasła, tryb ciemny</figcaption></figure>
 <figure><img src="/screens/ios-keyboard.png" alt="Klawiatura Hush w Safari" /><figcaption>Klawiatura w Safari</figcaption></figure>
-<figure><img src="/screens/ios-password-detail.png" alt="Szczegóły hasła" /><figcaption>Szczegóły hasła</figcaption></figure>
+<figure><img src="/screens/pl/ios-password-detail.png" alt="Szczegóły hasła" /><figcaption>Szczegóły hasła</figcaption></figure>
 </div>
 
 ## Android

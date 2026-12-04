@@ -12,7 +12,7 @@ final class AppModel: ObservableObject {
         case clips, passwords, devices, settings
         var id: String { rawValue }
         var title: String {
-            switch self { case .clips: "Clips"; case .passwords: "Passwords"; case .devices: "Devices"; case .settings: "Settings" }
+            switch self { case .clips: String(localized: "Clips"); case .passwords: String(localized: "Passwords"); case .devices: String(localized: "Devices"); case .settings: String(localized: "Settings") }
         }
         var symbol: String {
             switch self { case .clips: "doc.on.clipboard"; case .passwords: "key.fill"; case .devices: "laptopcomputer.and.iphone"; case .settings: "gearshape" }
