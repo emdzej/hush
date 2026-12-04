@@ -33,6 +33,16 @@
             </intent-filter>
             <meta-data android:name="android.autofill" android:resource="@xml/autofill_service" />
         </service>
+        <service
+            android:name=".HushInputMethod"
+            android:exported="true"
+            android:label="Hush Clips"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
         <activity
             android:name=".AutofillAuthActivity"
             android:exported="false"
