@@ -1,0 +1,199 @@
+//! Client for hushd's local control socket: one JSON request line, one JSON reply line.
+//! Protocol: `crates/hush-daemon/src/ipc.rs`. Blocking; call it from a worker thread.
+
+use base64::Engine;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::time::Duration;
+
+/// `$HUSH_HOME`, else `$XDG_DATA_HOME/hush`, else `~/.local/share/hush` (same as hushd).
+pub fn data_dir() -> PathBuf {
+    if let Some(p) = std::env::var_os("HUSH_HOME") {
+        return p.into();
+    }
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .unwrap_or_else(|| ".".into());
+    base.join("hush")
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Status {
+    pub device_name: String,
+    pub initialized: bool,
+    pub devices: usize,
+    pub connected: usize,
+    #[serde(default)]
+    pub pending_joins: usize,
+    #[serde(default)]
+    pub paused: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Clip {
+    pub id: String,
+    pub origin_name: String,
+    pub created_ms: u64,
+    pub mime: String,
+    pub size: u64,
+    pub name: Option<String>,
+    pub secret: bool,
+    pub snippet: Option<String>,
+    pub cached: bool,
+    pub pinned: bool,
+    pub online: bool,
+    /// Copied on this device (hushd lists `origin`; the client compares it with the local key).
+    #[serde(default)]
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct EntrySummary {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    pub username: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Entry {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    pub username: String,
+    pub password: String,
+}
+
+pub struct Content {
+    pub mime: String,
+    pub name: Option<String>,
+    pub data: Vec<u8>,
+}
+
+#[derive(Clone)]
+pub struct Client {
+    sock: PathBuf,
+}
+
+impl Client {
+    pub fn new() -> Self {
+        Self { sock: data_dir().join("hushd.sock") }
+    }
+    pub fn at(sock: impl Into<PathBuf>) -> Self {
+        Self { sock: sock.into() }
+    }
+    pub fn socket(&self) -> &std::path::Path {
+        &self.sock
+    }
+
+    pub fn call(&self, req: Value) -> Result<Value, String> {
+        let mut s = UnixStream::connect(&self.sock).map_err(|e| format!("cannot reach hushd at {}: {e}", self.sock.display()))?;
+        s.set_read_timeout(Some(Duration::from_secs(60))).ok();
+        let mut line = req.to_string();
+        line.push('\n');
+        s.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
+        let mut reply = String::new();
+        BufReader::new(s).read_line(&mut reply).map_err(|e| e.to_string())?;
+        let v: Value = serde_json::from_str(&reply).map_err(|e| format!("bad reply from hushd: {e}"))?;
+        if v["ok"].as_bool() == Some(true) {
+            Ok(v["data"].clone())
+        } else {
+            Err(v["error"].as_str().unwrap_or("hushd reported an error").to_string())
+        }
+    }
+
+    fn typed<T: for<'de> Deserialize<'de>>(&self, req: Value) -> Result<T, String> {
+        serde_json::from_value(self.call(req)?).map_err(|e| format!("unexpected reply: {e}"))
+    }
+
+    pub fn status(&self) -> Result<Status, String> {
+        self.typed(json!({"cmd": "status"}))
+    }
+    pub fn clips(&self, limit: usize) -> Result<Vec<Clip>, String> {
+        self.typed(json!({"cmd": "clip_list", "limit": limit}))
+    }
+    /// Content of a clip; hushd fetches it from the origin device if it is not cached.
+    pub fn clip_content(&self, id: &str) -> Result<Content, String> {
+        let v = self.call(json!({"cmd": "clip_get", "id": id, "index": null, "remote_only": false, "copy": false}))?;
+        let data = base64::engine::general_purpose::STANDARD.decode(v["data"].as_str().unwrap_or("")).map_err(|e| e.to_string())?;
+        Ok(Content { mime: v["mime"].as_str().unwrap_or("").into(), name: v["name"].as_str().map(Into::into), data })
+    }
+    /// The newest clip that came from another device.
+    pub fn newest_remote(&self) -> Result<Content, String> {
+        let v = self.call(json!({"cmd": "clip_get", "id": null, "index": 0, "remote_only": true, "copy": false}))?;
+        let data = base64::engine::general_purpose::STANDARD.decode(v["data"].as_str().unwrap_or("")).map_err(|e| e.to_string())?;
+        Ok(Content { mime: v["mime"].as_str().unwrap_or("").into(), name: v["name"].as_str().map(Into::into), data })
+    }
+    pub fn pin(&self, id: &str, pinned: bool) -> Result<(), String> {
+        self.call(json!({"cmd": "clip_pin", "id": id, "pinned": pinned})).map(|_| ())
+    }
+    pub fn pause(&self, paused: bool) -> Result<(), String> {
+        self.call(json!({"cmd": "pause", "paused": paused})).map(|_| ())
+    }
+    pub fn vault_list(&self) -> Result<Vec<EntrySummary>, String> {
+        self.typed(json!({"cmd": "vault_list"}))
+    }
+    /// The password is requested only when the user chooses an entry, never to build the list.
+    pub fn vault_get(&self, id: &str) -> Result<Entry, String> {
+        self.typed(json!({"cmd": "vault_get", "query": id}))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::net::UnixListener;
+
+    /// A fake hushd that answers canned replies, one line in, one line out.
+    fn fake(path: &std::path::Path, replies: Vec<&'static str>) -> std::thread::JoinHandle<Vec<String>> {
+        let l = UnixListener::bind(path).unwrap();
+        std::thread::spawn(move || {
+            let mut seen = vec![];
+            for r in replies {
+                let (s, _) = l.accept().unwrap();
+                let mut line = String::new();
+                BufReader::new(&s).read_line(&mut line).unwrap();
+                seen.push(line.trim().to_string());
+                (&s).write_all(format!("{r}\n").as_bytes()).unwrap();
+            }
+            seen
+        })
+    }
+
+    #[test]
+    fn round_trip_over_a_real_socket() {
+        let dir = std::env::temp_dir().join(format!("hush-gtk-ipc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("hushd.sock");
+        let h = fake(
+            &sock,
+            vec![
+                r#"{"ok":true,"data":{"device_name":"x","initialized":true,"devices":2,"connected":1,"paused":false},"error":null}"#,
+                r#"{"ok":true,"data":[{"id":"ab","origin":"k","origin_name":"mac","created_ms":5,"mime":"text/plain","size":3,"name":null,"secret":false,"snippet":"hey","cached":true,"pinned":false,"online":true}],"error":null}"#,
+                r#"{"ok":true,"data":{"id":"ab","mime":"text/plain","name":null,"data":"aGV5"},"error":null}"#,
+                r#"{"ok":false,"data":null,"error":"no entry matches 'zz'"}"#,
+            ],
+        );
+        let c = Client::at(&sock);
+        let st = c.status().unwrap();
+        assert_eq!((st.devices, st.connected), (2, 1));
+        let clips = c.clips(50).unwrap();
+        assert_eq!(clips[0].snippet.as_deref(), Some("hey"));
+        assert_eq!(c.clip_content("ab").unwrap().data, b"hey");
+        assert_eq!(c.vault_get("zz").unwrap_err(), "no entry matches 'zz'");
+        let seen = h.join().unwrap();
+        assert!(seen[1].contains(r#""cmd":"clip_list""#));
+        assert!(seen[2].contains(r#""id":"ab""#));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn missing_daemon_is_a_readable_error() {
+        let e = Client::at("/nonexistent/hushd.sock").status().unwrap_err();
+        assert!(e.contains("cannot reach hushd"), "{e}");
+    }
+}

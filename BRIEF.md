@@ -72,11 +72,12 @@ A decentralised clipboard manager and password manager with equal standing, for 
 3. Clips: capture, announce/fetch, retention, CLI `send|paste|clips|secret`. **Done (text only).**
 4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
 5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit); not yet Windows.**
-6. Desktop UIs: macOS **done** (`apps/macos`); Linux in progress; Windows not started.
+6. Desktop UIs: macOS **done** (`apps/macos`); Linux (`apps/linux`, GTK4) **done and verified in CI on X11**, Wayland parts compile-only; Windows in progress.
 7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); extensions not yet exercised in other apps; no device run. Android not started.
 
 ### Known gaps
-- No Linux, Windows or Android app yet; iOS is unbuilt. Native key stores exist for macOS (and the iOS sources) only; Linux and Windows use an owner-only file store.
+- No Windows or Android app yet (Windows is in progress). Native key stores exist for macOS, iOS and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the file store.
+- The Linux app is verified in CI on X11 only (Xvfb + openbox). The Wayland portal input and shortcuts, caret placement on Wayland, and GNOME are compile-only; see apps/linux/README.md.
 - "Concealed" clipboard flags are honoured on macOS only; elsewhere use `hush pause`. Copied files are read on macOS only.
 - A removed device keeps what it had synced and the identity signing key (every trusted device holds it so any can approve a join). Removal revokes it and rotates the vault key; it does not rotate the identity.
 - Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
