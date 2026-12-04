@@ -72,7 +72,13 @@ class EndToEndTest {
 
         // Tapping the image clip fetches it lazily (verified against its hash) and it then renders inline.
         rule.onNodeWithText("pixel.png", substring = true).performClick()
-        rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage").fetchSemanticsNodes().isNotEmpty() }
+        try {
+            rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            shot("04-image-failed")
+            rule.onRoot().printToLog("HushTest")
+            throw e
+        }
         shot("04-image-fetched")
 
         // Tapping the text clip puts it on the clipboard.
