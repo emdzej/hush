@@ -90,7 +90,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun describe(e: Throwable): String = (e as? HushException.Failed)?.message?.removePrefix("message=") ?: (e.message ?: e.javaClass.simpleName)
+    fun describe(e: Throwable): String = (e as? HushException.Failed)?.message ?: (e.message ?: e.javaClass.simpleName)
 
     private suspend fun <T> engine(work: (Hush) -> T): T {
         val h = hush ?: throw HushException.Failed("The engine is not running")
