@@ -73,7 +73,8 @@ final class CredentialImportTests: XCTestCase {
         XCTAssertEqual(logins[0].url, "https://example.com/login")
         XCTAssertEqual(logins[0].username, "alex@example.com")
         XCTAssertEqual(logins[0].password, "pw")
-        XCTAssertTrue(logins[0].notes.contains("otpauth://totp/Example:alex@example.com?secret=JBSWY3DPEE"), logins[0].notes)
+        XCTAssertTrue(logins[0].otp.hasPrefix("otpauth://totp/Example:alex@example.com?secret=JBSWY3DPEE"), logins[0].otp)
+        XCTAssertFalse(logins[0].notes.contains("otpauth"), "the code setup is its own field, not a note")
         XCTAssertTrue(logins[0].notes.contains("recovery codes in the safe"))
         XCTAssertEqual(logins[1].title, "bank.example", "an untitled item is named after its site")
     }

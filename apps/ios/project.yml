@@ -56,6 +56,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: Hush uses the camera only to scan the QR code of a site's two-factor setup.
         NSLocalNetworkUsageDescription: Hush finds your other devices on the local network and syncs with them. Nothing leaves your network.
         NSBonjourServices: ["_hush._udp"]
         ITSAppUsesNonExemptEncryption: false
@@ -135,6 +136,8 @@ targets:
           NSExtensionAttributes:
             ASCredentialProviderExtensionCapabilities:
               ProvidesPasswords: true
+              # One-time-code fields (iOS 18+): the TOTP of the login for that site.
+              ProvidesOneTimeCodes: true
               # Offered as a destination in Apple Passwords' "Export Data to Another App" (iOS 26+).
               SupportsCredentialExchange: true
               SupportedCredentialExchangeVersions: ["1.0"]

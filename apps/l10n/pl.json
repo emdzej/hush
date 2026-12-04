@@ -420,7 +420,52 @@
         "many": "Zaimportowano %u haseł. Usuń teraz plik CSV: zawiera je jawnym tekstem.",
         "other": "Zaimportowano %u hasła. Usuń teraz plik CSV: zawiera je jawnym tekstem."
       }
+    },
+    "%lld seconds left": {
+      "en": {
+        "one": "%lld second left",
+        "other": "%lld seconds left"
+      },
+      "pl": {
+        "one": "Została %lld sekunda",
+        "few": "Zostały %lld sekundy",
+        "many": "Zostało %lld sekund",
+        "other": "Zostało %lld sekundy"
+      }
+    },
+    "%llu seconds left": {
+      "en": {
+        "one": "%llu second left",
+        "other": "%llu seconds left"
+      },
+      "pl": {
+        "one": "Została %llu sekunda",
+        "few": "Zostały %llu sekundy",
+        "many": "Zostało %llu sekund",
+        "other": "Zostało %llu sekundy"
+      }
     }
   },
-  "menu.edit": "Edycja"
+  "menu.edit": "Edycja",
+  "Allow Hush in System Settings > Privacy & Security > Device Control and Data Access to paste and type": "Zezwól na Hush w Ustawieniach systemowych > Prywatność i ochrona > Sterowanie urządzeniami i dostęp do danych, by wklejać i wpisywać",
+  "%@ has no one-time code. Add one in Hush > Passwords > Edit.": "%@ nie ma kodu jednorazowego. Dodaj go w Hush > Hasła > Edytuj.",
+  "code": "kod",
+  "Code copied; it clears in 30 seconds": "Skopiowano kod; zniknie ze schowka po 30 sekundach",
+  "Copy code": "Kopiuj kod",
+  "Has a one-time code": "Ma kod jednorazowy",
+  "Has a one-time code: ⌘O types it": "Ma kod jednorazowy: ⌘O go wpisuje",
+  "Hush one-time codes": "Kody jednorazowe w Hush",
+  "No logins with a one-time code yet.": "Żadne hasło nie ma jeszcze kodu jednorazowego.",
+  "No one-time code QR on the clipboard. Copy a screenshot of it (⌃⇧⌘4), then try again.": "W schowku nie ma kodu QR z kodem jednorazowym. Skopiuj jego zrzut ekranu (⌃⇧⌘4) i spróbuj ponownie.",
+  "One-time code": "Kod jednorazowy",
+  "One-time code read from the QR code": "Odczytano kod jednorazowy z kodu QR",
+  "One-time codes for %@": "Kody jednorazowe dla %@",
+  "otpauth:// link or setup key": "link otpauth:// lub klucz konfiguracji",
+  "Read QR code": "Odczytaj kod QR",
+  "Reads a QR code from an image on the clipboard, such as a screenshot of the site's setup page": "Odczytuje kod QR z obrazu w schowku, np. zrzutu ekranu strony konfiguracji",
+  "Remove one-time code": "Usuń kod jednorazowy",
+  "From the site's two-factor setup page. Hush then shows the code next to this login.": "Ze strony konfiguracji uwierzytelniania dwuskładnikowego. Hush pokaże wtedy kod obok tego hasła.",
+  "Nothing to paste. Copy the otpauth:// link or the setup key, or a screenshot of the QR code.": "Nie ma czego wkleić. Skopiuj link otpauth://, klucz konfiguracji albo zrzut ekranu kodu QR.",
+  "Paste link or QR screenshot": "Wklej link lub zrzut kodu QR",
+  "Scan QR code": "Zeskanuj kod QR"
 }

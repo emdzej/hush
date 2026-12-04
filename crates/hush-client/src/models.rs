@@ -47,6 +47,8 @@ pub struct EntrySummary {
     pub title: String,
     pub url: String,
     pub username: String,
+    #[serde(default)]
+    pub has_otp: bool,
 }
 
 /// A full login. Holds a secret: `Debug` never prints it.
@@ -59,6 +61,8 @@ pub struct Credential {
     pub password: String,
     #[serde(default)]
     pub notes: String,
+    #[serde(default)]
+    pub otp: String,
 }
 
 impl std::fmt::Debug for Credential {

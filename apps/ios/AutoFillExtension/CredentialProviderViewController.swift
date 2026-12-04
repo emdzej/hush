@@ -17,12 +17,23 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     // MARK: list of logins for the site being filled
 
     override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        list(for: serviceIdentifiers, codes: false)
+    }
+
+    /// A one-time-code field (iOS 18+): the logins that have a code, for the site being filled.
+    override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        list(for: serviceIdentifiers, codes: true)
+    }
+
+    private func list(for serviceIdentifiers: [ASCredentialServiceIdentifier], codes: Bool) {
         let services = serviceIdentifiers.map(\.identifier)
         do {
-            let all = try openReader().vaultList()
+            let all = try openReader().vaultList().filter { !codes || $0.hasOtp }
             let matching = all.filter { e in services.contains { Fmt.matches(entryURL: e.url, service: $0) } }
             show(CredentialList(entries: matching.isEmpty ? all : matching, filtered: !matching.isEmpty, site: services.first.map(Fmt.host) ?? "",
-                                pick: { [weak self] id in self?.authenticate { ok in if ok { self?.choose(id) } } }, cancel: { [weak self] in self?.cancel() }))
+                                codes: codes,
+                                pick: { [weak self] id in self?.authenticate { ok in if ok { codes ? self?.chooseCode(id) : self?.choose(id) } } },
+                                cancel: { [weak self] in self?.cancel() }))
         } catch {
             show(Message(text: String(localized: "Open Hush once to set it up."), cancel: { [weak self] in self?.cancel() }))
         }
@@ -44,7 +55,32 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
     }
 
+    // MARK: QuickType one-time code tapped (iOS 18+); requests of every type arrive here on iOS 17+
+
+    override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
+        extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userInteractionRequired.rawValue))
+    }
+
+    override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
+        let id = credentialRequest.credentialIdentity.recordIdentifier
+        let isCode: Bool
+        if #available(iOS 18.0, *) { isCode = credentialRequest.type == .oneTimeCode } else { isCode = false }
+        show(Message(text: String(localized: "Unlocking…"), cancel: { [weak self] in self?.cancel() }))
+        authenticate { [weak self] ok in
+            guard let self else { return }
+            guard ok, let id else { return self.cancel() }
+            isCode ? self.chooseCode(id) : self.choose(id)
+        }
+    }
+
     // MARK: helpers
+
+    private func chooseCode(_ id: String) {
+        guard #available(iOS 18.0, *), let c = try? openReader().vaultCode(id: id) else {
+            return extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.credentialIdentityNotFound.rawValue))
+        }
+        extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: c.code))
+    }
 
     private func choose(_ id: String) {
         do {
@@ -99,6 +135,7 @@ private struct CredentialList: View {
     let entries: [EntrySummary]
     let filtered: Bool
     let site: String
+    var codes = false
     let pick: (String) -> Void
     let cancel: () -> Void
     @State private var query = ""
@@ -108,7 +145,7 @@ private struct CredentialList: View {
     var body: some View {
         NavigationStack {
             List {
-                if filtered && !site.isEmpty { Section { Text("Logins for \(site)").font(.footnote).foregroundStyle(.secondary) } }
+                if filtered && !site.isEmpty { Section { Text(codes ? "One-time codes for \(site)" : "Logins for \(site)").font(.footnote).foregroundStyle(.secondary) } }
                 ForEach(entries.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.username.localizedCaseInsensitiveContains(query) }) { e in
                     Button { pick(e.id) } label: {
                         VStack(alignment: .leading, spacing: 2) {
@@ -117,7 +154,7 @@ private struct CredentialList: View {
                         }
                     }
                 }
-                if entries.isEmpty { Text("No passwords yet.").foregroundStyle(.secondary) }
+                if entries.isEmpty { Text(codes ? "No logins with a one-time code yet." : "No passwords yet.").foregroundStyle(.secondary) }
             }
             .searchable(text: $query)
             .navigationTitle("Hush")

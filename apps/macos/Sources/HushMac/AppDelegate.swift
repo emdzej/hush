@@ -75,6 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             await refresh()
             timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in Task { @MainActor in await self.refresh() } }
             if flags.openWindow { openMain() }
+            let scripted = flags.drive != nil || flags.dumpMenu || flags.selftest || flags.axDump || flags.show != nil || flags.snapshot != nil
+            if !scripted && Bundle.main.bundlePath.hasSuffix(".app") { AX.requestOnFirstLaunch() }
             #if DEBUG
             if let d = flags.drive { await Driver(app: self).run(d); NSApp.terminate(nil) }
             #endif

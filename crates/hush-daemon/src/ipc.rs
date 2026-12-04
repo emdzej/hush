@@ -13,8 +13,10 @@ use std::path::Path;
 
 pub use hush_client::{call, EntryDto, IpcReq, IpcResp};
 
-fn entry_from_dto(e: EntryDto) -> Entry {
-    Entry { title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone() }
+/// The one-time-code setup arrives as typed (a link or a bare secret) and is stored in canonical form.
+fn entry_from_dto(e: EntryDto) -> Result<Entry> {
+    let otp = hush_vault::totp::normalise(&e.otp, &e.title, &e.username).map_err(|err| Error::msg(err.to_string()))?;
+    Ok(Entry { title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp })
 }
 
 fn unhex<const N: usize>(s: &str) -> Result<[u8; N]> {
@@ -147,12 +149,17 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
         VaultGet { query } => {
             let id = resolve_entry(d, &query)?;
             let e = d.vault_get(&id)?.ok_or_else(|| Error::msg("entry vanished"))?;
-            json!({ "id": hex::encode(id), "title": e.title, "url": e.url, "username": e.username, "password": e.password, "notes": e.notes })
+            json!({ "id": hex::encode(id), "title": e.title, "url": e.url, "username": e.username, "password": e.password, "notes": e.notes, "otp": e.otp })
         }
-        VaultAdd { entry } => json!({ "id": hex::encode(d.vault_put(None, &entry_from_dto(entry))?) }),
+        VaultCode { query } => {
+            let id = resolve_entry(d, &query)?;
+            let c = d.vault_code(&id)?;
+            json!({ "id": hex::encode(id), "code": c.code, "period": c.period, "remaining": c.remaining })
+        }
+        VaultAdd { entry } => json!({ "id": hex::encode(d.vault_put(None, &entry_from_dto(entry)?)?) }),
         VaultUpdate { query, entry } => {
             let id = resolve_entry(d, &query)?;
-            d.vault_put(Some(id), &entry_from_dto(entry))?;
+            d.vault_put(Some(id), &entry_from_dto(entry)?)?;
             json!({ "id": hex::encode(id) })
         }
         VaultRm { query } => {

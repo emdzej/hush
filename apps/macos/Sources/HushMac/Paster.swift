@@ -13,7 +13,11 @@ enum Paster {
         case unsupported(String)
         var errorDescription: String? {
             switch self {
-            case .needsAccessibility: return String(localized: "Allow Hush in System Settings > Privacy & Security > Accessibility to paste and type")
+            case .needsAccessibility:
+                // macOS 27 renamed the Accessibility pane.
+                return ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0))
+                    ? String(localized: "Allow Hush in System Settings > Privacy & Security > Device Control and Data Access to paste and type")
+                    : String(localized: "Allow Hush in System Settings > Privacy & Security > Accessibility to paste and type")
             case .unsupported(let m): return m
             }
         }
