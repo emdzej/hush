@@ -293,6 +293,22 @@ fn first_run_create(r: &mut Report, env: &Env, words_out: &mut Vec<String>, net_
     let s2 = state().unwrap();
     r.check("exclusion is back on after the screenshot", s2.display_affinity == Some(0x11), format!("{:?}", s2.display_affinity));
 
+    // "Save to file…": a plain text file with a title, a warning and the 24 numbered words.
+    let saved = env.root.join(phrase::FILE_NAME);
+    let _ = std::fs::remove_file(&saved);
+    let s3 = saved.clone();
+    let _ = ui_call(move |m| m.t_save_phrase_to(s3));
+    let written = wait_until(4_000, || saved.exists());
+    r.check("Save to file writes the recovery phrase file", written, format!("{}", saved.display()));
+    let text = std::fs::read_to_string(&saved).unwrap_or_default();
+    let mut lines = text.lines();
+    r.check("...starting with a title and the warning", lines.next() == Some("Hush recovery phrase") && lines.next() == Some("Anyone with these words can rebuild your identity. Keep this file offline."), format!("{:?}", text.lines().take(2).collect::<Vec<_>>()));
+    r.check("...then the same 24 numbered words as the screen", phrase::from_file_text(&text) == s.words && text.contains(" 1. ") && text.contains("24. "), format!("{} words read back", phrase::from_file_text(&text).len()));
+    r.check("...and the default name offered is \"Hush recovery phrase.txt\"", phrase::FILE_NAME == "Hush recovery phrase.txt", "");
+    r.check("a notice tells the user to keep it offline", state().map(|s| s.banner.contains("keep it offline")).unwrap_or(false), "");
+    let _ = std::fs::remove_file(&saved); // holds a throwaway CI identity's words; not left behind
+    let _ = ui_call(|m| m.t_clear_banner());
+
     // Gating: nothing lets the user past the words until they say they wrote them down.
     let _ = ui_call(|m| m.t_finish_create());
     pause(300);

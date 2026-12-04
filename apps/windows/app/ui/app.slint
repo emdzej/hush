@@ -189,6 +189,7 @@ export component MainWindow inherits Window {
     callback back();
     callback show-phrase();
     callback finish-create();
+    callback save-phrase();
     in property <[WordData]> words;
     in-out property <bool> wrote-down;
 
@@ -422,7 +423,7 @@ export component MainWindow inherits Window {
                             Text {
                                 x: 12px;
                                 width: parent.width - 24px;
-                                text: "This is the only time they are shown. Anyone with these words can take over your identity, so keep the paper somewhere safe and private.";
+                                text: "This is the only time they are shown. Anyone with these words can rebuild your identity, so keep your copy somewhere safe, private and offline.";
                                 color: Theme.text;
                                 font-size: 13px;
                                 wrap: word-wrap;
@@ -446,8 +447,24 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            Button {
+                                text: "Save to file…";
+                                clicked => { root.save-phrase(); }
+                            }
+                            Text {
+                                text: "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick.";
+                                color: Theme.sub;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
                         CheckBox {
-                            text: "I wrote all 24 words down";
+                            text: "I wrote all 24 words down, or saved them somewhere safe";
                             checked <=> root.wrote-down;
                             changed absolute-position => {
                                 root.t-wrote-x = self.absolute-position.x + 12px;
