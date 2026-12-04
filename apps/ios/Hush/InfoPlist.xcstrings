@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hush finds your other devices on the local network and syncs with them. Nothing leaves your network."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hush znajduje Twoje pozostałe urządzenia w sieci lokalnej i synchronizuje się z nimi. Nic nie opuszcza Twojej sieci."
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,17 @@ import Foundation
 
 /// This machine's own addresses, so the user can type one into another device.
 public enum LocalAddresses {
-    public enum Kind: String, Equatable { case lan = "Local network", tailnet = "Tailscale", other = "Other" }
+    public enum Kind: String, Equatable {
+        case lan = "Local network", tailnet = "Tailscale", other = "Other"
+        /// What the Devices page shows, in the user's language.
+        public var label: String {
+            switch self {
+            case .lan: String(localized: "the local network")
+            case .tailnet: "Tailscale"
+            case .other: String(localized: "another network")
+            }
+        }
+    }
 
     public struct Address: Equatable, Identifiable {
         public var ip: String
@@ -29,8 +39,12 @@ public enum LocalAddresses {
         listen.split(separator: ":").last.flatMap { Int($0) }
     }
 
+    /// Fixed addresses for renders and tests, so pictures never show the real network.
+    nonisolated(unsafe) public static var override: [Address]?
+
     /// Up interfaces' IPv4 addresses, local network first.
     public static func current() -> [Address] {
+        if let o = override { return o }
         var out: [Address] = []
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return [] }

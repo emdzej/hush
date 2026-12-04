@@ -48,7 +48,7 @@ struct MainView: View {
                 Label(s.title, systemImage: s.symbol)
                     .badge(s == .devices ? model.pending.count : 0)
                     .tag(s)
-                    .accessibilityLabel(s == .devices && !model.pending.isEmpty ? "Devices, \(model.pending.count) waiting for approval" : s.title)
+                    .accessibilityLabel(s == .devices && !model.pending.isEmpty ? String(localized: "Devices, \(model.pending.count) waiting for approval") : s.title)
                     .testID("nav-\(s.rawValue)")
             }
             .listStyle(.sidebar)
@@ -57,7 +57,7 @@ struct MainView: View {
                 if let s = model.status {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.deviceName).font(.caption.weight(.semibold))
-                        Text(s.connected == 0 ? "No other device connected" : "\(s.connected) connected").font(.caption2).foregroundStyle(.secondary)
+                        Text(s.connected == 0 ? String(localized: "No other device connected") : String(localized: "\(s.connected) connected")).font(.caption2).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 }

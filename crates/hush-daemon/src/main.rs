@@ -12,7 +12,7 @@ fn arg(args: &[String], flag: &str) -> Option<String> {
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
-        println!("hushd [--data-dir DIR] [--name NAME] [--listen ADDR:PORT] [--profile NAME] [--no-mdns] [--no-clipboard] [--keystore file|os]");
+        println!("hushd [--data-dir DIR] [--name NAME] [--listen ADDR:PORT] [--profile NAME] [--no-mdns] [--no-clipboard] [--keystore file|os] [--extra-socket PATH]");
         return;
     }
     let data_dir = arg(&args, "--data-dir").map(Into::into).unwrap_or_else(paths::default_data_dir);
@@ -78,9 +78,21 @@ async fn main() {
     eprintln!("hushd: {} listening on {} ({})", s.device_name, s.listen, if s.initialized { "member of a network" } else { "no identity yet: run `hush init` or `hush join`" });
 
     let sock = paths::socket_path(&data_dir);
+    // A second control socket, e.g. inside a macOS App Group container so the app's sandboxed extensions
+    // (AutoFill, Share) can reach hushd. Same protocol and the same owner-only permissions.
+    let extra = arg(&args, "--extra-socket").map(std::path::PathBuf::from);
+    if let Some(p) = extra.clone() {
+        let d2 = d.clone();
+        tokio::spawn(async move {
+            if let Err(e) = ipc::serve(d2, &p).await { eprintln!("hushd: extra control socket {}: {e}", p.display()); }
+        });
+    }
     tokio::select! {
         r = ipc::serve(d, &sock) => { if let Err(e) = r { eprintln!("hushd: control socket: {e}"); std::process::exit(1); } }
-        _ = tokio::signal::ctrl_c() => { let _ = std::fs::remove_file(&sock); }
+        _ = tokio::signal::ctrl_c() => {
+            let _ = std::fs::remove_file(&sock);
+            if let Some(p) = &extra { let _ = std::fs::remove_file(p); }
+        }
     }
 }
 

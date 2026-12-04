@@ -109,6 +109,18 @@ if __name__ == "__main__":
     # iOS masks the icon itself: full bleed, no transparency.
     tile(1024).save(f"{root}/apps/ios/Hush/Assets.xcassets/AppIcon.appiconset/icon-1024.png", optimize=True)
     rounded(512).save(f"{root}/apps/ios/Hush/Assets.xcassets/AppIconPreview.imageset/icon.png", optimize=True)
+    # macOS asset catalog for the Xcode-built app (apps/macos/project.yml).
+    import json, os
+    mac = f"{root}/apps/macos/App/Assets.xcassets/AppIcon.appiconset"
+    os.makedirs(mac, exist_ok=True)
+    images = []
+    for pt in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            name = f"icon_{pt}x{pt}{'@2x' if scale == 2 else ''}.png"
+            rounded(pt * scale, 0.098).save(f"{mac}/{name}", optimize=True)
+            images.append({"idiom": "mac", "size": f"{pt}x{pt}", "scale": f"{scale}x", "filename": name})
+    json.dump({"images": images, "info": {"version": 1, "author": "xcode"}}, open(f"{mac}/Contents.json", "w"), indent=2)
+    json.dump({"info": {"version": 1, "author": "xcode"}}, open(f"{root}/apps/macos/App/Assets.xcassets/Contents.json", "w"), indent=2)
     rounded(256).save(f"{root}/apps/windows/app/assets/icon.png", optimize=True)
     pub = f"{root}/site/public"
     rounded(512).save(f"{pub}/icon-512.png", optimize=True)

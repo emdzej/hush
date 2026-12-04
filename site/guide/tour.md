@@ -1,54 +1,62 @@
 # A tour of Hush
 
-This is a walk through using Hush day to day, from the first device to recovering after losing everything. Each step shows what you see and what to type. For install steps, start with [Getting started](/guide/getting-started).
+This is a walk through using Hush day to day, from the first device to recovering after losing everything. Each step shows the app, with the command-line equivalent folded underneath. For install steps, start with [Getting started](/guide/getting-started).
 
 ## 1. Start on your first device
 
-Run the background service and create your identity:
+Open Hush. The first time, its window shows the welcome screen: give the identity a name (yours, usually; your other devices see it when they join) and choose **Create identity**.
 
-```sh
-hushd &
-hush init
-```
+Hush then shows **24 recovery words, once**. Write them on paper, or use **Save to file…** and keep the file offline. They rebuild your identity if you ever lose every device; nobody else can recover it for you.
 
-`hush init` prints **24 recovery words, once**. Write them on paper, or add `--save <file>` to also write them to a new owner-only file (the apps have a Save to file button on the same screen). They rebuild your identity if you ever lose every device; nobody else can recover it for you. On a phone, the same choice is on the welcome screen:
+<div class="shots">
+<figure><img src="/screens/mac-welcome.png" alt="Hush welcome screen on macOS" /><figcaption>The welcome screen on a Mac.</figcaption></figure>
+<figure><img src="/screens/linux-welcome.png" alt="Hush welcome screen on Linux" /><figcaption>The same on Linux.</figcaption></figure>
+</div>
 
 <div class="shots phones">
 <figure><img src="/screens/ios-first-run.png" alt="Hush welcome screen on iOS" /><figcaption>On iPhone: create an identity, or join a device you already have.</figcaption></figure>
 </div>
 
+::: details From the command line
+```sh
+hushd &
+hush init --name "Alex"            # --save words.txt also writes the words to a new owner-only file
+```
+:::
+
+
 ## 2. Add a second device
 
-On the new device, ask to join. Both devices then show the **same 6-digit code**:
-
-```text
-$ hush join laptop
-Check that the other device shows this code, then approve it there:
-
-    847 045
-```
-
-On a device you already trust:
-
-```text
-$ hush pending
-847 045  iPhone  (2e019019aa31f0c7)
-  approve only if this exact code is shown on that device: hush approve "847 045"
-
-$ hush approve "847 045"
-approved
-```
+On the new device choose **Join my other devices**. Nearby identities are listed by name with the device they were found on ("Alex, via MacBook Pro"); pick yours. Both devices then show the **same 6-digit code**: the new one while it waits, the other under **Devices**, where you **Approve** it.
 
 <div class="shots phones">
 <figure><img src="/screens/ios-join-code.png" alt="The join code shown on the new device while waiting" /><figcaption>The new device waits and shows its code.</figcaption></figure>
-<figure><img src="/screens/ios-devices.png" alt="Devices list after approval" /><figcaption>After approval both devices show as connected.</figcaption></figure>
+<figure><img src="/screens/ios-devices.png" alt="Devices list after approval" /><figcaption>The Devices tab after approval.</figcaption></figure>
 </div>
 
-Approve only when the codes are identical. A different code means something is between the two devices, so deny it. Devices on the same network find each other automatically; over a VPN such as Tailscale, join by address (`hush join 100.64.0.7:4433`) and add the other side with `hush peer add`.
+<div class="shots">
+<figure><img src="/screens/mac-window-devices.png" alt="Approving a join request on macOS" /><figcaption>Approve on a device you already have, only if the code matches.</figcaption></figure>
+</div>
+
+Approve only when the codes are identical. A different code means something is between the two devices, so deny it. Devices on the same network find each other automatically; over a VPN such as Tailscale, type the other device's address (the **Devices** page lists this device's local and Tailscale addresses).
+
+::: details From the command line
+```text
+$ hush join "MacBook Pro"             # or an address: hush join 100.64.0.7:4433
+Check that the other device shows this code, then approve it there:
+
+    847 045
+
+$ hush pending                        # on the device you already trust
+847 045  iPhone  (2e019019aa31f0c7)
+$ hush approve "847 045"
+```
+:::
+
 
 ## 3. Copy here, paste there
 
-Copy as usual. Within a moment your other devices list the item, but the content stays where it is until you use it:
+Copy as usual. Within a moment your other devices list the item (the **Clips** page in the window), but the content stays where it is until you use it. From the command line:
 
 ```text
 $ hush clips
@@ -67,14 +75,14 @@ With the desktop app, a shortcut opens a picker right where you are typing:
 <figure><img src="/screens/win-clips.png" alt="Clips picker on Windows" /><figcaption>Windows: the same picker with Ctrl+Alt+Shift+V.</figcaption></figure>
 </div>
 
-On iPhone, add the **Hush Clips** keyboard in Settings > General > Keyboard > Keyboards, then switch to it with the globe key: your recent clips appear as chips, and tapping one types it. Passwords on iPhone can be copied from the app; the AutoFill integration for other apps is built but not yet verified (see [Apps](/guide/apps)).
+On iPhone, add the **Hush Clips** keyboard in Settings > General > Keyboard > Keyboards, then switch to it with the globe key: your recent clips appear as chips, and tapping one types it. To send something from the phone, share it to **Hush** from any app's share sheet; it goes out as soon as the Hush app is open.
 
 What to know:
 
-- History lasts **24 hours** by default. Pin an item (`hush pin <id>`) to keep it.
+- History lasts **24 hours** by default. Pin an item to keep it.
 - Text, images and files work, up to 100 MB each. Save one with `hush paste --remote -o file`.
 - `hush secret "tok_abc"` sends something with no preview that disappears after 60 seconds.
-- On macOS, anything a password manager marks as concealed is never recorded. Elsewhere, run `hush pause` before handling sensitive data and `hush resume` afterwards.
+- On macOS, anything a password manager marks as concealed is never recorded. Elsewhere, switch on **Pause recording** in Settings (or `hush pause`) before handling sensitive data.
 - Another device's clip is never put on your clipboard unless you choose it.
 
 <div class="shots phones">
@@ -83,12 +91,10 @@ What to know:
 
 ## 4. Passwords
 
-Bring your passwords in once from an Apple Passwords export (or another manager's CSV):
+Bring your passwords in once:
 
-```sh
-hush vault import passwords.csv
-rm passwords.csv        # the file holds every password in plain text
-```
+- **Apple Passwords** (macOS / iOS 26+): **Export Data to Another App** → Hush. The logins arrive directly; no file is ever written.
+- **A CSV export** from Apple Passwords or another manager: **Import from Apple Passwords (CSV)…** on the Passwords page (or `hush vault import passwords.csv`), then delete the file: it holds every password in plain text.
 
 Then use them without copying:
 
@@ -101,6 +107,7 @@ Then use them without copying:
 - **Tab** types the username, a Tab, then the password.
 - The list narrows to the site or app you are in; clear that filter to see everything.
 - To reveal or copy, use the reveal and copy keys. A copied password clears from the clipboard after 30 seconds.
+- On iPhone, turn on Hush in Settings > General > AutoFill & Passwords: sign-in fields offer your Hush logins after Face ID.
 
 <div class="shots phones">
 <figure><img src="/screens/ios-passwords.png" alt="Password list on iOS" /><figcaption>The list on iPhone.</figcaption></figure>
@@ -110,34 +117,37 @@ Then use them without copying:
 
 ## 5. Your devices
 
+The **Devices** page lists every device in your identity and whether it is connected. **Settings → Identity** renames the identity; every device picks the new name up.
+
+<div class="shots">
+<figure><img src="/screens/mac-window-settings.png" alt="Settings on macOS with the identity name" /><figcaption>Settings on a Mac: the identity name, pausing, shortcuts.</figcaption></figure>
+</div>
+
+To retire a device you lost or sold, choose **Remove…** next to it. Your other devices stop trusting it and your passwords move to a new key it never receives. It keeps whatever it had already synced, so after losing a device also change the passwords that mattered.
+
+::: details From the command line
 ```text
 $ hush devices
 MacBook Pro          19d00a02a1b4c2e8  (this device)
 iPad                 7c0e4b9a55d1f3a6
+$ hush remove iPad
+$ hush rename "Alex"
 ```
+:::
 
-To retire a device you lost or sold:
-
-```sh
-hush remove iPad
-```
-
-Your other devices stop trusting it and your passwords move to a new key it never receives. It keeps whatever it had already synced, so after losing a device also change the passwords that mattered.
 
 ## 6. Backup and recovery
 
-A backup is a passphrase-encrypted file. Make one now and then:
+A backup is a passphrase-encrypted file: **Export an encrypted backup…** on the Passwords page (or `hush vault export backup.hush`). Make one now and then.
 
-```sh
-hush vault export backup.hush
-```
+If you lose **every** device, you need the 24 words and a backup. On a fresh install choose **I lost all my devices**, enter the words, then **Import a Hush backup…**.
 
-If you lose **every** device, you need the 24 words and a backup:
-
+::: details From the command line
 ```sh
 hush restore                              # asks for the 24 words
 hush vault import-encrypted backup.hush
 ```
+:::
 
 The words alone restore your identity, not your data, because no server keeps a copy.
 

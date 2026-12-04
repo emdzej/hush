@@ -3,9 +3,15 @@
 # named "MacBook Pro" holds neutral demo data, and the app (Debug build) joins it with -demoJoin.
 #
 #   apps/ios/screenshots/take.sh [simulator name]      writes apps/ios/screenshots/*.png and site/public/screens/
+#   HUSH_LANG=pl apps/ios/screenshots/take.sh          the same in Polish: screenshots/pl/ and site/public/screens/pl/
 set -euo pipefail
 cd "$(dirname "$0")/.."
-IOS="$(pwd)"; ROOT="$(cd ../.. && pwd)"; OUT="$IOS/screenshots"
+IOS="$(pwd)"; ROOT="$(cd ../.. && pwd)"; OUT="$IOS/screenshots"; SITE="$ROOT/site/public/screens"
+LANG_ARGS=()
+if [ -n "${HUSH_LANG:-}" ] && [ "$HUSH_LANG" != en ]; then
+  OUT="$OUT/$HUSH_LANG"; SITE="$SITE/$HUSH_LANG"; mkdir -p "$OUT" "$SITE"
+  LANG_ARGS=(-AppleLanguages "($HUSH_LANG)" -AppleLocale "${HUSH_LANG}_$(echo "$HUSH_LANG" | tr a-z A-Z)")
+fi
 SIM_NAME="${1:-iPhone 18 Pro}"
 SIM=$(xcrun simctl list devices available | grep -m1 "$SIM_NAME (" | grep -oE "[0-9A-F-]{36}")
 [ -n "$SIM" ] || { echo "no simulator named $SIM_NAME" >&2; exit 1; }
@@ -53,7 +59,7 @@ xcrun simctl privacy "$SIM" grant all pl.emdzej.hush 2>/dev/null || true
 
 shot() { sleep "${2:-2}"; xcrun simctl io "$SIM" screenshot --type=png "$OUT/$1.png" >/dev/null; echo "  $1"; }
 # -demoOnly keeps real devices on this network out of the pictures.
-launch() { xcrun simctl terminate "$SIM" pl.emdzej.hush 2>/dev/null || true; xcrun simctl launch "$SIM" pl.emdzej.hush -demoOnly "MacBook Pro" "$@" >/dev/null; }
+launch() { xcrun simctl terminate "$SIM" pl.emdzej.hush 2>/dev/null || true; xcrun simctl launch "$SIM" pl.emdzej.hush -demoOnly "MacBook Pro" "${LANG_ARGS[@]}" "$@" >/dev/null; }
 
 echo "screenshots:"
 launch
@@ -80,7 +86,7 @@ xcrun simctl ui "$SIM" appearance light
 
 # The site uses a subset, scaled to a sensible width.
 for f in ios-first-run ios-join-code ios-clips ios-clips-dark ios-passwords ios-passwords-dark ios-password-detail ios-devices; do
-  sips -Z 900 "$OUT/$f.png" --out "$ROOT/site/public/screens/$f.png" >/dev/null
+  sips -Z 900 "$OUT/$f.png" --out "$SITE/$f.png" >/dev/null
 done
 # Never publish a picture of the real network: refuse if this Mac's name shows up in any shot's run.
 echo "done"

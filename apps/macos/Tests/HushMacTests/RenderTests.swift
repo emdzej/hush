@@ -12,6 +12,12 @@ final class RenderTests: XCTestCase {
 
     override class func setUp() {
         MainActor.assumeIsolated { _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited) }
+        // Demo values only: never the real account name or this Mac's addresses.
+        OnboardingView.suggestedName = { "Alex" }
+        // A test process has no app bundle: give it the real icon so the welcome screen looks as shipped.
+        let icon = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../assets/brand/icon-1024.png")
+        MainActor.assumeIsolated { if let img = NSImage(contentsOf: icon.standardized) { NSApp.applicationIconImage = img } }
+        LocalAddresses.override = [.init(ip: "192.168.1.20", kind: .lan), .init(ip: "100.101.12.7", kind: .tailnet)]
     }
 
     // MARK: demo data (neutral)
@@ -26,7 +32,7 @@ final class RenderTests: XCTestCase {
         let m = AppModel(client: HushClient(socketPath: "/tmp/hushmac-render-none.sock"))
         m.loaded = true
         m.reachable = true
-        m.status = decode(#"{"device_name":"MacBook Pro","device_key":"19d00a02a1b4c2e8","initialized":\#(initialized),"net_id":\#(initialized ? "\"6ed1a0cd838a57cb\"" : "null"),"listen":"0.0.0.0:4433","devices":2,"connected":1,"joining_code":null,"pending_joins":0,"paused":false,"key_epoch":0}"#)
+        m.status = decode(#"{"device_name":"MacBook Pro","device_key":"19d00a02a1b4c2e8","initialized":\#(initialized),"identity_name":"Alex","net_id":\#(initialized ? "\"6ed1a0cd838a57cb\"" : "null"),"listen":"0.0.0.0:4433","devices":2,"connected":1,"joining_code":null,"pending_joins":0,"paused":false,"key_epoch":0}"#)
         guard initialized else { return m }
         m.devices = decode(#"[{"name":"MacBook Pro","key":"19d00a02a1b4c2e8","issued_ms":1,"this":true},{"name":"iPad","key":"7c0e4b9a55d1f3a6","issued_ms":2,"this":false}]"#)
         m.peers = decode(#"[{"name":"iPad","key":"7c0e4b9a55d1f3a6","connected":true,"addrs":["10.0.0.7:4433"]}]"#)

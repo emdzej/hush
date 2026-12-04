@@ -1,86 +1,128 @@
 # Pierwsze kroki
 
-Hush jest na razie usługą w tle (`hushd`) i wierszem poleceń (`hush`). Aplikacje i globalne skróty dopiero powstają.
+Hush to aplikacja na każdym z Twoich urządzeń. Aplikacja pilnuje małej usługi w tle (`hushd`), która zajmuje się synchronizacją; nie musisz jej uruchamiać sam. Wszystko da się też zrobić z wiersza poleceń (`hush`), pokazanego pod każdym krokiem.
 
-## Budowanie
+Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platformy ze źródeł. Aplikacje na macOS i iOS mówią po polsku, jeśli system jest ustawiony na polski; nazwy przycisków w tym przewodniku pochodzą z nich. Aplikacje na Windows i Linuksa są na razie po angielsku.
 
-```sh
-git clone https://github.com/emdzej/hush && cd hush
-cargo build --release
-```
+## 1. Instalacja
 
-W `target/release/` pojawią się `hushd` i `hush`.
+| Platforma | Jak | Uwagi |
+|---|---|---|
+| **macOS** 14+ | `apps/macos/build-app.sh`, potem przenieś `build/Hush.app` do Aplikacji | Aplikacja w pasku menu ze skrótami globalnymi. Prosi o uprawnienie Dostępność, by wpisywać hasła. |
+| **Windows** 10/11 | `cargo build --release -p hush-win -p hush-daemon -p hush-cli` | Aplikacja w zasobniku; zobacz [Aplikacje](/pl/guide/apps). |
+| **Linux** (GTK 4) | `cd apps/linux && cargo build --release` | X11 w pełni, Wayland z ograniczeniami; zobacz [Aplikacje](/pl/guide/apps). |
+| **iPhone / iPad** | `apps/ios`: `./build-rust.sh`, `xcodegen generate`, budowanie w Xcode | Klawiatura, AutoFill i udostępnianie do Hush. |
+| **Wiersz poleceń** | `cargo build --release` | `hushd` i `hush` w `target/release/`, na każdej z powyższych. |
 
-## Pierwsze urządzenie
+Po instalacji uruchom Hush. Na komputerze siedzi w pasku menu lub zasobniku; za pierwszym razem okno otworzy się samo.
 
+## 2. Pierwsze urządzenie
+
+Hush zaczyna od ekranu powitalnego. Nadaj tożsamości nazwę (zwykle własne imię: inne urządzenia zobaczą ją przy dołączaniu) i wybierz **Utwórz tożsamość**.
+
+<div class="shots">
+<figure><img src="/screens/mac-welcome.png" alt="Ekran powitalny Hush w macOS: nazwa tożsamości albo dołączenie do innego urządzenia" /><figcaption>Ekran powitalny na Macu.</figcaption></figure>
+<figure><img src="/screens/mac-phrase.png" alt="24 słowa odzyskiwania z przyciskiem Save to file" /><figcaption>24 słowa odzyskiwania, pokazywane tylko raz.</figcaption></figure>
+</div>
+
+Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je albo użyj **Zapisz do pliku…** i trzymaj plik poza siecią. To jedyna droga powrotu, jeśli stracisz wszystkie urządzenia; nikt ich za Ciebie nie odzyska. Zaznacz pole, by przejść dalej.
+
+::: details Z wiersza poleceń
 ```sh
 hushd &
-hush init --name "Twoje imię"
+hush init --name "Twoje imię"         # --save slowa.txt zapisze też słowa do pliku
 ```
+:::
 
-`hush init` wypisuje 24-wyrazową frazę odzyskiwania **tylko raz**. Zapisz ją albo zachowaj w pliku: `hush init --save <plik>`; bez niej nikt nie odzyska Twoich danych.
+## 3. Kolejne urządzenie
 
-## Dodawanie drugiego urządzenia
+Na nowym urządzeniu wybierz **Dołącz do moich urządzeń**. Pobliskie tożsamości są wymienione z nazwy, z urządzeniem, na którym je znaleziono („Alex, przez MacBook Pro”). Wybierz swoją, a nowe urządzenie pokaże **6-cyfrowy kod**.
 
+Na urządzeniu, które już masz, prośba pojawi się w **Urządzenia** z tym samym kodem (i jako powiadomienie). Wybierz **Zatwierdź** tylko wtedy, gdy kody są identyczne; inny kod oznacza, że coś stoi pomiędzy, więc wybierz **Odrzuć**.
+
+<div class="shots">
+<figure><img src="/screens/mac-window-devices.png" alt="Strona Devices w macOS z prośbą o dołączenie, kodem i adresami tego Maca" /><figcaption>Zatwierdzanie nowego urządzenia na Macu.</figcaption></figure>
+<figure><img src="/screens/linux-devices.png" alt="Strona Devices w Linuksie z oczekującą prośbą" /><figcaption>To samo w Linuksie.</figcaption></figure>
+</div>
+
+W jednej sieci urządzenia znajdują się same. Przez VPN, np. Tailscale, wpisz adres drugiego urządzenia: strona **Urządzenia** pokazuje adresy tego urządzenia (sieć lokalna i Tailscale) do skopiowania.
+
+::: details Z wiersza poleceń
 Na nowym urządzeniu:
-
 ```sh
-hushd &
-hush discover          # lista urządzeń Hush w sieci
-hush join laptop       # wypisuje 6-cyfrowy kod
+hush discover                 # tożsamości i urządzenia w sieci
+hush join "MacBook Pro"       # albo adres: hush join 100.64.0.7:4433
 ```
-
 Na urządzeniu, któremu już ufasz:
-
 ```sh
-hush pending           # pokazuje ten sam kod i nazwę urządzenia
+hush pending                  # ten sam kod i nazwa urządzenia
 hush approve "123 456"
 ```
+:::
 
-Zatwierdź tylko wtedy, gdy kody na obu ekranach są identyczne. Jeśli urządzenia nie są w jednej sieci (np. przez Tailscale), użyj adresu: `hush join 100.64.0.7:4433`, a po drugiej stronie `hush peer add <adres>`.
+## 4. Kopiuj tu, wklejaj tam
 
-## Schowek
+Kopiuj jak zwykle. Pozostałe urządzenia od razu pokażą element na liście, ale treść zostaje na miejscu, dopóki jej tam nie wkleisz.
 
+| Skrót (macOS) | Windows / Linux | Działanie |
+|---|---|---|
+| ⌥⌘V | Ctrl+Alt+V | Wkleja najnowszy element skopiowany na innym urządzeniu |
+| ⌥⇧⌘V | Ctrl+Alt+Shift+V | Otwiera wybór ze schowka przy kursorze |
+| ⌥⌘P | Ctrl+Alt+P | Otwiera wybór danych logowania przy kursorze |
+
+Strona **Schowek** w oknie pokazuje wszystko z ostatnich 24 godzin, pozwala przypiąć element i wysłać tekst lub plik. Na iPhonie udostępnij cokolwiek do **Hush** z arkusza udostępniania albo wklej klawiaturą Hush. Przed pracą z wrażliwymi danymi włącz **Wstrzymaj zapisywanie tego, co kopiuję** w Ustawieniach; to, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane.
+
+<div class="shots">
+<figure><img src="/screens/mac-window-clips.png" alt="Strona Clips w macOS" /><figcaption>Elementy ze wszystkich urządzeń, od najnowszych.</figcaption></figure>
+<figure><img src="/screens/pl/ios-clips.png" alt="Schowek na iPhonie" /><figcaption>Te same elementy na iPhonie.</figcaption></figure>
+</div>
+
+::: details Z wiersza poleceń
 ```sh
-hush send "https://example.com"     # albo: echo hi | hush send
+hush send "https://example.com"     # albo potokiem: echo hej | hush send
 hush clips                          # ostatnie elementy ze wszystkich urządzeń
-hush paste --remote                 # najnowszy element z innego urządzenia
-hush paste --remote --copy          # ...i wstaw do tego schowka
+hush paste --remote --copy          # najnowszy z innego urządzenia, do schowka
 hush secret "tok_abc123"            # bez podglądu, znika po 60 sekundach
 hush send --file raport.pdf         # obrazy i inne pliki też (do 100 MB)
-hush paste --remote -o raport.pdf   # zapisz plik lub obraz zamiast wypisywać
 hush pause                          # przestań zapisywać lokalne kopie
 ```
+:::
 
-Kopie z tego urządzenia są zapisywane i zapowiadane automatycznie. Treść jest przesyłana dopiero przy wklejeniu.
+## 5. Hasła
 
-## Hasła
+Zaimportuj hasła raz, na dowolnym urządzeniu; do pozostałych trafią same.
 
+- **Z Haseł Apple** (macOS / iOS 26+): w aplikacji Hasła wybierz **Eksportuj dane do innej aplikacji** i wskaż Hush. Dane logowania trafiają wprost, bez pliku na dysku. (Na Macu wymaga to nowej aplikacji budowanej w Xcode; zobacz [Aplikacje](/pl/guide/apps).)
+- **Z eksportu CSV** (Hasła Apple lub zgodne): **Importuj z Haseł Apple (CSV)…** w menu strony Passwords, a potem usuń plik.
+
+Wypełniaj je wyborem danych logowania (⌥⌘P), który wpisuje hasło w pole zamiast kłaść je do schowka, albo przez AutoFill na iPhonie (Ustawienia → Autouzupełnianie i hasła → Hush). Strona **Hasła** dodaje, edytuje i generuje hasła oraz robi zaszyfrowaną kopię (**Eksportuj zaszyfrowaną kopię…**).
+
+<div class="shots">
+<figure><img src="/screens/mac-window-passwords.png" alt="Strona Passwords w macOS" /><figcaption>Hasła na Macu.</figcaption></figure>
+<figure><img src="/screens/pl/ios-passwords.png" alt="Hasła na iPhonie" /><figcaption>I na iPhonie.</figcaption></figure>
+</div>
+
+::: details Z wiersza poleceń
 ```sh
-hush vault import hasla.csv         # eksport z Haseł Apple; potem usuń plik
+hush vault import hasla.csv         # potem usuń plik
 hush vault list
 hush vault get github -p            # tylko hasło
-hush vault add "Przykład" --url https://example.com --user ja
+hush vault add "Example" --url https://example.com --user ja
 hush vault export kopia.hush        # zaszyfrowane frazą
 ```
+:::
 
-## Usuwanie urządzenia i odzyskiwanie
+## 6. Usuwanie urządzenia i odzyskiwanie
 
-```sh
-hush remove tablet        # nazwa lub początek klucza, z `hush devices`
-```
+Zgubione urządzenie usuniesz na stronie **Urządzenia** (albo `hush remove tablet`). Żadne urządzenie mu już nie ufa, a nowe hasła używają świeżego klucza, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc zmień ważne hasła.
 
-Żadne z Twoich urządzeń nie ufa już usuniętemu, a nowe hasła używają świeżego klucza, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc po utracie urządzenia usuń je i zmień ważne hasła.
+Jeśli stracisz **wszystkie** urządzenia, potrzebujesz dwóch rzeczy: 24 słów i zaszyfrowanej kopii. Na świeżej instalacji wybierz **Nie mam już żadnego urządzenia**, wpisz słowa, a potem zaimportuj kopię.
 
-Jeśli stracisz **wszystkie** urządzenia, potrzebujesz dwóch rzeczy: 24-wyrazowej frazy odzyskiwania i kopii zrobionej przez `hush vault export`.
-
+::: details Z wiersza poleceń
 ```sh
 hush restore                           # pyta o 24 słowa; ta sama tożsamość co wcześniej
 hush vault import-encrypted kopia.hush
 ```
+:::
 
-Sama fraza odtwarza tożsamość, nie dane, bo żaden serwer nie przechowuje kopii.
-
-## Aplikacje
-
-Na macOS jest aplikacja w pasku menu z globalnymi skrótami i oknami wyboru przy kursorze; zobacz [Aplikacje](/pl/guide/apps). Wszystko powyższe działa też z wiersza poleceń w macOS, Linuksie i Windowsie.
+Same słowa przywracają tożsamość, nie dane: żaden serwer nie trzyma kopii. Dłuższy opis znajdziesz w [Wycieczce po Hush](/pl/guide/tour), a możliwości każdej platformy w [Aplikacjach](/pl/guide/apps).
