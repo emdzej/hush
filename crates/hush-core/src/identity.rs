@@ -21,42 +21,30 @@ pub(crate) fn verify_sig(public: &PublicKey, msg: &[u8], sig: &[u8]) -> Result<(
     vk.verify(msg, &sig).map_err(|_| Error::BadSignature)
 }
 
-/// The 24 words for 32 bytes of recovery entropy.
-pub fn phrase_from_entropy(entropy: &[u8; 32]) -> Zeroizing<String> {
-    Zeroizing::new(Mnemonic::from_entropy(entropy).expect("32 bytes is valid entropy").to_string())
-}
-
-/// The recovery entropy behind a phrase (checks the word list and checksum).
-pub fn entropy_from_phrase(phrase: &str) -> Result<Zeroizing<[u8; 32]>> {
-    let m = Mnemonic::parse(phrase).map_err(|_| Error::BadRecoveryPhrase)?;
-    Ok(Zeroizing::new(m.to_entropy().as_slice().try_into().map_err(|_| Error::BadRecoveryPhrase)?))
-}
-
 pub struct Identity {
     signing: SigningKey,
 }
 
 impl Identity {
-    /// Create a new identity and its recovery phrase.
+    /// Create a new identity and its recovery phrase (show once, never store).
     pub fn generate() -> (Self, Zeroizing<String>) {
-        let (id, entropy) = Self::generate_with_entropy();
-        (id, phrase_from_entropy(&entropy))
-    }
-
-    /// Create a new identity and return the entropy behind its recovery phrase, so a device
-    /// can keep it in the OS key store and show the phrase again later.
-    pub fn generate_with_entropy() -> (Self, Zeroizing<[u8; 32]>) {
         let mut entropy = Zeroizing::new([0u8; 32]);
         OsRng.fill_bytes(entropy.as_mut());
-        (Self::from_entropy(&entropy), entropy)
+        let phrase = Mnemonic::from_entropy(entropy.as_ref())
+            .expect("32 bytes is valid entropy")
+            .to_string();
+        (Self::from_entropy(&entropy), Zeroizing::new(phrase))
     }
 
     pub fn from_recovery_phrase(phrase: &str) -> Result<Self> {
-        let e = entropy_from_phrase(phrase)?;
-        Ok(Self::from_entropy(&e))
+        let m = Mnemonic::parse(phrase).map_err(|_| Error::BadRecoveryPhrase)?;
+        let entropy: Zeroizing<[u8; 32]> = Zeroizing::new(
+            m.to_entropy().as_slice().try_into().map_err(|_| Error::BadRecoveryPhrase)?,
+        );
+        Ok(Self::from_entropy(&entropy))
     }
 
-    pub fn from_entropy(entropy: &[u8; 32]) -> Self {
+    fn from_entropy(entropy: &[u8; 32]) -> Self {
         let seed = crypto::derive(entropy, IDENTITY_LABEL);
         Self { signing: SigningKey::from_bytes(seed.as_bytes()) }
     }
@@ -187,14 +175,6 @@ mod tests {
     fn seed_roundtrip_keeps_identity() {
         let (id, _) = Identity::generate();
         assert_eq!(Identity::from_seed(&id.seed()).public(), id.public());
-    }
-
-    #[test]
-    fn phrase_round_trips_through_entropy() {
-        let (id, entropy) = Identity::generate_with_entropy();
-        let phrase = phrase_from_entropy(&entropy);
-        assert_eq!(*entropy_from_phrase(&phrase).unwrap(), *entropy);
-        assert_eq!(Identity::from_recovery_phrase(&phrase).unwrap().public(), id.public());
     }
 
     #[test]

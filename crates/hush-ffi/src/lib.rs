@@ -206,14 +206,9 @@ impl Hush {
         }
     }
 
-    /// Create a new identity. Returns the 24-word recovery phrase.
+    /// Create a new identity. Returns the 24-word recovery phrase; show it once.
     pub fn init(&self) -> Res<String> {
         Ok(self.d.init()?)
-    }
-
-    /// The recovery phrase again, for writing down or exporting. Re-authenticate the user first.
-    pub fn recovery_phrase(&self) -> Res<String> {
-        Ok(self.d.recovery_phrase()?.to_string())
     }
 
     pub fn restore(&self, phrase: String) -> Res<()> {

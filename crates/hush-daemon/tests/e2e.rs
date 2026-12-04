@@ -64,8 +64,6 @@ async fn second_device_joins_and_vault_syncs() {
 
     pair(&a, &b).await;
     assert_eq!(b.devices().unwrap().len(), 2);
-    // A joined device can show the same recovery phrase as the one that created the identity.
-    assert_eq!(b.recovery_phrase().unwrap().as_str(), phrase);
 
     // The entry made before joining reaches B, decrypted with the shared vault key.
     let got = eventually("vault entry on B", || async { b.vault_get(&id).unwrap() }).await;
@@ -367,7 +365,6 @@ async fn recovery_phrase_and_backup_restore_everything_after_total_loss() {
     assert!(n.restore("not a valid phrase at all").is_err());
     assert!(!n.initialized(), "a bad phrase must change nothing");
     n.restore(&phrase).unwrap();
-    assert_eq!(n.recovery_phrase().unwrap().as_str(), phrase, "a restored device can show the phrase again");
     assert_eq!(n.status().net_id, net, "same identity, so same network id");
     assert!(n.vault_list().unwrap().is_empty(), "the phrase alone restores identity, not data");
 

@@ -28,8 +28,6 @@ enum Cmd {
     Status,
     /// Create a new identity on this device (prints the recovery phrase once).
     Init,
-    /// Show the 24-word recovery phrase again (asks for confirmation; `--json` for scripts).
-    RecoveryPhrase,
     /// Rebuild your identity from the 24-word recovery phrase on a fresh device (prompts for it).
     /// Then bring your passwords back with `hush vault import-encrypted`.
     Restore,
@@ -234,21 +232,7 @@ async fn run(cli: Cli) -> Result<(), String> {
         Cmd::Init => {
             let v = rpc(IpcReq::Init).await?;
             if json { return Ok(out(&v)); }
-            println!("Identity created. Write down this recovery phrase and keep it safe.\nYou can show it again later with `hush recovery-phrase`. Nobody can recover your data without it.\n");
-            let words: Vec<_> = s(&v, "phrase").split_whitespace().map(str::to_owned).collect();
-            for (i, w) in words.chunks(4).enumerate() {
-                println!("  {}", w.iter().enumerate().map(|(j, w)| format!("{:>2}. {:<10}", i * 4 + j + 1, w)).collect::<String>());
-            }
-        }
-        Cmd::RecoveryPhrase => {
-            if !json {
-                eprint!("This shows the words that rebuild your identity on any device. Make sure nobody can see your screen.\nShow them? [y/N] ");
-                let mut a = String::new();
-                std::io::stdin().read_line(&mut a).map_err(|e| e.to_string())?;
-                if !matches!(a.trim(), "y" | "Y" | "yes") { return Ok(()); }
-            }
-            let v = rpc(IpcReq::RecoveryPhrase).await?;
-            if json { return Ok(out(&v)); }
+            println!("Identity created. Write down this recovery phrase and keep it safe.\nIt is shown only once, and nobody can recover your data without it.\n");
             let words: Vec<_> = s(&v, "phrase").split_whitespace().map(str::to_owned).collect();
             for (i, w) in words.chunks(4).enumerate() {
                 println!("  {}", w.iter().enumerate().map(|(j, w)| format!("{:>2}. {:<10}", i * 4 + j + 1, w)).collect::<String>());

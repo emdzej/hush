@@ -339,19 +339,13 @@ impl Daemon {
         if self.initialized() {
             return Err(Error::msg("this device already belongs to an identity"));
         }
-        let entropy = match restore {
-            Some(p) => hush_core::identity::entropy_from_phrase(p)?,
-            None => Identity::generate_with_entropy().1,
-        };
-        let identity = Identity::from_entropy(&entropy);
-        let phrase = match restore {
-            Some(_) => zeroize::Zeroizing::new(String::new()),
-            None => hush_core::identity::phrase_from_entropy(&entropy),
+        let (identity, phrase) = match restore {
+            Some(p) => (Identity::from_recovery_phrase(p)?, zeroize::Zeroizing::new(String::new())),
+            None => Identity::generate(),
         };
         let idp = identity.public();
         let cert = identity.issue_cert(self.device_key(), &self.inner.cfg.device_name, now_ms());
         self.ks_put("identity-seed", &identity.seed()[..])?;
-        self.ks_put("recovery-entropy", &entropy[..])?;
         self.set_vault_keys(vec![(0, *SecretKey::generate().as_bytes())])?;
         {
             let s = self.inner.store.lock().unwrap();
@@ -362,27 +356,6 @@ impl Daemon {
         *self.inner.identity_pub.write().unwrap() = Some(idp);
         *self.inner.identity.write().unwrap() = Some(identity);
         Ok(phrase.to_string())
-    }
-
-    fn recovery_entropy(&self) -> Result<Option<zeroize::Zeroizing<[u8; 32]>>> {
-        let ks = &self.inner.cfg.keystore;
-        Ok(match ks.get(&ks_name(&self.inner.cfg.profile, "recovery-entropy"))? {
-            Some(v) => Some(zeroize::Zeroizing::new(arr32(&v)?)),
-            None => None,
-        })
-    }
-
-    /// The identity's 24-word recovery phrase, for writing down or exporting again.
-    /// The caller is responsible for re-authenticating the user first.
-    pub fn recovery_phrase(&self) -> Result<zeroize::Zeroizing<String>> {
-        let idp = self.inner.identity_pub.read().unwrap().ok_or_else(|| Error::msg("not initialized"))?;
-        let e = self.recovery_entropy()?.ok_or_else(|| {
-            Error::msg("this device does not hold the recovery phrase; show it on the device that created the identity")
-        })?;
-        if Identity::from_entropy(&e).public() != idp {
-            return Err(Error::msg("the stored recovery phrase does not match this identity"));
-        }
-        Ok(hush_core::identity::phrase_from_entropy(&e))
     }
 
     pub fn devices(&self) -> Result<Vec<DeviceCert>> {
@@ -464,12 +437,6 @@ impl Daemon {
             return Err(Error::msg("grant did not include a certificate for this device"));
         }
         self.ks_put("identity-seed", &grant.identity_seed)?;
-        if let Some(e) = &grant.recovery_entropy {
-            // Keep it only if it really is this identity's phrase.
-            if Identity::from_entropy(e).public() == grant.identity_pub {
-                self.ks_put("recovery-entropy", e)?;
-            }
-        }
         self.set_vault_keys(grant.vault_keys.clone())?;
         {
             let s = self.inner.store.lock().unwrap();
@@ -522,7 +489,6 @@ impl Daemon {
             Grant {
                 identity_pub: idp,
                 identity_seed: *id.seed(),
-                recovery_entropy: self.recovery_entropy()?.map(|e| *e),
                 vault_keys,
                 certs: self.inner.store.lock().unwrap().certs()?,
             }
