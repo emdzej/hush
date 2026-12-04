@@ -451,6 +451,30 @@ impl Manage {
         }
     }
 
+    /// "Save to file…" on the words screen: a native save dialog, then a plain text file with a title, a warning
+    /// and the 24 numbered words.
+    fn save_phrase(&mut self) {
+        if !matches!(self.onboarding.screen, Screen::Phrase { .. }) {
+            return;
+        }
+        let owner = self.hwnd();
+        if let Some(p) = dialogs::save_file(owner, "Save your recovery phrase", &[("Text files", "*.txt")], phrase::FILE_NAME, "txt") {
+            self.save_phrase_to(p);
+        }
+    }
+
+    /// The part of "Save to file…" after the dialog (the self-test calls this with a path).
+    pub fn save_phrase_to(&mut self, path: std::path::PathBuf) {
+        let text = match &self.onboarding.screen {
+            Screen::Phrase { words, .. } => phrase::file_text(words),
+            _ => return self.error("The recovery words are not on screen."),
+        };
+        match std::fs::write(&path, text.as_bytes()) {
+            Ok(()) => self.info(format!("Saved to {}. Anyone with this file can rebuild your identity: keep it offline.", path.display())),
+            Err(e) => self.error(format!("Could not save the file: {e}")),
+        }
+    }
+
     fn finish_create(&mut self) {
         self.onboarding.set_confirmed(self.win.get_wrote_down());
         match self.onboarding.finish_create() {
@@ -1038,6 +1062,7 @@ impl Manage {
         w.on_back(|| on_ui(|m| m.go_back()));
         w.on_show_phrase(|| on_ui(|m| m.show_phrase()));
         w.on_finish_create(|| on_ui(|m| m.finish_create()));
+        w.on_save_phrase(|| on_ui(|m| m.save_phrase()));
         w.on_join_selected(|i| on_ui(move |m| m.join_selected(i.max(0) as usize)));
         w.on_join_address(|t| {
             let t = t.to_string();
@@ -1117,6 +1142,9 @@ impl Manage {
     }
     pub fn t_finish_create(&mut self) {
         self.finish_create()
+    }
+    pub fn t_save_phrase_to(&mut self, p: std::path::PathBuf) {
+        self.save_phrase_to(p)
     }
     pub fn t_set_wrote_down(&mut self, yes: bool) {
         self.win.set_wrote_down(yes)
