@@ -114,3 +114,20 @@
 /* Phone screenshots: narrower, side by side */
 .shots.phones { grid-template-columns: repeat(auto-fill, minmax(150px, 210px)); gap: 16px; }
 .shots.phones img { border-radius: 22px; }
+
+/* The Hush mesh as a faint watermark, fixed in the bottom-right corner behind every page. */
+body::before {
+  content: "";
+  position: fixed;
+  right: -8vw;
+  bottom: -10vh;
+  width: min(62vw, 820px);
+  aspect-ratio: 588 / 600;
+  background: url(/mesh-light.svg) no-repeat center / contain;
+  opacity: 0.06;
+  pointer-events: none;
+  z-index: 0;
+}
+.dark body::before { background-image: url(/mesh-dark.svg); opacity: 0.05; }
+/* Keep page content above the watermark. */
+#app { position: relative; z-index: 1; }

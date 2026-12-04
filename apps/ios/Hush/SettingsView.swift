@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var passphrase = ""
     @State private var exportDoc: BackupFile?
     @State private var exporting = false
+    @State private var newName = ""
     #if DEBUG
     private var readerReport: String { ReaderCheck.report() }
     #endif
@@ -22,6 +23,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    LabeledContent("Name", value: model.status?.identityName ?? "Unnamed")
+                    HStack {
+                        TextField("New name", text: $newName).submitLabel(.done)
+                        Button("Rename") {
+                            let n = newName.trimmingCharacters(in: .whitespaces)
+                            Task { await model.renameIdentity(n); newName = "" }
+                        }
+                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } header: { Text("Identity") } footer: { Text("Devices that join see this name. A rename reaches your other devices when they next connect.") }
                 Section("Network") {
                     LabeledContent("Devices", value: "\(model.status?.devices ?? 0)")
                     LabeledContent("Connected", value: "\(model.status?.connected ?? 0)")

@@ -175,6 +175,11 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    func renameIdentity(_ name: String) async {
+        await attempt { try await engine { try $0.setIdentityName(name: name) } }
+        await refresh()
+    }
+
     func restore(phrase: String, name: String) async {
         await attempt { try await engine { try $0.restoreNamed(phrase: phrase, name: name) } }
         await refresh()

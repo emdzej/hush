@@ -8,12 +8,36 @@ struct SettingsView: View {
     @State private var axTrusted = AX.trusted
     @State private var launchAtLogin = false
     @State private var launchNote: String?
+    @State private var newName = ""
 
     private var inApp: Bool { Bundle.main.bundlePath.hasSuffix(".app") }
     private var version: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "development build" }
 
+    private func rename() async {
+        let n = newName.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty, await model.attempt({ try await model.client.renameIdentity(n) }) != nil else { return }
+        newName = ""
+        model.show("Identity renamed to \(n)")
+        await model.refresh()
+    }
+
     var body: some View {
         Form {
+            Section {
+                LabeledContent("Name") {
+                    Text(model.status?.identityName ?? "Unnamed").foregroundStyle(model.status?.identityName == nil ? .secondary : .primary)
+                        .testID("identity-name-current")
+                }
+                HStack {
+                    TextField("New name", text: $newName).testID("identity-rename")
+                        .onSubmit { Task { await rename() } }
+                    Button("Rename") { Task { await rename() } }
+                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty).testID("identity-rename-button")
+                }
+            } header: { Text("Identity") } footer: {
+                Text("Devices that join see this name, so they know which identity they are joining. A rename reaches your other devices when they next connect.")
+            }
+
             Section {
                 Toggle("Pause recording what I copy", isOn: Binding(
                     get: { model.status?.paused ?? false },

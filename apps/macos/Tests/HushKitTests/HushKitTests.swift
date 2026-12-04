@@ -423,3 +423,21 @@ final class IdentityNameDecodeTests: XCTestCase {
         XCTAssertEqual(old.identityName, "")
     }
 }
+
+final class MeshMarkTests: XCTestCase {
+    func testMenuBarTemplateIsTemplateAndSized() throws {
+        let img = MeshMark.templateImage(height: 16)
+        XCTAssertTrue(img.isTemplate)
+        XCTAssertEqual(img.size.height, 16, accuracy: 0.01)
+        if let dir = ProcessInfo.processInfo.environment["HUSH_RENDER_DIR"] {
+            let big = MeshMark.templateImage(height: 128)
+            let rep = NSBitmapImageRep(data: big.tiffRepresentation!)!
+            try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: dir + "/menubar.png"))
+        }
+    }
+
+    func testEveryEdgeJoinsTwoNodes() {
+        for (a, b) in MeshMark.edges { XCTAssertTrue(MeshMark.nodes.indices.contains(a) && MeshMark.nodes.indices.contains(b) && a != b) }
+        XCTAssertEqual(MeshMark.edges.count, MeshMark.nodes.count * (MeshMark.nodes.count - 1) / 2, "every device links to every other")
+    }
+}

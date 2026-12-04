@@ -45,11 +45,11 @@ struct MainTabs: View {
     #endif
     var body: some View {
         TabView(selection: $tab) {
-            ClipsView().tabItem { Label("Clips", systemImage: "doc.on.clipboard") }.tag(0)
-            PasswordsView().tabItem { Label("Passwords", systemImage: "key") }.tag(1)
-            DevicesView().tabItem { Label("Devices", systemImage: "laptopcomputer.and.iphone") }
+            ClipsView().meshBackground().tabItem { Label("Clips", systemImage: "doc.on.clipboard") }.tag(0)
+            PasswordsView().meshBackground().tabItem { Label("Passwords", systemImage: "key") }.tag(1)
+            DevicesView().meshBackground().tabItem { Label("Devices", systemImage: "laptopcomputer.and.iphone") }
                 .badge(model.pending.count).tag(2)
-            SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
+            SettingsView().meshBackground().tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
         }
     }
 }
