@@ -58,6 +58,21 @@ Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze s
 
 **Czego nie sprawdzono:** rozszerzenia klawiatury i AutoFill są zbudowane i osadzone, ale przetestowano tylko ich ścieżkę odczytu, nie włączano ich ani nie używano w innych aplikacjach. Dotknięcia takie jak kopiowanie, dodawanie, import i eksport są napisane, ale w symulatorze sterowano nimi argumentami uruchomienia, a nie ręcznie. Nie uruchamiano na prawdziwym urządzeniu ani na iPadzie. Współdzielenie sejfu z rozszerzeniami wymaga zespołu deweloperskiego w Xcode.
 
-## Windows, Linux i Android
+## Linux
 
-Windows i Linux uruchamiają już silnik i wiersz poleceń (testowane w CI). Natywne aplikacje powstają po stronie Linuksa; aplikacje na Windows i Androida nie zostały rozpoczęte. Linux z Waylandem będzie warstwą o ograniczonych możliwościach: kompozytor nie podaje aplikacjom pozycji kursora.
+Aplikacja GTK4 z ikoną w zasobniku, globalnymi skrótami i tymi samymi dwoma oknami wyboru: schowka i danych logowania. Hasła są wpisywane w pole i nigdy nie przechodzą przez schowek.
+
+<div class="shots">
+<figure>
+<img src="/screens/linux-passwords.png" alt="Okno wyboru danych logowania Hush w Linuksie, zawężone do jednego wpisu przez tytuł okna" />
+<figcaption>Wybór danych logowania, zawężony tytułem okna na wierzchu. Zrzut z automatycznego testu na maszynie z Linuksem w CI.</figcaption>
+</figure>
+</div>
+
+**Co sprawdzono** automatycznie w GitHub Actions (Ubuntu, X11 z menedżerem okien): globalny skrót otwiera okno wyboru, Enter wpisuje hasło w aktywne pole, a fokus do niego wraca, Tab wpisuje nazwę użytkownika, Tab i hasło w dwóch polach, cyfra w wyborze schowka wkleja przez Ctrl+V, schowek nigdy nie zawierał hasła, a okno pojawia się w żądanym miejscu. Magazyn kluczy Secret Service przechodzi testy z portfelem KDE.
+
+**Czego nie sprawdzono:** wpisywanie i skróty przez portale Wayland kompilują się, ale nigdy nie działały, bo wymagają prawdziwej sesji i Twojej zgody w oknie dialogowym. W Waylandzie kompozytor nie ujawnia pozycji kursora, więc okno otwiera się na środku u góry ekranu. GNOME i KeePassXC nie były testowane, ikona w zasobniku nie została sprawdzona na ekranie, a okno wyboru zabiera fokus i go oddaje, zamiast być bez aktywacji jak na macOS.
+
+## Windows i Android
+
+Windows uruchamia już silnik i wiersz poleceń (testowane w CI, w tym sterowanie lokalne przez potok nazwany). Aplikacja na Windows jest budowana i testowana na maszynach z Windowsem w CI. Aplikacja na Androida nie została rozpoczęta.
