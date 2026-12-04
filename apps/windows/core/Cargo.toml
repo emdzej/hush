@@ -8,3 +8,5 @@ version.workspace = true
 [dependencies]
 hush-client = { path = "../../../crates/hush-client" }
 png = "0.18"
+# Recovery-phrase validation (word list + checksum) so the user gets specific feedback before anything is sent.
+bip39 = { version = "2", default-features = false, features = ["std"] }
