@@ -205,7 +205,7 @@ final class AppModel: ObservableObject {
             let export = try await ASCredentialImportManager().importCredentials(token: token)
             let (logins, skipped) = CredentialExchange.logins(from: export)
             let n = try await engine { h in
-                for l in logins { _ = try h.vaultPut(id: nil, title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes) }
+                for l in logins { _ = try h.vaultPut(id: nil, title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes, otp: l.otp) }
                 return logins.count
             }
             var text = String(localized: "Imported \(n) logins from \(export.exporterDisplayName)")
@@ -296,13 +296,22 @@ final class AppModel: ObservableObject {
 
     // MARK: passwords
 
+    /// The login's current one-time code (nil if it has none or the setup cannot be read).
+    func code(_ id: String) async -> OtpCode? {
+        try? await engine { try $0.vaultCode(id: id) }
+    }
+
     func detail(_ id: String) async -> EntryDetail? {
         do { return try await engine { try $0.vaultGet(id: id) } } catch { failure = describe(error); return nil }
     }
 
-    func save(id: String?, title: String, url: String, username: String, password: String, notes: String) async {
-        await attempt { _ = try await engine { try $0.vaultPut(id: id, title: title, url: url, username: username, password: password, notes: notes) } }
+    /// Saves and returns true, or shows why not (an unreadable one-time-code setup, for one).
+    @discardableResult
+    func save(id: String?, title: String, url: String, username: String, password: String, notes: String, otp: String) async -> Bool {
+        do { _ = try otpNormalise(input: otp, issuer: title, account: username) } catch { failure = describe(error); return false }
+        await attempt { _ = try await engine { try $0.vaultPut(id: id, title: title, url: url, username: username, password: password, notes: notes, otp: otp) } }
         await refresh()
+        return failure == nil
     }
 
     func delete(_ e: EntrySummary) async {

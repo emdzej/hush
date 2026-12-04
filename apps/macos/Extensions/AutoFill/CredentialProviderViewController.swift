@@ -12,14 +12,24 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     override func loadView() { view = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 380)) }
 
     override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        list(for: serviceIdentifiers, codes: false)
+    }
+
+    /// A one-time-code field (macOS 15+): the logins that have a code, for the site being filled.
+    override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        list(for: serviceIdentifiers, codes: true)
+    }
+
+    private func list(for serviceIdentifiers: [ASCredentialServiceIdentifier], codes: Bool) {
         let services = serviceIdentifiers.map(\.identifier)
         guard let client else { return show(Message(text: String(localized: "Open Hush once to set it up."), cancel: cancel)) }
         Task { @MainActor in
             do {
-                let all = try await client.vaultList()
+                let all = try await client.vaultList().filter { !codes || $0.hasOtp }
                 let matching = all.filter { e in services.contains { Self.matches(entryURL: e.url, service: $0) } }
                 show(CredentialList(entries: matching.isEmpty ? all : matching, site: matching.isEmpty ? "" : (services.first.map(ContextFilter.host) ?? ""),
-                                    pick: { [weak self] id in self?.authenticate { ok in if ok { self?.choose(id) } } },
+                                    codes: codes,
+                                    pick: { [weak self] id in self?.authenticate { ok in if ok { codes ? self?.chooseCode(id) : self?.choose(id) } } },
                                     cancel: { [weak self] in self?.cancel() }))
             } catch {
                 show(Message(text: String(localized: "Hush is not running. Open Hush, then try again."), cancel: { [weak self] in self?.cancel() }))
@@ -40,7 +50,35 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
     }
 
+    // Requests of every type (passwords and, on macOS 15+, one-time codes) arrive here on macOS 14+.
+    override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
+        extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userInteractionRequired.rawValue))
+    }
+
+    override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
+        let id = credentialRequest.credentialIdentity.recordIdentifier
+        let isCode: Bool
+        if #available(macOS 15.0, *) { isCode = credentialRequest.type == .oneTimeCode } else { isCode = false }
+        show(Message(text: String(localized: "Unlocking…"), cancel: { [weak self] in self?.cancel() }))
+        authenticate { [weak self] ok in
+            guard let self else { return }
+            guard ok, let id else { return self.cancel() }
+            isCode ? self.chooseCode(id) : self.choose(id)
+        }
+    }
+
     // MARK: helpers
+
+    private func chooseCode(_ id: String) {
+        guard let client else { return cancel() }
+        Task { @MainActor in
+            let c = try? await client.vaultCode(query: id)
+            guard #available(macOS 15.0, *), let c else {
+                return extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.credentialIdentityNotFound.rawValue))
+            }
+            await extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: c.code))
+        }
+    }
 
     static func matches(entryURL: String, service: String) -> Bool {
         let a = ContextFilter.host(entryURL).replacingOccurrences(of: "www.", with: ""),
@@ -99,6 +137,7 @@ private struct Message: View {
 private struct CredentialList: View {
     let entries: [EntrySummary]
     let site: String
+    var codes = false
     let pick: (String) -> Void
     let cancel: () -> Void
     @State private var query = ""
@@ -109,7 +148,8 @@ private struct CredentialList: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 MeshMark(ink: .secondary.opacity(0.6), lit: .accentColor).frame(height: 18)
-                Text(site.isEmpty ? String(localized: "Hush passwords") : String(localized: "Logins for \(site)")).font(.headline)
+                Text(codes ? (site.isEmpty ? String(localized: "Hush one-time codes") : String(localized: "One-time codes for \(site)"))
+                           : (site.isEmpty ? String(localized: "Hush passwords") : String(localized: "Logins for \(site)"))).font(.headline)
                 Spacer()
             }
             TextField("Search", text: $query).textFieldStyle(.roundedBorder)
@@ -123,7 +163,7 @@ private struct CredentialList: View {
                 }
                 .buttonStyle(.plain)
             }
-            .overlay { if shown.isEmpty { Text("No passwords").foregroundStyle(.secondary) } }
+            .overlay { if shown.isEmpty { Text(codes ? "No logins with a one-time code yet." : "No passwords").foregroundStyle(.secondary) } }
             HStack { Spacer(); Button("Cancel", action: cancel).keyboardShortcut(.cancelAction) }
         }
         .padding(16)

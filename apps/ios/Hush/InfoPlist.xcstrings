@@ -18,6 +18,23 @@
           }
         }
       }
+    },
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hush uses the camera only to scan the QR code of a site's two-factor setup."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hush używa aparatu tylko do zeskanowania kodu QR z konfiguracji uwierzytelniania dwuskładnikowego na stronie."
+          }
+        }
+      }
     }
   }
 }

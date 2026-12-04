@@ -10,7 +10,7 @@ enum SystemPasswords {
     /// Tell macOS which logins Hush can fill (user names and sites only, never passwords), so Safari and other apps
     /// can suggest them. Runs when the list changes; a no-op until Hush is turned on in AutoFill settings.
     static func syncIdentities(_ entries: [EntrySummary]) {
-        let key = entries.map { $0.id + $0.url + $0.username }.joined(separator: "|")
+        let key = entries.map { $0.id + $0.url + $0.username + ($0.hasOtp ? "+otp" : "") }.joined(separator: "|")
         guard key != lastSync else { return }
         lastSync = key
         let store = ASCredentialIdentityStore.shared
@@ -22,7 +22,19 @@ enum SystemPasswords {
                 return ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: host, type: .domain),
                                                     user: e.username, recordIdentifier: e.id)
             }
-            store.replaceCredentialIdentities(ids) { _, _ in }
+            if #available(macOS 15.0, *) {
+                // Logins with a one-time code are also offered above code fields.
+                let codes: [any ASCredentialIdentity] = entries.compactMap { e in
+                    let host = ContextFilter.host(e.url)
+                    guard e.hasOtp, !host.isEmpty else { return nil }
+                    return ASOneTimeCodeCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: host, type: .domain),
+                                                           label: e.username.isEmpty ? (e.title.isEmpty ? host : e.title) : e.username,
+                                                           recordIdentifier: e.id)
+                }
+                store.replaceCredentialIdentities(ids + codes) { _, _ in }
+            } else {
+                store.replaceCredentialIdentities(ids) { _, _ in }
+            }
         }
     }
 
@@ -37,7 +49,7 @@ enum SystemPasswords {
             let export = try await ASCredentialImportManager().importCredentials(token: token)
             let (logins, skipped) = CredentialExchange.logins(from: export)
             for l in logins {
-                _ = try await model.client.vaultAdd(EntryInput(title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes))
+                _ = try await model.client.vaultAdd(EntryInput(title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes, otp: l.otp))
             }
             var text = String(localized: "Imported \(logins.count) logins from \(export.exporterDisplayName)")
             if skipped > 0 { text += " " + String(localized: "Skipped \(skipped) items Hush does not store, such as passkeys or cards.") }

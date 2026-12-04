@@ -4,6 +4,16 @@
     "": {
       "shouldTranslate": false
     },
+    "%@ has no one-time code. Add one in Hush > Passwords > Edit.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ nie ma kodu jednorazowego. Dodaj go w Hush > Hasła > Edytuj."
+          }
+        }
+      }
+    },
     "%@ is larger than 100 MB.": {
       "localizations": {
         "pl": {
@@ -49,6 +59,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "Połączone: %lld"
+          }
+        }
+      }
+    },
+    "%lld seconds left": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld second left"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld seconds left"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zostały %lld sekundy"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zostało %lld sekund"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Została %lld sekunda"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zostało %lld sekundy"
+                }
+              }
+            }
           }
         }
       }
@@ -461,6 +523,16 @@
         }
       }
     },
+    "Code copied; it clears in 30 seconds": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skopiowano kod; zniknie ze schowka po 30 sekundach"
+          }
+        }
+      }
+    },
     "Connect": {
       "localizations": {
         "pl": {
@@ -527,6 +599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopiuj"
+          }
+        }
+      }
+    },
+    "Copy code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj kod"
           }
         }
       }
@@ -893,6 +975,26 @@
         }
       }
     },
+    "Has a one-time code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ma kod jednorazowy"
+          }
+        }
+      }
+    },
+    "Has a one-time code: ⌘O types it": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ma kod jednorazowy: ⌘O go wpisuje"
+          }
+        }
+      }
+    },
     "Hide Hush": {
       "localizations": {
         "pl": {
@@ -959,6 +1061,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hush nie działa. Otwórz Hush i spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Hush one-time codes": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kody jednorazowe w Hush"
           }
         }
       }
@@ -1527,6 +1639,16 @@
         }
       }
     },
+    "No logins with a one-time code yet.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żadne hasło nie ma jeszcze kodu jednorazowego."
+          }
+        }
+      }
+    },
     "No matches": {
       "localizations": {
         "pl": {
@@ -1543,6 +1665,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Brak sieci"
+          }
+        }
+      }
+    },
+    "No one-time code QR on the clipboard. Copy a screenshot of it (⌃⇧⌘4), then try again.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W schowku nie ma kodu QR z kodem jednorazowym. Skopiuj jego zrzut ekranu (⌃⇧⌘4) i spróbuj ponownie."
           }
         }
       }
@@ -1633,6 +1765,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offline"
+          }
+        }
+      }
+    },
+    "One-time code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kod jednorazowy"
+          }
+        }
+      }
+    },
+    "One-time code read from the QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odczytano kod jednorazowy z kodu QR"
+          }
+        }
+      }
+    },
+    "One-time codes for %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kody jednorazowe dla %@"
           }
         }
       }
@@ -1887,6 +2049,26 @@
         }
       }
     },
+    "Read QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odczytaj kod QR"
+          }
+        }
+      }
+    },
+    "Reads a QR code from an image on the clipboard, such as a screenshot of the site's setup page": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odczytuje kod QR z obrazu w schowku, np. zrzutu ekranu strony konfiguracji"
+          }
+        }
+      }
+    },
     "Recent clips": {
       "localizations": {
         "pl": {
@@ -1933,6 +2115,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usuń %@"
+          }
+        }
+      }
+    },
+    "Remove one-time code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń kod jednorazowy"
           }
         }
       }
@@ -2819,6 +3011,16 @@
         }
       }
     },
+    "code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kod"
+          }
+        }
+      }
+    },
     "copy": {
       "localizations": {
         "pl": {
@@ -2934,6 +3136,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "na żądanie"
+          }
+        }
+      }
+    },
+    "otpauth:// link or setup key": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "link otpauth:// lub klucz konfiguracji"
           }
         }
       }

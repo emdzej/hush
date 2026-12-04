@@ -50,9 +50,35 @@ public struct EntrySummary: Codable, Equatable, Identifiable {
     public var title: String
     public var url: String
     public var username: String
+    /// The login has a one-time code (TOTP).
+    public var hasOtp: Bool
 
-    public init(id: String, title: String, url: String, username: String) {
-        self.id = id; self.title = title; self.url = url; self.username = username
+    public init(id: String, title: String, url: String, username: String, hasOtp: Bool = false) {
+        self.id = id; self.title = title; self.url = url; self.username = username; self.hasOtp = hasOtp
+    }
+
+    enum CodingKeys: String, CodingKey { case id, title, url, username, hasOtp }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title),
+                  url: try c.decode(String.self, forKey: .url), username: try c.decode(String.self, forKey: .username),
+                  hasOtp: try c.decodeIfPresent(Bool.self, forKey: .hasOtp) ?? false)
+    }
+}
+
+/// A login's current one-time code. Computed by hushd from the clock; never stored.
+public struct OtpCode: Codable, Equatable {
+    public var code: String
+    public var period: Int
+    /// Seconds until the next code.
+    public var remaining: Int
+
+    public init(code: String, period: Int, remaining: Int) { self.code = code; self.period = period; self.remaining = remaining }
+
+    /// "123 456": easier to read and type.
+    public var grouped: String {
+        let half = code.count / 2
+        return code.count >= 6 ? String(code.prefix(half)) + " " + String(code.suffix(code.count - half)) : code
     }
 }
 
@@ -64,6 +90,20 @@ public struct VaultEntry: Codable, Equatable {
     public var username: String
     public var password: String
     public var notes: String
+    /// `otpauth://totp/...`, empty for none.
+    public var otp: String
+
+    enum CodingKeys: String, CodingKey { case id, title, url, username, password, notes, otp }
+    public init(id: String, title: String, url: String, username: String, password: String, notes: String, otp: String = "") {
+        self.id = id; self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes; self.otp = otp
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title),
+                  url: try c.decode(String.self, forKey: .url), username: try c.decode(String.self, forKey: .username),
+                  password: try c.decode(String.self, forKey: .password), notes: try c.decodeIfPresent(String.self, forKey: .notes) ?? "",
+                  otp: try c.decodeIfPresent(String.self, forKey: .otp) ?? "")
+    }
 }
 
 public struct ClipContent: Codable, Equatable {
@@ -138,17 +178,19 @@ public struct EntryInput: Equatable {
     public var username: String
     public var password: String
     public var notes: String
+    /// One-time-code setup as typed: an `otpauth://` link or the secret a site shows. Empty for none.
+    public var otp: String
 
-    public init(title: String = "", url: String = "", username: String = "", password: String = "", notes: String = "") {
-        self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes
+    public init(title: String = "", url: String = "", username: String = "", password: String = "", notes: String = "", otp: String = "") {
+        self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes; self.otp = otp
     }
 
     public init(_ e: VaultEntry) {
-        self.init(title: e.title, url: e.url, username: e.username, password: e.password, notes: e.notes)
+        self.init(title: e.title, url: e.url, username: e.username, password: e.password, notes: e.notes, otp: e.otp)
     }
 
     var params: [String: Any] {
-        ["title": title, "url": url, "username": username, "password": password, "notes": notes]
+        ["title": title, "url": url, "username": username, "password": password, "notes": notes, "otp": otp]
     }
 
     /// An entry needs something to be found by and a password to be worth storing.
