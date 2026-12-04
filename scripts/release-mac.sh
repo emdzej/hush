@@ -15,7 +15,10 @@ gh release view "$TAG" >/dev/null || { echo "no release $TAG yet: push the tag a
 
 apps/macos/build-app.sh
 OUT="$(mktemp -d)"
-ditto -c -k --keepParent apps/macos/build/Hush.app "$OUT/hush-macos.zip"
+mkdir -p "$OUT/hush-macos"
+ditto apps/macos/build/Hush.app "$OUT/hush-macos/Hush.app"
+cp scripts/install/macos.sh "$OUT/hush-macos/install.sh"
+ditto -c -k --keepParent "$OUT/hush-macos" "$OUT/hush-macos.zip"
 (cd "$OUT" && shasum -a 256 hush-macos.zip > hush-macos.zip.sha256)
 gh release upload "$TAG" "$OUT/hush-macos.zip" "$OUT/hush-macos.zip.sha256" --clobber
 echo "uploaded the signed macOS app to $TAG"
