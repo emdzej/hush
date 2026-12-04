@@ -66,6 +66,7 @@ pub struct Manager {
     devices_box: gtk::Box,
     toast: gtk::Label,
     pause_switch: gtk::Switch,
+    identity_label: gtk::Label,
     syncing_switch: Cell<bool>,
 }
 
@@ -198,6 +199,7 @@ impl Manager {
             devices_box: vbox(8),
             toast: dim(""),
             pause_switch: gtk::Switch::new(),
+            identity_label: label(""),
             syncing_switch: Cell::new(false),
         });
         m.build();
@@ -228,7 +230,16 @@ impl Manager {
         self.toast.set_margin_top(4);
         self.toast.set_widget_name("toast");
         outer.append(&self.toast);
-        self.window.set_child(Some(&outer));
+        // The mark, faint and bleeding off the bottom-right corner, behind everything.
+        let mark = gtk::DrawingArea::new();
+        mark.set_content_width(10);
+        mark.set_content_height(10);
+        mark.set_draw_func(|area, cr, w, h| draw_watermark(area, cr, w as f64, h as f64));
+        let overlay = gtk::Overlay::new();
+        overlay.set_child(Some(&mark));
+        overlay.add_overlay(&outer);
+        self.window.set_child(Some(&overlay));
+        self.window.set_icon_name(Some("app.hush.linux"));
         self.root.set_vexpand(true);
 
         self.root.add_named(&self.build_unavailable(), Some("unavailable"));
@@ -291,6 +302,7 @@ impl Manager {
         self.rebuild_clips(&s);
         self.rebuild_entries(&s);
         self.rebuild_devices(&s);
+        self.identity_label.set_text(st.identity_name.as_deref().filter(|n| !n.is_empty()).unwrap_or("Unnamed identity"));
         if self.pause_switch.is_active() != st.paused {
             self.syncing_switch.set(true);
             self.pause_switch.set_active(st.paused);
@@ -336,13 +348,27 @@ impl Manager {
         let first = vbox(8);
         first.append(&heading("This is my first device", "heading"));
         first.append(&dim("Create a new identity. You will get a 24-word recovery phrase."));
+        let name = gtk::Entry::new();
+        name.set_placeholder_text(Some("Identity name"));
+        name.set_widget_name("identity-name");
+        let real = glib::real_name().to_string_lossy().into_owned();
+        if !real.is_empty() && real != "Unknown" {
+            name.set_text(&real);
+        }
+        first.append(&name);
+        first.append(&dim("Your other devices see this name when they join."));
         let create = gtk::Button::with_label("Create identity");
+        create.set_sensitive(!name.text().trim().is_empty());
+        let cr = create.clone();
+        name.connect_changed(move |e| cr.set_sensitive(!e.text().trim().is_empty()));
         create.add_css_class("suggested-action");
         create.set_halign(gtk::Align::Start);
         create.set_widget_name("create-identity");
         let this = self.clone();
+        let name2 = name.clone();
         create.connect_clicked(move |_| {
-            this.run(|c| c.init(), |this, r| match r {
+            let n = name2.text().trim().to_string();
+            this.run(move |c| c.init(&n), |this, r| match r {
                 Ok(p) => {
                     this.show_phrase(p);
                 }
@@ -386,12 +412,16 @@ impl Manager {
         tv.set_widget_name("restore-words");
         let tvf = gtk::Frame::new(None);
         tvf.set_child(Some(&tv));
+        let restore_name = gtk::Entry::new();
+        restore_name.set_placeholder_text(Some("Identity name (optional)"));
+        restore_name.set_widget_name("restore-name");
         let restore_btn = gtk::Button::with_label("Restore identity");
         restore_btn.set_halign(gtk::Align::Start);
         restore_btn.set_sensitive(false);
         let hint = dim("Enter all 24 words. Then import an encrypted backup (Passwords) to bring your passwords back.");
         restore.append(&label("Enter your 24-word recovery phrase"));
         restore.append(&tvf);
+        restore.append(&restore_name);
         restore.append(&restore_btn);
         restore.append(&hint);
         let rb = restore_btn.clone();
@@ -401,13 +431,15 @@ impl Manager {
         });
         let this = self.clone();
         let tv2 = tv.clone();
+        let rn = restore_name.clone();
         restore_btn.connect_clicked(move |_| {
+            let nm = rn.text().trim().to_string();
             let buf = tv2.buffer();
             let mut words = buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string();
             let w2 = words.clone();
             crate::wipe(&mut words);
             buf.set_text("");
-            this.run(move |c| c.restore(&w2), |this, r| match r {
+            this.run(move |c| c.restore(&w2, if nm.is_empty() { None } else { Some(&nm) }), |this, r| match r {
                 Ok(()) => this.say("Identity restored. Import an encrypted backup from Passwords to bring your passwords back."),
                 Err(e) => this.fail(&format!("{e}\n\nCheck the words and their order.")),
             });
@@ -437,7 +469,14 @@ impl Manager {
             self.discovered_box.append(&dim("Looking on your network…"));
         }
         for d in found {
-            let btn = gtk::Button::with_label(&d.name);
+            let btn = gtk::Button::new();
+            let col = vbox(2);
+            let idn = if d.identity_name.is_empty() { "Unnamed identity" } else { &d.identity_name };
+            let bold = label(idn);
+            bold.add_css_class("heading");
+            col.append(&bold);
+            col.append(&dim(&format!("via {}", d.name)));
+            btn.set_child(Some(&col));
             btn.set_halign(gtk::Align::Start);
             let (this, addr) = (self.clone(), d.addrs.first().cloned().unwrap_or_else(|| d.name.clone()));
             btn.connect_clicked(move |_| this.start_join(addr.clone()));
@@ -1155,6 +1194,35 @@ impl Manager {
 
     fn build_settings(self: &Rc<Self>) -> gtk::Widget {
         let b = page(14);
+        let ident = vbox(8);
+        ident.append(&heading("Identity", "heading"));
+        self.identity_label.set_widget_name("identity-shown");
+        ident.append(&self.identity_label);
+        let rename_row = hbox(8);
+        let rename = gtk::Entry::new();
+        rename.set_placeholder_text(Some("New name"));
+        rename.set_hexpand(true);
+        rename.set_widget_name("rename-entry");
+        let go = gtk::Button::with_label("Rename");
+        go.set_sensitive(false);
+        go.set_widget_name("rename-go");
+        rename_row.append(&rename);
+        rename_row.append(&go);
+        ident.append(&rename_row);
+        ident.append(&dim("Your other devices see this name when they join."));
+        b.append(&framed("", &ident));
+        let g2 = go.clone();
+        rename.connect_changed(move |e| g2.set_sensitive(!e.text().trim().is_empty()));
+        let (this, r2) = (self.clone(), rename.clone());
+        go.connect_clicked(move |_| {
+            let n = r2.text().trim().to_string();
+            r2.set_text("");
+            this.run(move |c| c.set_identity_name(&n), |this, r| match r {
+                Ok(()) => this.say("Renamed"),
+                Err(e) => this.fail(&e),
+            });
+        });
+
         let pause = hbox(10);
         let t = vbox(2);
         t.set_hexpand(true);
@@ -1222,4 +1290,32 @@ fn mime_for(p: &std::path::Path) -> String {
         _ => "application/octet-stream",
     }
     .to_string()
+}
+
+/// The Hush mark (geometry from scripts/icon.py), faint, oversized and bleeding off the bottom-right corner.
+fn draw_watermark(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64) {
+    const NODES: [(f64, f64, f64); 4] = [(344.0, 278.0, 66.0), (748.0, 382.0, 50.0), (288.0, 668.0, 54.0), (676.0, 702.0, 86.0)];
+    const EDGES: [(usize, usize); 6] = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+    let (bx, by, bw, bh) = (222.0, 212.0, 612.0, 576.0);
+    #[allow(deprecated)]
+    let c = area.style_context().lookup_color("theme_selected_bg_color").unwrap_or_else(|| area.color());
+    let k = w.max(h) * 0.75 / bw;
+    let (cx, cy) = (w * 0.92, h * 0.86);
+    let p = |x: f64, y: f64| (cx + (x - bx - bw / 2.0) * k, cy + (y - by - bh / 2.0) * k);
+    cr.set_line_cap(gtk::cairo::LineCap::Round);
+    cr.set_line_width(20.0 * k);
+    cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, 0.06);
+    for (a, b) in EDGES {
+        let (x1, y1) = p(NODES[a].0, NODES[a].1);
+        let (x2, y2) = p(NODES[b].0, NODES[b].1);
+        cr.move_to(x1, y1);
+        cr.line_to(x2, y2);
+        let _ = cr.stroke();
+    }
+    for (i, (x, y, r)) in NODES.iter().enumerate() {
+        let (px, py) = p(*x, *y);
+        cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, if i == 3 { 0.10 } else { 0.06 });
+        cr.arc(px, py, r * k, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
+    }
 }
