@@ -42,6 +42,15 @@ async fn cli_talks_to_the_daemon_over_the_local_channel() {
     let got = call(&sock, &IpcReq::VaultGet { query: "exam".into() }).await.unwrap();
     assert_eq!(got["password"], "pw!");
 
+    // Editing replaces the entry in place: same id, new content, and the old password is gone.
+    let edited = hush_daemon::ipc::EntryDto { title: "Example (edited)".into(), url: "https://example.com".into(), username: "me2".into(), password: "pw2".into(), notes: "n".into() };
+    let upd = call(&sock, &IpcReq::VaultUpdate { query: "exam".into(), entry: edited }).await.unwrap();
+    let list = call(&sock, &IpcReq::VaultList).await.unwrap();
+    assert_eq!(list.as_array().unwrap().len(), 1, "an edit must not create a second entry");
+    assert_eq!(list[0]["id"], upd["id"]);
+    let got = call(&sock, &IpcReq::VaultGet { query: "exam".into() }).await.unwrap();
+    assert_eq!((got["title"].as_str().unwrap(), got["password"].as_str().unwrap()), ("Example (edited)", "pw2"));
+
     // Errors come back as errors, not hangs.
     let err = call(&sock, &IpcReq::VaultGet { query: "nothing-like-this".into() }).await.unwrap_err();
     assert!(err.to_string().contains("no entry"), "{err}");

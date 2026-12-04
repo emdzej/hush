@@ -62,6 +62,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # Ad-hoc signature: enough to run locally. Distribution needs a Developer ID and notarisation.
-codesign --force --deep --sign - "$APP"
+# Signing: ad-hoc by default; CODESIGN_IDENTITY="Apple Development: Your Name (ID)" signs with a real
+# identity. A stable identity matters: macOS ties the Accessibility permission to the signature.
+SIGN_ID="${CODESIGN_IDENTITY:--}"
+for bin in "$APP/Contents/MacOS"/*; do
+  codesign --force --sign "$SIGN_ID" "$bin"
+done
+codesign --force --sign "$SIGN_ID" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "built $APP"
