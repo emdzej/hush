@@ -14,7 +14,8 @@ pub enum Req {
     PushOps(Vec<SignedOp>),
     PushClips(Vec<ClipMeta>),
     ListClips,
-    Fetch(ClipId),
+    /// Content is moved in ranges so large files do not need one huge message.
+    FetchRange { id: ClipId, offset: u64, len: u64 },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -24,10 +25,13 @@ pub enum Resp {
     Certs(Vec<DeviceCert>),
     Ops(Vec<SignedOp>),
     Clips(Vec<ClipMeta>),
-    Content(Option<Vec<u8>>),
+    Chunk { total: u64, data: Vec<u8> },
     Grant(Grant),
     Denied,
 }
+
+/// Bytes per fetch request.
+pub const CHUNK: u64 = 4 * 1024 * 1024;
 
 /// Everything a newly approved device needs. Sent only over the connection whose key
 /// the user confirmed with the short code.

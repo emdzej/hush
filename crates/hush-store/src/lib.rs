@@ -40,6 +40,9 @@ pub struct ClipMeta {
     pub hash: [u8; 32],
     /// Short preview; `None` for concealed items or when previews are off.
     pub snippet: Option<String>,
+    /// File name, for file clips.
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -188,6 +191,19 @@ impl Store {
             .flatten())
     }
 
+    /// A slice of the cached content, for chunked transfer. `None` if the content is not cached.
+    pub fn content_range(&self, id: &ClipId, offset: u64, len: u64) -> Result<Option<(u64, Vec<u8>)>> {
+        // SQLite substr on a BLOB is 1-based and byte-oriented.
+        Ok(self
+            .db
+            .query_row(
+                "SELECT length(content), substr(content, ?2, ?3) FROM clips WHERE id = ?1 AND content IS NOT NULL",
+                params![&id[..], offset as i64 + 1, len as i64],
+                |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, Vec<u8>>(1)?)),
+            )
+            .optional()?)
+    }
+
     pub fn clip(&self, id: &ClipId) -> Result<Option<ClipRow>> {
         self.db
             .query_row(
@@ -251,6 +267,7 @@ mod tests {
             size: content.len() as u64,
             hash: Sha256::digest(content).into(),
             snippet: None,
+            name: None,
         }
     }
 
@@ -301,6 +318,21 @@ mod tests {
         assert_eq!(s.content(&[1; 16]).unwrap().unwrap(), b"hello");
         assert!(s.clip(&[1; 16]).unwrap().unwrap().cached);
         assert!(matches!(s.set_content(&[7; 16], b"x"), Err(Error::UnknownClip)));
+    }
+
+    #[test]
+    fn content_can_be_read_in_ranges() {
+        let s = Store::open_in_memory(&SecretKey::generate()).unwrap();
+        let data: Vec<u8> = (0..=255u8).cycle().take(1000).collect();
+        s.put_clip(&meta(1, 0, 100, &data)).unwrap();
+        assert_eq!(s.content_range(&[1; 16], 0, 10).unwrap(), None, "not cached yet");
+        s.set_content(&[1; 16], &data).unwrap();
+        let (total, a) = s.content_range(&[1; 16], 0, 400).unwrap().unwrap();
+        let (_, b) = s.content_range(&[1; 16], 400, 400).unwrap().unwrap();
+        let (_, c) = s.content_range(&[1; 16], 800, 400).unwrap().unwrap();
+        assert_eq!((total, a.len(), b.len(), c.len()), (1000, 400, 400, 200));
+        assert_eq!([a, b, c].concat(), data);
+        assert_eq!(s.content_range(&[1; 16], 1000, 10).unwrap().unwrap().1.len(), 0);
     }
 
     #[test]

@@ -173,7 +173,7 @@ async fn unauthenticated_peers_are_refused_every_data_request() {
     let rogue = hush_net::Node::bind("127.0.0.1:0".parse().unwrap(), &DeviceKey::generate(), hush_net::policy_any()).unwrap();
     let peer = rogue.connect(a.local_addr().unwrap()).await.unwrap();
 
-    for req in [Req::PullOps, Req::PullCerts, Req::ListClips, Req::Fetch(clip), Req::PushOps(vec![]), Req::PushClips(vec![])] {
+    for req in [Req::PullOps, Req::PullCerts, Req::ListClips, Req::FetchRange { id: clip, offset: 0, len: 10 }, Req::PushOps(vec![]), Req::PushClips(vec![])] {
         let name = format!("{req:?}");
         let (mut s, mut r) = peer.conn.open_bi().await.unwrap();
         write_msg(&mut s, &req).await.unwrap();
@@ -216,4 +216,47 @@ async fn mdns_finds_peers_without_manual_addresses() {
     eventually("joined", || async { b.initialized().then_some(()) }).await;
     let id = a.vault_put(None, &entry("via-mdns", "pw")).unwrap();
     eventually("entry synced over a discovered link", || async { b.vault_get(&id).unwrap() }).await;
+}
+
+#[tokio::test]
+async fn large_files_move_in_chunks_with_name_and_hash_checked() {
+    let (a, _da) = new_device("laptop").await;
+    let (b, _db) = new_device("phone").await;
+    pair(&a, &b).await;
+    eventually("link up", || async { (a.status().connected > 0 && b.status().connected > 0).then_some(()) }).await;
+
+    // 9 MB: three 4 MiB chunks, not compressible, so a short or reordered chunk would be caught.
+    let mut data = vec![0u8; 9 * 1024 * 1024 + 123];
+    let mut x: u64 = 0x9E3779B97F4A7C15;
+    for b in data.iter_mut() {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        *b = x as u8;
+    }
+    let id = a.clip_capture_named(&data, "application/pdf", Some("report.pdf".into()), false).unwrap();
+
+    let row = eventually("announcement", || async { b.clip_list(10).unwrap().into_iter().find(|c| c.id == hex::encode(id)) }).await;
+    assert_eq!(row.name.as_deref(), Some("report.pdf"));
+    assert_eq!(row.size, data.len() as u64);
+    assert!(!row.cached);
+    assert_eq!(row.snippet, None, "no preview for binary content");
+
+    let got = b.clip_content(&id).await.unwrap();
+    assert_eq!(got.len(), data.len());
+    assert!(got == data, "content must arrive intact");
+    assert!(b.clip_list(10).unwrap()[0].cached);
+}
+
+#[tokio::test]
+async fn oversized_clips_are_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cfg = Config::new(dir.path(), Arc::new(MemoryKeyStore::new()));
+    cfg.listen = "127.0.0.1:0".parse().unwrap();
+    cfg.mdns = false;
+    cfg.clipboard = false;
+    cfg.max_clip_bytes = 1024;
+    let a = Daemon::start(cfg).await.unwrap();
+    a.init().unwrap();
+    assert!(a.clip_capture(&vec![1u8; 1024], "application/octet-stream", false).is_ok());
+    let err = a.clip_capture(&vec![1u8; 1025], "application/octet-stream", false).unwrap_err();
+    assert!(err.to_string().contains("too large"), "{err}");
 }

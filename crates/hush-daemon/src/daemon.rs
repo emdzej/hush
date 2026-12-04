@@ -30,6 +30,8 @@ pub struct Config {
     pub clipboard: bool,
     /// How long clips are kept. Default 24 h.
     pub clip_ttl_ms: u64,
+    /// Largest clip accepted (default 100 MB).
+    pub max_clip_bytes: u64,
     /// How often to (re)dial known peers and prune expired clips.
     pub maintain_every: Duration,
 }
@@ -45,6 +47,7 @@ impl Config {
             mdns: true,
             clipboard: true,
             clip_ttl_ms: 24 * 3600 * 1000,
+            max_clip_bytes: 100 * 1024 * 1024,
             maintain_every: Duration::from_secs(3),
         }
     }
@@ -152,6 +155,7 @@ pub struct ClipSummary {
     pub created_ms: u64,
     pub mime: String,
     pub size: u64,
+    pub name: Option<String>,
     pub snippet: Option<String>,
     pub cached: bool,
     pub pinned: bool,
@@ -557,6 +561,18 @@ impl Daemon {
 
     /// Record a local copy and tell peers it exists. Content stays here until someone fetches it.
     pub fn clip_capture(&self, content: &[u8], mime: &str, concealed: bool) -> Result<ClipId> {
+        self.clip_capture_named(content, mime, None, concealed)
+    }
+
+    /// Like `clip_capture`, with a file name for file clips.
+    pub fn clip_capture_named(&self, content: &[u8], mime: &str, name: Option<String>, concealed: bool) -> Result<ClipId> {
+        if content.len() as u64 > self.inner.cfg.max_clip_bytes {
+            return Err(Error::msg(format!(
+                "too large: {} bytes (limit {}); raise the limit in the settings",
+                content.len(),
+                self.inner.cfg.max_clip_bytes
+            )));
+        }
         let id = hush_vault::new_id();
         let now = now_ms();
         let snippet = if concealed || !mime.starts_with("text/") {
@@ -574,6 +590,7 @@ impl Daemon {
             size: content.len() as u64,
             hash: Sha256::digest(content).into(),
             snippet,
+            name,
         };
         {
             let s = self.inner.store.lock().unwrap();
@@ -600,6 +617,7 @@ impl Daemon {
                     created_ms: meta.created_ms,
                     mime: meta.mime,
                     size: meta.size,
+                    name: meta.name,
                     snippet: meta.snippet,
                     cached,
                     pinned,
@@ -631,7 +649,7 @@ impl Daemon {
             return Err(Error::msg("the device holding this clip is offline"));
         }
         for conn in candidates {
-            if let Ok(Resp::Content(Some(bytes))) = request(&conn, &Req::Fetch(*id)).await {
+            if let Some(bytes) = fetch_all(&conn, id, meta.size).await {
                 // set_content verifies size and hash; a peer cannot substitute different data.
                 if self.inner.store.lock().unwrap().set_content(id, &bytes).is_ok() {
                     return Ok(bytes);
@@ -861,7 +879,12 @@ impl Daemon {
                     .map(|v| v.into_iter().map(|r| r.meta).collect())
                     .unwrap_or_default(),
             ),
-            Req::Fetch(id) => Resp::Content(self.inner.store.lock().unwrap().content(&id).ok().flatten()),
+            Req::FetchRange { id, offset, len } => {
+                match self.inner.store.lock().unwrap().content_range(&id, offset, len.min(crate::proto::CHUNK)) {
+                    Ok(Some((total, data))) => Resp::Chunk { total, data },
+                    _ => Resp::Err("content not available here".into()),
+                }
+            }
         }
     }
 
@@ -886,6 +909,26 @@ impl Daemon {
         match r {
             Ok(Ok(Some(g))) => Resp::Grant(g),
             _ => Resp::Denied,
+        }
+    }
+}
+
+/// Pull a clip's content in chunks. The announced size bounds the transfer.
+async fn fetch_all(conn: &quinn::Connection, id: &ClipId, expected: u64) -> Option<Vec<u8>> {
+    let mut out: Vec<u8> = Vec::with_capacity(expected.min(64 * 1024 * 1024) as usize);
+    loop {
+        let offset = out.len() as u64;
+        match request(conn, &Req::FetchRange { id: *id, offset, len: crate::proto::CHUNK }).await.ok()? {
+            Resp::Chunk { total, data } => {
+                if total != expected || (data.is_empty() && offset < total) || offset + data.len() as u64 > total {
+                    return None;
+                }
+                out.extend_from_slice(&data);
+                if out.len() as u64 == total {
+                    return Some(out);
+                }
+            }
+            _ => return None,
         }
     }
 }

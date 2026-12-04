@@ -26,7 +26,7 @@ pub enum IpcReq {
     Pending,
     Approve { code: String },
     Deny { code: String },
-    ClipSend { data: String, mime: String, concealed: bool },
+    ClipSend { data: String, mime: String, #[serde(default)] name: Option<String>, concealed: bool },
     ClipList { limit: usize },
     /// Fetch a clip's content: by id prefix, or `index` 0 = newest (optionally only other devices' clips).
     ClipGet { id: Option<String>, index: Option<usize>, remote_only: bool, copy: bool },
@@ -138,9 +138,9 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             d.resolve_join(&code, false)?;
             json!({})
         }
-        ClipSend { data, mime, concealed } => {
+        ClipSend { data, mime, name, concealed } => {
             let bytes = B64.decode(data).map_err(|_| Error::msg("bad base64"))?;
-            json!({ "id": hex::encode(d.clip_capture(&bytes, &mime, concealed)?) })
+            json!({ "id": hex::encode(d.clip_capture_named(&bytes, &mime, name, concealed)?) })
         }
         ClipList { limit } => json!(d.clip_list(limit)?),
         ClipGet { id, index, remote_only, copy } => {
@@ -159,10 +159,9 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             };
             let bytes = d.clip_content(&unhex(&row.id)?).await?;
             if copy {
-                let text = String::from_utf8(bytes.clone()).map_err(|_| Error::msg("only text clips can be copied to the clipboard yet"))?;
-                crate::clipboard::set_text(&text).map_err(Error::msg)?;
+                crate::clipboard::set_content(&row.mime, &bytes).map_err(Error::msg)?;
             }
-            json!({ "id": row.id, "mime": row.mime, "data": B64.encode(&bytes) })
+            json!({ "id": row.id, "mime": row.mime, "name": row.name, "data": B64.encode(&bytes) })
         }
         ClipPin { id, pinned } => {
             d.clip_pin(&resolve_clip(d, &id)?, pinned)?;

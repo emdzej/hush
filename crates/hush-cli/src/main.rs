@@ -45,8 +45,13 @@ enum Cmd {
     Approve { code: String },
     /// Refuse a pending device.
     Deny { code: String },
-    /// Send text to your other devices (argument, or stdin if omitted).
-    Send { text: Option<String> },
+    /// Send text (argument, or stdin) or a file (--file) to your other devices.
+    Send {
+        text: Option<String>,
+        /// Send this file (an image or any other file, up to the size limit).
+        #[arg(short, long)]
+        file: Option<PathBuf>,
+    },
     /// Send a secret: no preview, expires in 60 seconds.
     Secret { text: Option<String> },
     /// List recent clips from all devices.
@@ -64,9 +69,12 @@ enum Cmd {
         /// Choose the Nth newest instead (0 = newest).
         #[arg(short = 'i', long)]
         index: Option<usize>,
-        /// Also put it on this device's clipboard.
+        /// Also put it on this device's clipboard (text and images).
         #[arg(long)]
         copy: bool,
+        /// Write the content to this file instead of printing it. Needed for images and files.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
     },
     /// Keep a clip beyond the retention period.
     Pin { id: String },
@@ -140,6 +148,30 @@ fn text_arg(t: Option<String>) -> Result<String, String> {
             std::io::stdin().read_to_string(&mut s).map_err(|e| e.to_string())?;
             Ok(s.trim_end_matches('\n').to_owned())
         }
+    }
+}
+
+fn mime_for(path: &std::path::Path) -> String {
+    match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("tif") | Some("tiff") => "image/tiff",
+        Some("pdf") => "application/pdf",
+        Some("txt") | Some("md") => "text/plain",
+        Some("json") => "application/json",
+        Some("zip") => "application/zip",
+        _ => "application/octet-stream",
+    }
+    .to_owned()
+}
+
+fn human(n: u64) -> String {
+    match n {
+        0..=1023 => format!("{n} B"),
+        1024..=1048575 => format!("{:.1} KB", n as f64 / 1024.0),
+        _ => format!("{:.1} MB", n as f64 / 1048576.0),
     }
 }
 
@@ -242,15 +274,22 @@ async fn run(cli: Cli) -> Result<(), String> {
         }
         Cmd::Approve { code } => { rpc(IpcReq::Approve { code }).await?; println!("approved"); }
         Cmd::Deny { code } => { rpc(IpcReq::Deny { code }).await?; println!("denied"); }
-        Cmd::Send { text } => {
-            let t = text_arg(text)?;
-            let v = rpc(IpcReq::ClipSend { data: B64.encode(t), mime: "text/plain".into(), concealed: false }).await?;
+        Cmd::Send { text, file } => {
+            let (data, mime, name) = match file {
+                Some(path) => {
+                    let bytes = tokio::fs::read(&path).await.map_err(|e| format!("{}: {e}", path.display()))?;
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                    (bytes, mime_for(&path), name)
+                }
+                None => (text_arg(text)?.into_bytes(), "text/plain".to_owned(), None),
+            };
+            let v = rpc(IpcReq::ClipSend { data: B64.encode(data), mime, name, concealed: false }).await?;
             if json { return Ok(out(&v)); }
             println!("sent {}", &s(&v, "id")[..8]);
         }
         Cmd::Secret { text } => {
             let t = match text { Some(t) => t, None => passphrase("Secret: ", false)? };
-            rpc(IpcReq::ClipSend { data: B64.encode(t), mime: "text/plain".into(), concealed: true }).await?;
+            rpc(IpcReq::ClipSend { data: B64.encode(t), mime: "text/plain".into(), name: None, concealed: true }).await?;
             println!("sent; it expires in 60 seconds and has no preview");
         }
         Cmd::Clips { n } => {
@@ -258,17 +297,35 @@ async fn run(cli: Cli) -> Result<(), String> {
             if json { return Ok(out(&v)); }
             if v.as_array().unwrap().is_empty() { println!("no clips in the last 24 hours"); }
             for c in v.as_array().unwrap() {
-                let snippet = c["snippet"].as_str().map(|t| t.replace('\n', " ")).unwrap_or_else(|| format!("({}, {} bytes)", s(c, "mime"), c["size"]));
+                let size = human(c["size"].as_u64().unwrap_or(0));
+                let snippet = match (c["name"].as_str(), c["snippet"].as_str()) {
+                    (Some(n), _) => format!("{n} ({}, {size})", s(c, "mime")),
+                    (None, Some(t)) => t.replace('\n', " "),
+                    _ => format!("({}, {size})", s(c, "mime")),
+                };
                 let state = if c["cached"].as_bool() == Some(true) { "" } else if c["online"].as_bool() == Some(true) { "  [on demand]" } else { "  [device offline]" };
                 println!("{}  {:<8} {:<14} {}{}{}", &s(c, "id")[..8], ago(c["created_ms"].as_u64().unwrap_or(0)), s(c, "origin_name"), snippet.chars().take(60).collect::<String>(), state, if c["pinned"].as_bool() == Some(true) { "  *" } else { "" });
             }
         }
-        Cmd::Paste { id, remote, index, copy } => {
+        Cmd::Paste { id, remote, index, copy, output } => {
             let v = rpc(IpcReq::ClipGet { id, index, remote_only: remote, copy }).await?;
-            if json { return Ok(out(&v)); }
             let bytes = B64.decode(s(&v, "data")).map_err(|e| e.to_string())?;
-            std::io::stdout().write_all(&bytes).map_err(|e| e.to_string())?;
-            if std::io::IsTerminal::is_terminal(&std::io::stdout()) { println!(); }
+            let mime = s(&v, "mime");
+            if json {
+                let mut v = v.clone();
+                v["data"] = Value::Null; // never dump content into JSON output
+                return Ok(out(&v));
+            }
+            if let Some(path) = output {
+                tokio::fs::write(&path, &bytes).await.map_err(|e| format!("{}: {e}", path.display()))?;
+                println!("wrote {} bytes to {}", bytes.len(), path.display());
+            } else if !mime.starts_with("text/") && std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+                let name = v["name"].as_str().unwrap_or("clip");
+                return Err(format!("{name} is {mime} ({} bytes); use `-o FILE` to save it", bytes.len()));
+            } else {
+                std::io::stdout().write_all(&bytes).map_err(|e| e.to_string())?;
+                if std::io::IsTerminal::is_terminal(&std::io::stdout()) { println!(); }
+            }
         }
         Cmd::Pin { id } => { rpc(IpcReq::ClipPin { id, pinned: true }).await?; println!("pinned"); }
         Cmd::Unpin { id } => { rpc(IpcReq::ClipPin { id, pinned: false }).await?; println!("unpinned"); }
