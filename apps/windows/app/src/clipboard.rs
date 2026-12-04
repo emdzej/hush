@@ -224,7 +224,7 @@ pub fn write_clip(c: &ClipContent, transient: bool) -> Result<(), String> {
 
 /// Copy a secret for a short time and clear it afterwards, unless something else was copied meanwhile.
 pub fn copy_secret(secret: &str, clear_after: std::time::Duration) -> Result<(), String> {
-    let seq = {
+    {
         let _c = Open::new()?;
         unsafe {
             EmptyClipboard();
@@ -232,8 +232,11 @@ pub fn copy_secret(secret: &str, clear_after: std::time::Duration) -> Result<(),
             set_bytes(CF_UNICODETEXT, std::slice::from_raw_parts(w.as_ptr() as *const u8, w.len() * 2))?;
             mark_transient()?;
         }
-        unsafe { GetClipboardSequenceNumber() }
-    };
+        // `_c` closes the clipboard here, and closing can advance the sequence number.
+    }
+    // Take the number only now that our own write is completely finished: it must change only if something
+    // *else* is copied afterwards (found on a real Windows runner: reading it before the close never matched).
+    let seq = unsafe { GetClipboardSequenceNumber() };
     std::thread::spawn(move || {
         std::thread::sleep(clear_after);
         if unsafe { GetClipboardSequenceNumber() } == seq {

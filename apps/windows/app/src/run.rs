@@ -20,6 +20,8 @@ pub struct Args {
     pub out: Option<std::path::PathBuf>,
     pub show: Option<String>,
     pub hold_secs: u64,
+    /// Only check that a missing hushd is started, then exit.
+    pub launch_test: bool,
 }
 
 fn parse_args() -> Args {
@@ -30,6 +32,7 @@ fn parse_args() -> Args {
             "--selftest" => a.selftest = true,
             "--capturable" => a.capturable = true,
             "--no-tray" => a.no_tray = true,
+            "--launch-test" => a.launch_test = true,
             "--out" => a.out = it.next().map(Into::into),
             "--show" => a.show = it.next(),
             "--hold" => a.hold_secs = it.next().and_then(|v| v.parse().ok()).unwrap_or(3),
@@ -68,8 +71,14 @@ pub fn main() {
 
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio runtime");
     let client = Client::default_for_user();
-    if let Err(e) = rt.block_on(launcher::ensure_daemon(&client)) {
+    let launched = rt.block_on(launcher::ensure_daemon(&client));
+    if let Err(e) = &launched {
         eprintln!("hush-win: {e}");
+    }
+    if args.launch_test {
+        let up = rt.block_on(client.is_up());
+        println!("launch-test: hushd {} (pipe {})", if up { "is running" } else { "is NOT running" }, client.path().display());
+        std::process::exit(if launched.is_ok() && up { 0 } else { 1 });
     }
 
     let (tx, rx) = mpsc::channel();

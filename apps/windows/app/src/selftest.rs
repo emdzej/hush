@@ -588,6 +588,22 @@ fn clipboard_format_checks(r: &mut Report) {
             r.check("an image can be written", false, e);
         }
     }
+    // A non-text clipboard must survive a paste: snapshot it, put text there, restore it.
+    if clipboard::write_clip(&img, false).is_ok() {
+        let before = clipboard::formats().unwrap_or_default();
+        match clipboard::snapshot() {
+            Ok(snap) => {
+                let _ = clipboard::write_clip(&text, true);
+                let _ = clipboard::restore(&snap);
+                let after = clipboard::formats().unwrap_or_default();
+                let keeps = ["PNG", "#17"].iter().all(|f| after.iter().any(|n| n == f));
+                r.check("an image on the clipboard is put back after a paste", keeps, format!("before {before:?}, after {after:?}"));
+            }
+            Err(e) => {
+                r.check("the clipboard can be snapshotted", false, e);
+            }
+        }
+    }
     let file = hush_client::models::ClipContent { id: "f1".into(), mime: "application/pdf".into(), name: Some("invoice-2026-11.pdf".into()), data: b"%PDF-1.4 demo".to_vec() };
     match clipboard::write_clip(&file, true).and_then(|_| clipboard::formats()) {
         Ok(f) => {

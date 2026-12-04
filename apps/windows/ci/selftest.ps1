@@ -92,7 +92,19 @@ Netflix,https://netflix.com,alex@example.com,Nf-demo-6,,
   Get-Content $log | ForEach-Object { Write-Host $_ }
   if (Test-Path (Join-Path $Out 'app.err.log')) { Get-Content (Join-Path $Out 'app.err.log') | ForEach-Object { Write-Host "stderr: $_" } }
   Write-Host "self-test exit code: $($p.ExitCode)"
-  exit $p.ExitCode
+  $selfExit = $p.ExitCode
+
+  # With no hushd running, the app must start one (found on PATH here, as it is not next to the exe).
+  $C = Join-Path $Work 'c'
+  $env:HUSH_HOME = $C
+  $env:PATH = "$bin;$env:PATH"
+  $lp = Start-Process -FilePath $app -ArgumentList @('--launch-test') -PassThru -Wait -NoNewWindow `
+        -RedirectStandardOutput (Join-Path $Out 'launch-test.txt') -RedirectStandardError (Join-Path $Out 'launch-test.err.txt')
+  Get-Content (Join-Path $Out 'launch-test.txt') | ForEach-Object { Write-Host $_ }
+  Write-Host "launch test exit code: $($lp.ExitCode)"
+  try { Hush $C quit | Out-Null } catch { }
+  if ($selfExit -ne 0) { exit $selfExit }
+  exit $lp.ExitCode
 }
 finally {
   foreach ($d in $daemons) { if ($d -and -not $d.HasExited) { $d.Kill() } }
