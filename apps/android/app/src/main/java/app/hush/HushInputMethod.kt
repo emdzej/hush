@@ -27,7 +27,7 @@ class HushInputMethod : InputMethodService() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt()) }
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val globe = Button(this).apply {
-            text = "Switch keyboard"
+            text = getString(R.string.ime_switch)
             setOnClickListener {
                 if (Build_VERSION_OK) switchToPreviousInputMethod() else (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
             }
@@ -49,13 +49,13 @@ class HushInputMethod : InputMethodService() {
         val cls = (info?.inputType ?: 0) and android.text.InputType.TYPE_MASK_CLASS
         val isPassword = cls == android.text.InputType.TYPE_CLASS_TEXT && (v == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD || v == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || v == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
         strip.removeAllViews()
-        if (isPassword) { status.text = "Password fields: use Autofill."; return }
+        if (isPassword) { status.text = getString(R.string.ime_password); return }
         try {
             reader?.close()
             val r = HushReader.openWrapped((application as HushApplication).engineDir.path, AndroidKeyWrapper())
             reader = r
             val clips = r.clipList(12u).filter { it.mime.startsWith("text/") && it.cached }
-            status.text = if (clips.isEmpty()) "No clips on this device yet." else "Tap a clip to type it."
+            status.text = if (clips.isEmpty()) getString(R.string.ime_none) else getString(R.string.ime_tap)
             for (c in clips) {
                 val text = try { r.clipText(c.id) } catch (_: Exception) { null } ?: continue
                 val chip = Button(this).apply {
@@ -66,7 +66,7 @@ class HushInputMethod : InputMethodService() {
                 strip.addView(chip)
             }
         } catch (e: Exception) {
-            status.text = "Open Hush first to set it up."
+            status.text = getString(R.string.ime_setup)
         }
     }
 

@@ -1,5 +1,7 @@
 package app.hush
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,11 +33,11 @@ fun PasswordsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
         return
     }
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, 
-        topBar = { TopAppBar(title = { Text("Passwords") }) },
-        floatingActionButton = { FloatingActionButton(onClick = { editing = true }, Modifier.testTag("addPassword")) { Icon(Icons.Default.Add, "Add") } },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.pw_title)) }) },
+        floatingActionButton = { FloatingActionButton(onClick = { editing = true }, Modifier.testTag("addPassword")) { Icon(Icons.Default.Add, stringResource(R.string.pw_add)) } },
     ) { pad ->
         Column(Modifier.padding(pad)) {
-            OutlinedTextField(query, { query = it }, placeholder = { Text("Search") }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) },
+            OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.search)) }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             val shown = snap.entries.filter { query.isBlank() || "${it.title} ${it.url} ${it.username}".contains(query, ignoreCase = true) }
             LazyColumn(Modifier.testTag("entryList")) {
@@ -76,43 +78,43 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
     androidx.activity.compose.BackHandler(onBack = close)
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
         TopAppBar(
-            title = { Text(if (id == null) "New password" else title.ifEmpty { "Password" }) },
-            navigationIcon = { IconButton(onClick = close) { Icon(Icons.Default.ArrowBack, "Back") } },
+            title = { Text(if (id == null) stringResource(R.string.pw_new) else title.ifEmpty { stringResource(R.string.pw_one) }) },
+            navigationIcon = { IconButton(onClick = close) { Icon(Icons.Default.ArrowBack, stringResource(R.string.back)) } },
             actions = {
-                TextButton(onClick = { model.save(id, title, url, user, pw, notes); close() }, enabled = pw.isNotEmpty() && (title.isNotEmpty() || url.isNotEmpty()), modifier = Modifier.testTag("savePassword")) { Text("Save") }
+                TextButton(onClick = { model.save(id, title, url, user, pw, notes); close() }, enabled = pw.isNotEmpty() && (title.isNotEmpty() || url.isNotEmpty()), modifier = Modifier.testTag("savePassword")) { Text(stringResource(R.string.save)) }
             },
         )
     }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldTitle"))
-            OutlinedTextField(url, { url = it }, label = { Text("Website") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldUrl"))
-            OutlinedTextField(user, { user = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldUser"))
+            OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.pw_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldTitle"))
+            OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.pw_site)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldUrl"))
+            OutlinedTextField(user, { user = it }, label = { Text(stringResource(R.string.pw_user)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldUser"))
             OutlinedTextField(
-                pw, { pw = it }, label = { Text("Password") }, singleLine = true,
+                pw, { pw = it }, label = { Text(stringResource(R.string.pw_one)) }, singleLine = true,
                 visualTransformation = if (reveal || id == null) VisualTransformation.None else PasswordVisualTransformation(),
                 textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth().testTag("fieldPassword"),
                 trailingIcon = {
                     Row {
                         IconButton(onClick = { if (reveal) reveal = false else activity.authenticate { reveal = true } }) {
-                            Icon(if (reveal) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (reveal) "Hide" else "Reveal")
+                            Icon(if (reveal) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (reveal) stringResource(R.string.pw_hide) else stringResource(R.string.pw_reveal))
                         }
-                        IconButton(onClick = { activity.authenticate { model.copySecret(pw) } }, Modifier.testTag("copyPassword")) { Icon(Icons.Default.ContentCopy, "Copy password") }
+                        IconButton(onClick = { activity.authenticate { model.copySecret(pw) } }, Modifier.testTag("copyPassword")) { Icon(Icons.Default.ContentCopy, stringResource(R.string.pw_copy)) }
                     }
                 },
             )
-            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
-            Text("Copied passwords are marked sensitive, clear from the clipboard after 30 seconds and are never sent to your other devices.",
+            OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.pw_notes)) }, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.pw_note_sensitive),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (id != null) TextButton(onClick = { confirmDelete = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            if (id != null) TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         confirmButton = { TextButton(onClick = {
             summaries.entries.firstOrNull { it.id == id }?.let { model.delete(it) }; confirmDelete = false; close()
-        }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
-        title = { Text("Delete this password?") }, text = { Text("It is removed from all your devices.") },
+        }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.pw_delete_title)) }, text = { Text(stringResource(R.string.pw_delete_body)) },
     )
 }

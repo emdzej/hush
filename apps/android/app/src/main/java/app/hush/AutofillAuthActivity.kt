@@ -1,5 +1,7 @@
 package app.hush
 
+import androidx.compose.ui.res.stringResource
+
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -51,12 +53,12 @@ class AutofillAuthActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Hush", style = MaterialTheme.typography.headlineSmall)
-                        Text(domain ?: pkg ?: "this app", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(domain ?: pkg ?: stringResource(R.string.af_this_app), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val list = entries
                         when {
                             problem != null -> Text(problem!!, color = MaterialTheme.colorScheme.error)
-                            list == null -> Text("Unlocking…")
-                            list.isEmpty() -> Text("No saved passwords.")
+                            list == null -> Text(stringResource(R.string.af_unlocking))
+                            list.isEmpty() -> Text(stringResource(R.string.af_none))
                             else -> {
                                 // Entries for this site first, then the rest.
                                 val sorted = if (domain != null) list.sortedByDescending { Fmt.matches(it.url, domain) } else list
@@ -65,7 +67,7 @@ class AutofillAuthActivity : ComponentActivity() {
                                         ListItem(
                                             headlineContent = { Text(e.title.ifEmpty { Fmt.host(e.url) }) },
                                             supportingContent = { Text(e.username) },
-                                            overlineContent = if (domain != null && Fmt.matches(e.url, domain)) ({ Text("Matches this site") }) else null,
+                                            overlineContent = if (domain != null && Fmt.matches(e.url, domain)) ({ Text(stringResource(R.string.af_matches)) }) else null,
                                             modifier = Modifier.clickable { choose(e) },
                                         )
                                         HorizontalDivider()
@@ -73,14 +75,14 @@ class AutofillAuthActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        TextButton(onClick = { setResult(RESULT_CANCELED); finish() }) { Text("Cancel") }
+                        TextButton(onClick = { setResult(RESULT_CANCELED); finish() }) { Text(stringResource(R.string.cancel)) }
                     }
                 }
             }
         }
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         @Suppress("DEPRECATION")
-        val i = if (km.isDeviceSecure) km.createConfirmDeviceCredentialIntent("Hush", "Confirm it is you to fill a password") else null
+        val i = if (km.isDeviceSecure) km.createConfirmDeviceCredentialIntent("Hush", getString(R.string.confirm_fill)) else null
         if (i != null) unlock.launch(i) else load()
     }
 
@@ -90,13 +92,13 @@ class AutofillAuthActivity : ComponentActivity() {
             reader = r
             entries = r.vaultList()
         } catch (e: Exception) {
-            problem = "Hush is not set up yet. Open Hush first."
+            problem = getString(R.string.af_not_set_up)
         }
     }
 
     private fun choose(e: EntrySummary) {
         val r = reader ?: return
-        val detail = try { r.vaultGet(e.id) } catch (_: Exception) { problem = "Could not read that password."; return }
+        val detail = try { r.vaultGet(e.id) } catch (_: Exception) { problem = getString(R.string.af_read_failed); return }
         @Suppress("DEPRECATION")
         val ds = Dataset.Builder(RemoteViews(packageName, R.layout.autofill_item).apply { setTextViewText(android.R.id.text1, e.title) })
         val user = intent.getParcelableExtra<AutofillId>(EXTRA_USER)

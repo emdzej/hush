@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Writes app/src/main/res/values/strings.xml and values-pl/strings.xml.
+
+English is the source. Polish comes from ../../l10n/pl.json (keyed by the English text, shared with the
+other apps) unless an explicit Polish text is given here. Run from anywhere; no arguments."""
+import json, os, sys
+from xml.sax.saxutils import escape
+
+here = os.path.dirname(os.path.abspath(__file__))
+res = os.path.join(here, "..", "app", "src", "main", "res")
+pl = json.load(open(os.path.join(here, "..", "..", "l10n", "pl.json"), encoding="utf-8"))
+
+# (key, English, Polish or None = look up pl.json by the English text)
+S = [
+ ("tab_clips", "Clips", None), ("tab_passwords", "Passwords", None), ("tab_devices", "Devices", None), ("tab_settings", "Settings", None),
+ ("ok", "OK", None), ("cancel", "Cancel", None), ("remove", "Remove", None), ("delete", "Delete", None), ("save", "Save", None),
+ ("search", "Search", None), ("export", "Export", None), ("back", "Back", None), ("continue_", "Continue", None), ("join", "Join", None),
+ ("approve", "Approve", None), ("deny", "Deny", None),
+ ("confirm_show", "Confirm it is you to show passwords", "Potwierdź, że to Ty, aby pokazać hasła"),
+ ("confirm_fill", "Confirm it is you to fill a password", "Potwierdź, że to Ty, aby wypełnić hasło"),
+ ("something_wrong", "Something went wrong", "Coś poszło nie tak"),
+ ("engine_not_running", "The engine is not running", None),
+ # devices
+ ("dev_waiting", "Waiting for your approval", None),
+ ("dev_approve_only", "Approve only if this exact code is shown on that device.", None),
+ ("dev_yours", "Your devices", None), ("dev_this", "This device", None), ("dev_connected", "Connected", None), ("dev_offline", "Offline", None),
+ ("dev_net_note", "Other devices on this network find this one automatically. Over a VPN, give them this port and your VPN address.", None),
+ ("dev_remove_title", "Remove %1$s?", "Usunąć %1$s?"),
+ ("dev_remove_body", "It keeps what it already had, but cannot sync new data. New passwords will use a new key.", None),
+ ("dev_removed", "%1$s removed", "Usunięto %1$s"),
+ # clips
+ ("clips_empty", "No clips yet. Copy something on another device, or send what is on this one with the button above. Clips are kept for 24 hours.",
+  "Schowek jest pusty. Skopiuj coś na innym urządzeniu albo wyślij zawartość tego przyciskiem powyżej. Elementy są przechowywane przez 24 godziny."),
+ ("clip_unknown", "unknown", "nieznane"), ("clip_on_demand", "on demand", None), ("clip_offline", "offline", None),
+ ("clip_pin", "Pin", None), ("clip_unpin", "Unpin", None),
+ ("clip_send", "Send clipboard", "Wyślij schowek"), ("clip_share", "Share", "Udostępnij"),
+ ("clip_copied", "Copied", None), ("clip_fetched", "Fetched", "Pobrano"),
+ ("clip_sent", "Sent to your other devices", None), ("clip_empty_board", "The clipboard is empty", "Schowek jest pusty"),
+ # age
+ ("age_now", "now", "teraz"), ("age_s", "%1$d s", "%1$d s"), ("age_m", "%1$d m", "%1$d min"), ("age_h", "%1$d h", "%1$d godz."), ("age_d", "%1$d d", "%1$d d"),
+ # passwords
+ ("pw_title", "Passwords", None), ("pw_new", "New password", None), ("pw_one", "Password", None),
+ ("pw_hide", "Hide", "Ukryj"), ("pw_reveal", "Reveal", "Pokaż"), ("pw_copy", "Copy password", None),
+ ("pw_notes", "Notes", None), ("pw_name", "Title", None), ("pw_site", "Website", None), ("pw_user", "Username", None), ("pw_add", "Add", None),
+ ("pw_note_sensitive", "Copied passwords are marked sensitive, clear from the clipboard after 30 seconds and are never sent to your other devices.",
+  "Skopiowane hasła są oznaczone jako poufne, znikają ze schowka po 30 sekundach i nigdy nie trafiają na Twoje pozostałe urządzenia."),
+ ("pw_delete_title", "Delete this password?", "Usunąć to hasło?"),
+ ("pw_delete_body", "It is removed from all your devices.", "Zniknie ze wszystkich Twoich urządzeń."),
+ ("pw_copied", "Copied. Clears in 30 seconds.", None),
+ # settings
+ ("set_identity", "Identity", None), ("set_unnamed", "Unnamed identity", None), ("set_new_name", "New name", None), ("set_rename", "Rename", None),
+ ("set_name_note", "Your other devices see this name when they join.", None), ("set_renamed", "Renamed", "Zmieniono nazwę"),
+ ("set_network", "Network", None),
+ ("set_this_device", "This device: %1$s", "To urządzenie: %1$s"), ("set_listening", "Listening on %1$s", "Nasłuchuje na %1$s"),
+ ("set_pause", "Pause recording", "Wstrzymaj zapisywanie"),
+ ("set_pause_note", "Android lets apps read the clipboard only while they are on screen, so Hush sends only when you tap the send button in Clips.",
+  "Android pozwala aplikacjom czytać schowek tylko wtedy, gdy są na ekranie, więc Hush wysyła tylko po dotknięciu przycisku wysyłania w zakładce Schowek."),
+ ("set_export", "Export passwords (encrypted)…", None),
+ ("set_backup_note", "A backup plus your 24-word recovery phrase restores everything if you lose every device.", None),
+ ("set_autofill", "Autofill and keyboard", "Autouzupełnianie i klawiatura"),
+ ("set_autofill_how", "Settings → Passwords & accounts → Autofill service → Hush.", "Ustawienia → Hasła i konta → Usługa autouzupełniania → Hush."),
+ ("set_about", "About", None), ("set_privacy", "Nothing leaves your devices. No telemetry.", "Nic nie opuszcza Twoich urządzeń. Bez telemetrii."),
+ ("set_pass_title", "Passphrase for the backup", None),
+ ("set_pass_note", "You will need it to import the backup. It cannot be recovered.", None),
+ # onboarding
+ ("ob_phrase", "Recovery phrase", None),
+ ("ob_phrase_note", "Write these 24 words down, in order, and keep them somewhere safe. They are the only way back if you lose every device. They are shown once.",
+  "Zapisz te 24 słowa po kolei i trzymaj je w bezpiecznym miejscu. To jedyna droga powrotu, jeśli stracisz wszystkie urządzenia. Są pokazywane tylko raz."),
+ ("ob_save_file", "Save to file…", None), ("ob_wrote", "I wrote it down", "Słowa są zapisane"),
+ ("ob_saved", "Saved. Keep that file offline.", "Zapisano. Trzymaj ten plik poza siecią."), ("ob_save_failed", "Could not save the file", "Nie udało się zapisać pliku"),
+ ("ob_file_name", "Hush recovery phrase.txt", None), ("ob_file_title", "Hush recovery phrase", None),
+ ("ob_file_note", "Anyone with these words can rebuild your identity. Keep this file offline.", None),
+ ("ob_waiting", "Waiting for approval", "Czekam na zatwierdzenie"),
+ ("ob_waiting_note", "On one of your other devices, open Hush and approve this device. Check that it shows exactly this code.",
+  "Na jednym z pozostałych urządzeń otwórz Hush i zatwierdź to urządzenie. Sprawdź, czy pokazuje dokładnie ten kod."),
+ ("ob_tagline", "Copy here. Paste there. Tell no one.", None),
+ ("ob_intro", "Your clipboard and passwords, shared between your own devices. No server, no account.", None),
+ ("ob_first", "This is my first device", None),
+ ("ob_create_note", "Create a new identity. You will get a 24-word recovery phrase.", None),
+ ("ob_identity_name", "Identity name", None), ("ob_create", "Create identity", None),
+ ("ob_join_title", "Join my other devices", None), ("ob_looking", "Looking on your network…", None),
+ ("ob_via", "via %1$s", "przez %1$s"), ("ob_or_address", "Or enter an address", None),
+ ("ob_lost", "I lost all my devices", None),
+ ("ob_enter_phrase", "Enter your 24-word recovery phrase", None),
+ ("ob_name_optional", "Identity name (optional)", "Nazwa tożsamości (opcjonalna)"),
+ ("ob_restore", "Restore identity", None),
+ ("ob_restore_note", "Then import an encrypted backup from Settings to bring your passwords back.", None),
+ # autofill / keyboard
+ ("af_choose", "Hush: choose a password", "Hush: wybierz hasło"),
+ ("af_this_app", "this app", "ta aplikacja"), ("af_unlocking", "Unlocking…", None), ("af_none", "No saved passwords.", "Brak zapisanych haseł."),
+ ("af_matches", "Matches this site", "Pasuje do tej strony"),
+ ("af_not_set_up", "Hush is not set up yet. Open Hush first.", "Hush nie jest jeszcze skonfigurowany. Najpierw otwórz Hush."),
+ ("af_read_failed", "Could not read that password.", "Nie udało się odczytać tego hasła."),
+ ("ime_switch", "Switch keyboard", "Zmień klawiaturę"), ("ime_password", "Password fields: use Autofill.", "Pola haseł: użyj autouzupełniania."),
+ ("ime_none", "No clips on this device yet.", "Na tym urządzeniu nie ma jeszcze elementów."),
+ ("ime_tap", "Tap a clip to type it.", "Dotknij elementu, aby go wpisać."),
+ ("ime_setup", "Open Hush first to set it up.", "Najpierw otwórz Hush, aby go skonfigurować."),
+]
+P = [  # plurals: key, English one/other, Polish one/few/many/other (CLDR)
+ ("set_imported",
+  {"one": "Imported %1$d password. Delete the CSV file now: it holds it in plain text.", "other": "Imported %1$d passwords. Delete the CSV file now: it holds them in plain text."},
+  {"one": "Zaimportowano %1$d hasło. Usuń teraz plik CSV: zawiera je jawnym tekstem.", "few": "Zaimportowano %1$d hasła. Usuń teraz plik CSV: zawiera je jawnym tekstem.",
+   "many": "Zaimportowano %1$d haseł. Usuń teraz plik CSV: zawiera je jawnym tekstem.", "other": "Zaimportowano %1$d hasła. Usuń teraz plik CSV: zawiera je jawnym tekstem."}),
+]
+
+def q(s):
+    s = escape(s).replace("'", "\\'").replace('"', '\\"')
+    return ("\\" + s) if s.startswith(("@", "?")) else s
+
+def write(lang, d):
+    os.makedirs(d, exist_ok=True)
+    out = ['<?xml version="1.0" encoding="utf-8"?>', '<!-- Generated by apps/android/l10n/gen.py. Do not edit by hand. -->', '<resources>']
+    if lang == "en":
+        out.append('    <string name="app_name" translatable="false">Hush</string>')
+        out.append('    <string name="ime_label" translatable="false">Hush Clips</string>')
+    for key, en, p in S:
+        text = en if lang == "en" else (p or pl.get(en))
+        if text is None:
+            sys.exit(f"missing Polish for {key!r}: {en!r}")
+        if lang != "en":
+            if sorted(x[:3] for x in text.split("%")[1:]) != sorted(x[:3] for x in en.split("%")[1:]):
+                sys.exit(f"format specifiers differ for {key}")
+        out.append(f'    <string name="{key}">{q(text)}</string>')
+    for key, e, p in P:
+        out.append(f'    <plurals name="{key}">')
+        for cat, t in (e if lang == "en" else p).items():
+            out.append(f'        <item quantity="{cat}">{q(t)}</item>')
+        out.append('    </plurals>')
+    out.append('</resources>')
+    open(os.path.join(d, "strings.xml"), "w", encoding="utf-8").write("\n".join(out) + "\n")
+
+write("en", os.path.join(res, "values"))
+write("pl", os.path.join(res, "values-pl"))
+print("ok", len(S), "strings")

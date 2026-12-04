@@ -1,5 +1,7 @@
 package app.hush
 
+import androidx.compose.ui.res.stringResource
+
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -37,7 +39,7 @@ class MainActivity : ComponentActivity() {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (!km.isDeviceSecure) return then()
         @Suppress("DEPRECATION")
-        val i = km.createConfirmDeviceCredentialIntent("Hush", "Confirm it is you to show passwords")
+        val i = km.createConfirmDeviceCredentialIntent("Hush", getString(R.string.confirm_show))
         if (i == null) return then()
         afterAuth = then
         authLauncher.launch(i)
@@ -58,7 +60,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { model.stop(); super.onStop() }
 }
 
-private enum class Tab(val label: String) { Clips("Clips"), Passwords("Passwords"), Devices("Devices"), Settings("Settings") }
+private enum class Tab(@androidx.annotation.StringRes val label: Int) { Clips(R.string.tab_clips), Passwords(R.string.tab_passwords), Devices(R.string.tab_devices), Settings(R.string.tab_settings) }
 
 @Composable
 private fun Root(model: AppModel, activity: MainActivity) {
@@ -80,7 +82,7 @@ private fun Root(model: AppModel, activity: MainActivity) {
             if (status?.initialized == true && phrase == null) NavigationBar {
                 Tab.values().forEach { t ->
                     NavigationBarItem(
-                        selected = tab == t, onClick = { tab = t }, label = { Text(t.label) },
+                        selected = tab == t, onClick = { tab = t }, label = { Text(stringResource(t.label)) },
                         icon = {
                             Icon(when (t) {
                                 Tab.Clips -> Icons.Default.ContentPaste
@@ -110,8 +112,8 @@ private fun Root(model: AppModel, activity: MainActivity) {
     }
     failure?.let {
         AlertDialog(
-            onDismissRequest = model::clearMessages, confirmButton = { TextButton(onClick = model::clearMessages) { Text("OK") } },
-            title = { Text("Something went wrong") }, text = { Text(it) },
+            onDismissRequest = model::clearMessages, confirmButton = { TextButton(onClick = model::clearMessages) { Text(stringResource(R.string.ok)) } },
+            title = { Text(stringResource(R.string.something_wrong)) }, text = { Text(it) },
         )
     }
 }

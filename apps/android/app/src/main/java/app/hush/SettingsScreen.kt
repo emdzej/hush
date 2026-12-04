@@ -1,5 +1,7 @@
 package app.hush
 
+import androidx.compose.ui.res.stringResource
+
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,63 +40,63 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
         if (uri != null && bytes != null) scope.launch(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
     }
 
-    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = { TopAppBar(title = { Text("Settings") }) }) { pad ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings)) }) }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Card {
-                Text("Identity", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                Text(st?.identityName?.takeIf { it.isNotBlank() } ?: "Unnamed identity", modifier = Modifier.testTag("identityNameShown"))
-                OutlinedTextField(newName, { newName = it }, label = { Text("New name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newIdentityName"))
-                OutlinedButton(onClick = { model.renameIdentity(newName); newName = "" }, enabled = newName.isNotBlank(), modifier = Modifier.testTag("renameIdentity")) { Text("Rename") }
-                Text("Your other devices see this name when they join.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.set_identity), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(st?.identityName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.set_unnamed), modifier = Modifier.testTag("identityNameShown"))
+                OutlinedTextField(newName, { newName = it }, label = { Text(stringResource(R.string.set_new_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newIdentityName"))
+                OutlinedButton(onClick = { model.renameIdentity(newName); newName = "" }, enabled = newName.isNotBlank(), modifier = Modifier.testTag("renameIdentity")) { Text(stringResource(R.string.set_rename)) }
+                Text(stringResource(R.string.set_name_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Card {
-                Text("Network", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                Text("This device: ${st?.deviceName.orEmpty()}")
-                Text("Listening on ${st?.listen.orEmpty()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.set_network), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.set_this_device, st?.deviceName.orEmpty()))
+                Text(stringResource(R.string.set_listening, st?.listen.orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Card {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Pause recording")
-                        Text("Android lets apps read the clipboard only while they are on screen, so Hush sends only when you tap the send button in Clips.",
+                        Text(stringResource(R.string.set_pause))
+                        Text(stringResource(R.string.set_pause_note),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(st?.paused == true, { model.setPaused(it) })
                 }
             }
             Card {
-                Text("Passwords", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.tab_passwords), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 OutlinedButton(onClick = { importer.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*")) }) { Text("Import Apple Passwords CSV…") }
-                OutlinedButton(onClick = { askExport = true }) { Text("Export passwords (encrypted)…") }
-                Text("A backup plus your 24-word recovery phrase restores everything if you lose every device.",
+                OutlinedButton(onClick = { askExport = true }) { Text(stringResource(R.string.set_export)) }
+                Text(stringResource(R.string.set_backup_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Card {
-                Text("Autofill and keyboard", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                Text("Settings → Passwords & accounts → Autofill service → Hush.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.set_autofill), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.set_autofill_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Card {
-                Text("About", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.set_about), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Text("Hush 0.1.0")
-                Text("Nothing leaves your devices. No telemetry.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.set_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
     if (askExport) AlertDialog(
         onDismissRequest = { askExport = false; pass = "" },
-        title = { Text("Passphrase for the backup") },
+        title = { Text(stringResource(R.string.set_pass_title)) },
         text = {
             Column {
                 OutlinedTextField(pass, { pass = it }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                Text("You will need it to import the backup. It cannot be recovered.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_pass_note), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
             TextButton(enabled = pass.length >= 8, onClick = {
                 val p = pass; pass = ""; askExport = false
                 scope.launch { model.exportEncrypted(p)?.let { pendingExport = it; exporter.launch("hush-backup.hushbak") } }
-            }) { Text("Export") }
+            }) { Text(stringResource(R.string.export)) }
         },
-        dismissButton = { TextButton(onClick = { askExport = false; pass = "" }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { askExport = false; pass = "" }) { Text(stringResource(R.string.cancel)) } },
     )
 }

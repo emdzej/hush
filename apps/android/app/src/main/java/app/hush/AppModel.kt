@@ -93,7 +93,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun describe(e: Throwable): String = (e as? HushException.Failed)?.message ?: (e.message ?: e.javaClass.simpleName)
 
     private suspend fun <T> engine(work: (Hush) -> T): T {
-        val h = hush ?: throw HushException.Failed("The engine is not running")
+        val h = hush ?: throw HushException.Failed(s(R.string.engine_not_running))
         return withContext(io) { work(h) }
     }
 
@@ -135,7 +135,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun renameIdentity(name: String) = viewModelScope.launch {
-        attempt { engine { it.setIdentityName(name.trim()) }; message.value = "Renamed" }
+        attempt { engine { it.setIdentityName(name.trim()) }; message.value = s(R.string.set_renamed) }
         refresh()
     }
 
@@ -147,7 +147,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun approve(p: PendingInfo) = viewModelScope.launch { attempt { engine { it.approve(p.code) } }; refresh() }
     fun deny(p: PendingInfo) = viewModelScope.launch { attempt { engine { it.deny(p.code) } }; refresh() }
     fun remove(d: DeviceInfo) = viewModelScope.launch {
-        attempt { engine { it.removeDevice(d.key) }; message.value = "${d.name} removed" }
+        attempt { engine { it.removeDevice(d.key) }; message.value = s(R.string.dev_removed, d.name) }
         refresh()
     }
 
@@ -159,12 +159,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val data = engine { it.clipContent(c.id) }
             if (c.mime.startsWith("text/")) {
                 clipboard().setPrimaryClip(ClipData.newPlainText("Hush", String(data, Charsets.UTF_8)))
-                message.value = "Copied"
+                message.value = s(R.string.clip_copied)
             } else {
                 val dir = File(getApplication<Application>().cacheDir, "clips").apply { mkdirs() }
                 val f = File(dir, (c.name?.takeIf { it.isNotBlank() } ?: "clip-${c.id.take(6)}").replace('/', '_'))
                 f.writeBytes(data)
-                message.value = "Fetched"
+                message.value = s(R.string.clip_fetched)
                 return f
             }
         } catch (e: Exception) { failure.value = describe(e) }
@@ -179,9 +179,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         attempt {
             val item = clipboard().primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
             val text = item?.coerceToText(getApplication())?.toString().orEmpty()
-            if (text.isEmpty()) throw HushException.Failed("The clipboard is empty")
+            if (text.isEmpty()) throw HushException.Failed(s(R.string.clip_empty_board))
             engine { it.clipSend(text.toByteArray(), "text/plain", null, false) }
-            message.value = "Sent to your other devices"
+            message.value = s(R.string.clip_sent)
         }
         refresh()
     }
@@ -203,7 +203,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun importCsv(data: ByteArray) = viewModelScope.launch {
         attempt {
             val n = engine { it.importCsv(data) }
-            message.value = "Imported $n passwords. Delete the CSV file now: it holds them in plain text."
+            message.value = getApplication<Application>().resources.getQuantityString(R.plurals.set_imported, n.toInt(), n.toInt())
         }
         refresh()
     }
@@ -221,7 +221,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
         cm.setPrimaryClip(clip)
-        message.value = "Copied. Clears in 30 seconds."
+        message.value = s(R.string.pw_copied)
         main.postDelayed({
             // Only clear our own copy; leave anything the user copied since.
             val cur = cm.primaryClip
@@ -230,6 +230,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             }
         }, 30_000)
     }
+
+    private fun s(id: Int, vararg a: Any): String = getApplication<Application>().getString(id, *a)
 
     fun clearMessages() { message.value = null; failure.value = null }
 

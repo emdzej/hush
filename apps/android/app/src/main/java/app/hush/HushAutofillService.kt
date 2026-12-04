@@ -32,7 +32,7 @@ class HushAutofillService : AutofillService() {
         // Mutable: the framework adds the extras Autofill needs to the intent.
         val flags = PendingIntent.FLAG_CANCEL_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
         val sender = PendingIntent.getActivity(this, 1001, intent, flags).intentSender
-        val presentation = RemoteViews(packageName, R.layout.autofill_item).apply { setTextViewText(android.R.id.text1, "Hush: choose a password") }
+        val presentation = RemoteViews(packageName, R.layout.autofill_item).apply { setTextViewText(android.R.id.text1, getString(R.string.af_choose)) }
         @Suppress("DEPRECATION")
         val response = FillResponse.Builder().setAuthentication(ids, sender, presentation).build()
         callback.onSuccess(response)
