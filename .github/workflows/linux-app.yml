@@ -1,7 +1,7 @@
 name: linux-app
 on:
   push:
-    branches: [linux]
+    branches: [linux, linux-ui]
     paths: ["apps/linux/**", "crates/hush-keystore/**", ".github/workflows/linux-app.yml"]
   workflow_dispatch:
 
@@ -41,6 +41,23 @@ jobs:
             sleep 2
             dbus-run-session -- apps/linux/tests/ci-selftest.sh "$PWD/selftest-out"
           '
+      - name: Management window under Xvfb (first run, join, passwords, devices, settings)
+        env:
+          CI: "1"
+        run: |
+          mkdir -p ui-out
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            openbox >/dev/null 2>&1 &
+            sleep 2
+            dbus-run-session -- apps/linux/tests/ci-ui.sh "$PWD/ui-out"
+          '
+      - name: Upload UI screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-ui
+          path: ui-out
+          if-no-files-found: warn
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4
