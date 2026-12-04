@@ -175,6 +175,9 @@ fn shot(r: &mut Report, name: &str) {
                 if let Ok((sw, sh, spx)) = capture::screen_rgba(h) {
                     let _ = capture::write_png(&r.out.join(format!("{name}-screen.png")), sw, sh, &spx);
                 }
+                if let Some((ok, d)) = ui_call(|m| m.t_on_screen()) {
+                    r.check(&format!("{name}: the whole window is on the screen"), ok, d);
+                }
                 if let Some(((sw, sh), scale, (cw, ch))) = ui_call(|m| m.t_sizes()) {
                     r.check(
                         &format!("{name}: Slint's window size matches the client area"),
@@ -786,10 +789,10 @@ fn pickers_with_the_window_open(r: &mut Report, env: &Env) {
     pause(300);
     r.check("...and the picker did not take focus from it", util::foreground() == main, fg_desc());
     r.info("keys before Esc", crate::input::diag());
-    typing::tap_as_user(VK_ESCAPE);
+    let accepted = typing::tap_as_user(VK_ESCAPE);
     let closed = wait_until(4_000, || !visible());
     let detail = format!(
-        "visible {}, hook {}, query {:?}, {}; {}",
+        "SendInput accepted {accepted}/2, visible {}, hook {}, query {:?}, {}; {}",
         visible(),
         crate::input::hook_installed(),
         sh.query.lock().unwrap(),
@@ -799,11 +802,19 @@ fn pickers_with_the_window_open(r: &mut Report, env: &Env) {
     r.check("Esc closes the picker", closed, detail);
     if !closed {
         // Diagnostic only: does a second Esc close it (a timing race), or is Esc not reaching the hook at all?
-        typing::tap_as_user(VK_ESCAPE);
+        let a2 = typing::tap_as_user(VK_ESCAPE);
         let second = wait_until(3_000, || !visible());
-        r.info("a second Esc", format!("closed: {second}, hook {}", crate::input::hook_installed()));
+        r.info("a second Esc", format!("accepted {a2}/2, closed: {second}; {}", crate::input::diag()));
         if !second {
-            let _ = app_call(|c| c.hide());
+            // Did Windows drop the hook? Reinstall it and try once more.
+            let _ = app_call(|c| c.t_reinstall_hook());
+            pause(400);
+            let a3 = typing::tap_as_user(VK_ESCAPE);
+            let third = wait_until(3_000, || !visible());
+            r.info("Esc after reinstalling the hook", format!("accepted {a3}/2, closed: {third}; {}", crate::input::diag()));
+            if !third {
+                let _ = app_call(|c| c.hide());
+            }
         }
     }
     r.check("...and the management window kept focus", wait_until(1_500, || util::foreground() == main), fg_desc());
