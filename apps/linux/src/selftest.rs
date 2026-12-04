@@ -86,6 +86,32 @@ pub fn run(app: Rc<App>, snap_dir: Option<String>) {
         r.check("AT-SPI window title found", loc.window_title.as_deref().map(|t| t.contains("GitHub")).unwrap_or(false), format!("{:?}", loc.window_title));
         r.check("AT-SPI caret/element rect found", loc.rect.is_some(), "");
 
+        // 0. Placement on X11: a picker opened with an explicit anchor lands there (clips picker,
+        // closed again before the main flow). The window manager may add a border offset.
+        {
+            struct Nil;
+            impl ui::Backend for Nil {
+                fn clips(&self) -> Result<Vec<crate::ipc::Clip>, String> { Ok(vec![]) }
+                fn entries(&self) -> Result<Vec<crate::ipc::EntrySummary>, String> { Ok(vec![]) }
+                fn pin(&self, _: &str, _: bool) -> Result<(), String> { Ok(()) }
+                fn reveal(&self, _: &str) -> Result<String, String> { Err("n/a".into()) }
+            }
+            let p = ui::Picker::open(&app.gtk, ui::Kind::Clips, Rc::new(Nil), Some(ui::Anchor { x: 300, y: 200, line_h: 18 }), None, |_| {});
+            glib::timeout_future(Duration::from_millis(900)).await;
+            let pos = ui::x11_root_position(&p.window);
+            let ok = pos.map(|(x, y)| (x - 300).abs() <= 12 && (y - 200).abs() <= 40).unwrap_or(false);
+            r.check("popup placed at the requested anchor (X11)", ok, format!("root position {pos:?}, wanted about (300, 200)"));
+            if let Some(d) = &snap_dir {
+                crate::snapshot(&p.window, &format!("{d}/placement.png"));
+            }
+            p.window.close();
+            glib::timeout_future(Duration::from_millis(400)).await;
+            target.present();
+            until(3000, || target.is_active()).await;
+            user.grab_focus();
+            glib::timeout_future(Duration::from_millis(300)).await;
+        }
+
         // 1. Hotkey -> credentials picker (real Ctrl+Alt+P through the X11 grab if that is the backend).
         let inj = app.injector.clone();
         // Press Ctrl+Alt+P: a combo with two modifiers is sent as Ctrl held + Alt+P tap.
