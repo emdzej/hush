@@ -889,6 +889,9 @@ impl Manager {
         let code_label = heading("", "title-2");
         code_label.set_widget_name("entry-code");
         code_label.set_selectable(false);
+        code_label.set_wrap(false);
+        code_label.set_width_chars(8);
+        code_label.set_xalign(0.0);
         let left_label = dim("");
         left_label.set_hexpand(true);
         let ring = gtk::ProgressBar::new();
