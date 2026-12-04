@@ -185,6 +185,8 @@ class EndToEndTest {
                 out = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()
             }
             if (out != null) return out
+            // A system window (the clipboard preview) can hold focus; a tap on the empty title bar gives it back to the app.
+            if (it % 10 == 9) device.click(device.displayWidth / 2, 150)
             Thread.sleep(200)
         }
         return null
