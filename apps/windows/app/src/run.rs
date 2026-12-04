@@ -77,6 +77,9 @@ fn native_hwnd(p: &Picker) -> Option<HWND> {
 pub fn main() {
     let args = parse_args();
     util::init_dpi();
+    // The UI language follows Windows (HUSH_LANG=pl or =en overrides it, for testing).
+    let lang = std::env::var("HUSH_LANG").ok().filter(|l| !l.is_empty()).unwrap_or_else(util::ui_language);
+    hush_win_core::i18n::set_language(&lang);
     // GitHub runners and many VMs have no GPU: draw in software, which works everywhere.
     std::env::set_var("SLINT_BACKEND", "winit-software");
 
@@ -105,6 +108,8 @@ pub fn main() {
     }
 
     let picker = Picker::new().expect("create the picker window");
+    // Slint's own translations (the window's text) can only be selected once a component exists.
+    let _ = slint::select_bundled_translation(hush_win_core::i18n::language());
     picker.window().set_position(PhysicalPosition::new(-32000, -32000));
     picker.on_row_clicked(|i| app::on_ui(move |c| c.on_row_clicked(i.max(0) as usize)));
 

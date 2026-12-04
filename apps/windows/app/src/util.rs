@@ -26,6 +26,15 @@ pub fn rect(r: RECT) -> Rect {
 }
 
 /// Per-monitor DPI awareness (v2), so every coordinate we see and use is a physical pixel.
+/// The user's Windows display language as a locale name ("pl-PL", "en-US").
+pub fn ui_language() -> String {
+    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+    let mut buf = [0u16; 85];
+    let n = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+    if n <= 1 { return String::new(); }
+    String::from_utf16_lossy(&buf[..(n - 1) as usize])
+}
+
 pub fn init_dpi() {
     // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 is the handle value -4.
     unsafe { SetProcessDpiAwarenessContext(-4isize as _) };

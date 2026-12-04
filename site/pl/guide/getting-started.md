@@ -2,7 +2,7 @@
 
 Hush to aplikacja na każdym z Twoich urządzeń. Aplikacja pilnuje małej usługi w tle (`hushd`), która zajmuje się synchronizacją; nie musisz jej uruchamiać sam. Wszystko da się też zrobić z wiersza poleceń (`hush`), pokazanego pod każdym krokiem.
 
-Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platformy ze źródeł. Aplikacje na macOS i iOS mówią po polsku, jeśli system jest ustawiony na polski; nazwy przycisków w tym przewodniku pochodzą z nich. Aplikacje na Windows i Linuksa są na razie po angielsku.
+Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platformy ze źródeł. Aplikacje na macOS, iOS i Windows mówią po polsku, jeśli system jest ustawiony na polski; nazwy przycisków w tym przewodniku pochodzą z nich. Aplikacja na Linuksa jest na razie po angielsku.
 
 ## 1. Instalacja
 

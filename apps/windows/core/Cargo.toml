@@ -6,6 +6,7 @@ license.workspace = true
 version.workspace = true
 
 [dependencies]
+serde_json = "1"
 hush-client = { path = "../../../crates/hush-client" }
 png = "0.18"
 # Recovery-phrase validation (word list + checksum) so the user gets specific feedback before anything is sent.

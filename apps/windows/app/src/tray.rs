@@ -3,6 +3,7 @@
 //! A tray menu is a static object, so it is rebuilt when what it shows changes (compared by a signature, so a
 //! menu the user has open is not torn down by a refresh that changed nothing).
 
+use hush_win_core::{i18n::tr, trf};
 use hush_client::models::{ClipSummary, PendingJoin, Peer, Status};
 use hush_win_core::display;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
@@ -99,59 +100,59 @@ impl Tray {
             let _ = m.append(&MenuItem::with_id(id.to_owned(), text, enabled, None));
         };
 
-        add(&menu, "Open Hush", "open", true);
+        add(&menu, tr("Open Hush"), "open", true);
         let _ = menu.append(&PredefinedMenuItem::separator());
         match &s.status {
             Some(st) if st.initialized => {
-                add(&menu, &format!("{} ({} of {} devices connected)", st.device_name, st.connected + 1, st.devices.max(1)), "hdr", false);
+                add(&menu, &trf!("{device} ({connected} of {total} devices connected)", device = st.device_name, connected = st.connected + 1, total = st.devices.max(1)), "hdr", false);
             }
-            Some(_) => add(&menu, "No identity yet: open Hush to set one up", "hdr", false),
-            None => add(&menu, "The background service is not running", "hdr", false),
+            Some(_) => add(&menu, tr("No identity yet: open Hush to set one up"), "hdr", false),
+            None => add(&menu, tr("The background service is not running"), "hdr", false),
         }
         if let Some(n) = &s.notice {
-            add(&menu, &format!("Notice: {n}"), "notice", false);
+            add(&menu, &trf!("Notice: {text}", text = n), "notice", false);
         }
         let _ = menu.append(&PredefinedMenuItem::separator());
 
         if !s.pending.is_empty() {
-            add(&menu, "Review join requests…", "devices", true);
+            add(&menu, tr("Review join requests…"), "devices", true);
             for p in &s.pending {
-                add(&menu, &format!("Approve {} (code {})", p.name, p.code), &format!("approve:{}", p.code), true);
-                add(&menu, &format!("Deny {}", p.name), &format!("deny:{}", p.code), true);
+                add(&menu, &trf!("Approve {name} (code {code})", name = p.name, code = p.code), &format!("approve:{}", p.code), true);
+                add(&menu, &trf!("Deny {name}", name = p.name), &format!("deny:{}", p.code), true);
             }
             let _ = menu.append(&PredefinedMenuItem::separator());
         }
 
-        let clips = Submenu::new("Recent clips (click to copy)", !s.clips.is_empty());
+        let clips = Submenu::new(tr("Recent clips (click to copy)"), !s.clips.is_empty());
         for c in s.clips.iter().take(5) {
             let title: String = display::title(c).chars().take(60).collect();
             let _ = clips.append(&MenuItem::with_id(format!("clip:{}", c.id), format!("{title}  ({})", c.origin_name), true, None));
         }
         let _ = menu.append(&clips);
 
-        let devices = Submenu::new("Devices", true);
+        let devices = Submenu::new(tr("Devices"), true);
         for p in &s.peers {
-            let _ = devices.append(&MenuItem::new(format!("{}  {}", if p.connected { "connected:" } else { "offline:" }, p.name), false, None));
+            let _ = devices.append(&MenuItem::new(format!("{}  {}", tr(if p.connected { "connected:" } else { "offline:" }), p.name), false, None));
         }
         if s.peers.is_empty() {
-            let _ = devices.append(&MenuItem::new("no other devices yet", false, None));
+            let _ = devices.append(&MenuItem::new(tr("no other devices yet"), false, None));
         }
         let _ = menu.append(&devices);
         let _ = menu.append(&PredefinedMenuItem::separator());
 
         let paused = s.status.as_ref().map(|st| st.paused).unwrap_or(false);
-        add(&menu, if paused { "Resume recording copies" } else { "Pause recording copies" }, "pause", s.status.is_some());
+        add(&menu, tr(if paused { "Resume recording copies" } else { "Pause recording copies" }), "pause", s.status.is_some());
         let _ = menu.append(&PredefinedMenuItem::separator());
-        add(&menu, "Quit Hush", "quit", true);
+        add(&menu, tr("Quit Hush"), "quit", true);
 
         self.icon.set_menu(Some(Box::new(menu)));
         let tip = if !s.pending.is_empty() {
-            format!("Hush: {} device{} want{} to join", s.pending.len(), if s.pending.len() == 1 { "" } else { "s" }, if s.pending.len() == 1 { "s" } else { "" })
+            if s.pending.len() == 1 { tr("Hush: 1 device wants to join").to_owned() } else { trf!("Hush: {n} devices want to join", n = s.pending.len()) }
         } else {
             match &s.status {
-                Some(st) if st.initialized => format!("Hush: {} connected", st.connected),
-                Some(_) => "Hush: no identity".to_owned(),
-                None => "Hush: service not running".to_owned(),
+                Some(st) if st.initialized => trf!("Hush: {n} connected", n = st.connected),
+                Some(_) => tr("Hush: no identity").to_owned(),
+                None => tr("Hush: service not running").to_owned(),
             }
         };
         let _ = self.icon.set_tooltip(Some(tip));

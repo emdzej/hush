@@ -6,11 +6,11 @@ use hush_client::models::{ClipSummary, EntrySummary};
 pub fn age(created_ms: u64, now_ms: u64) -> String {
     let s = now_ms.saturating_sub(created_ms) / 1000;
     match s {
-        0..=4 => "just now".into(),
-        5..=59 => format!("{s}s ago"),
-        60..=3599 => format!("{} min ago", s / 60),
-        3600..=86_399 => format!("{} h ago", s / 3600),
-        _ => format!("{} d ago", s / 86_400),
+        0..=4 => crate::i18n::tr("just now").into(),
+        5..=59 => crate::trf!("{n}s ago", n = s),
+        60..=3599 => crate::trf!("{n} min ago", n = s / 60),
+        3600..=86_399 => crate::trf!("{n} h ago", n = s / 3600),
+        _ => crate::trf!("{n} d ago", n = s / 86_400),
     }
 }
 
@@ -49,9 +49,9 @@ pub fn title(c: &ClipSummary) -> String {
         return format!("{n}, {}", size(c.size));
     }
     match kind(&c.mime) {
-        Kind::Text => format!("Text, {}", size(c.size)),
-        Kind::Image => format!("Image, {}", size(c.size)),
-        Kind::File => format!("File, {}", size(c.size)),
+        Kind::Text => crate::trf!("Text, {size}", size = size(c.size)),
+        Kind::Image => crate::trf!("Image, {size}", size = size(c.size)),
+        Kind::File => crate::trf!("File, {size}", size = size(c.size)),
     }
 }
 
@@ -74,15 +74,15 @@ pub fn state(c: &ClipSummary) -> ClipState {
 }
 
 pub fn subtitle(c: &ClipSummary, now_ms: u64) -> String {
-    let device = if c.origin_name.is_empty() { "unknown device" } else { c.origin_name.as_str() };
+    let device = if c.origin_name.is_empty() { crate::i18n::tr("unknown device") } else { c.origin_name.as_str() };
     let mut s = format!("{device} · {}", age(c.created_ms, now_ms));
     match state(c) {
         ClipState::Ready => {}
-        ClipState::OnDemand => s.push_str(" · on demand"),
-        ClipState::DeviceOffline => s.push_str(" · device offline"),
+        ClipState::OnDemand => s.push_str(&format!(" · {}", crate::i18n::tr("on demand"))),
+        ClipState::DeviceOffline => s.push_str(&format!(" · {}", crate::i18n::tr("device offline"))),
     }
     if c.pinned {
-        s.push_str(" · pinned");
+        s.push_str(&format!(" · {}", crate::i18n::tr("pinned")));
     }
     s
 }

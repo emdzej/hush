@@ -250,29 +250,29 @@ impl PopupModel {
 
     pub fn placeholder(&self) -> &'static str {
         match self.mode {
-            Mode::Clips => "Search clips",
-            Mode::Passwords => "Search logins",
+            Mode::Clips => crate::i18n::tr("Search clips"),
+            Mode::Passwords => crate::i18n::tr("Search logins"),
         }
     }
 
     pub fn hints(&self) -> &'static str {
         match self.mode {
-            Mode::Clips => "Enter paste    Ctrl+P pin    1-9 quick pick    Esc close",
-            Mode::Passwords => "Enter password    Tab user, then pass    Ctrl+U user    Ctrl+O code    Ctrl+R reveal    Ctrl+C copy",
+            Mode::Clips => crate::i18n::tr("Enter paste    Ctrl+P pin    1-9 quick pick    Esc close"),
+            Mode::Passwords => crate::i18n::tr("Enter password    Tab user, then pass    Ctrl+U user    Ctrl+O code    Ctrl+R reveal    Ctrl+C copy"),
         }
     }
 
     pub fn empty_text(&self) -> Option<String> {
         if self.loading {
-            return Some("Loading…".into());
+            return Some(crate::i18n::tr("Loading…").into());
         }
         if self.count() > 0 {
             return None;
         }
         Some(match (self.mode, self.query.is_empty()) {
-            (Mode::Clips, true) => "No clips in the last 24 hours".into(),
-            (Mode::Passwords, true) => "The vault is empty".into(),
-            (_, false) => format!("Nothing matches “{}”", self.query),
+            (Mode::Clips, true) => crate::i18n::tr("No clips in the last 24 hours").into(),
+            (Mode::Passwords, true) => crate::i18n::tr("The vault is empty").into(),
+            (_, false) => crate::trf!("Nothing matches “{query}”", query = self.query),
         })
     }
 }

@@ -65,16 +65,16 @@ impl PhraseState {
     /// One line for the screen.
     pub fn message(&self) -> String {
         match self {
-            PhraseState::Empty => "Type or paste your 24 recovery words.".into(),
-            PhraseState::NeedMore { have } => format!("{have} of 24 words. {} to go.", WORDS - have),
-            PhraseState::TooMany { have } => format!("{have} words: a recovery phrase has exactly 24."),
+            PhraseState::Empty => crate::i18n::tr("Type or paste your 24 recovery words.").into(),
+            PhraseState::NeedMore { have } => crate::trf!("{have} of 24 words. {left} to go.", have = have, left = WORDS - have),
+            PhraseState::TooMany { have } => crate::trf!("{have} words: a recovery phrase has exactly 24.", have = have),
             PhraseState::UnknownWords(pos) => {
                 let list: Vec<String> = pos.iter().take(4).map(|p| p.to_string()).collect();
-                let more = if pos.len() > 4 { " and more" } else { "" };
-                format!("Not a recovery word at position {}{more}. Check the spelling.", list.join(", "))
+                let more = if pos.len() > 4 { crate::i18n::tr(" and more") } else { "" };
+                crate::trf!("Not a recovery word at position {list}{more}. Check the spelling.", list = list.join(", "), more = more)
             }
-            PhraseState::BadChecksum => "All 24 words are valid, but not together. A word is wrong or two are swapped.".into(),
-            PhraseState::Valid => "Looks right.".into(),
+            PhraseState::BadChecksum => crate::i18n::tr("All 24 words are valid, but not together. A word is wrong or two are swapped.").into(),
+            PhraseState::Valid => crate::i18n::tr("Looks right.").into(),
         }
     }
 }

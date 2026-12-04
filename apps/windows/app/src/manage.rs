@@ -3,6 +3,7 @@
 //! in which order is decided by `hush_win_core::flows` and `hush_win_core::manage` (pure, unit tested); this file
 //! only connects them to the Slint window, the daemon, the clipboard and the file dialogs.
 
+use hush_win_core::{i18n::tr, trf};
 use crate::{autostart, clipboard, dialogs, ClipRowData, DeviceRowData, FoundRowData, LoginRowData, MainWindow, PendingData, WordData};
 use hush_client::models::{ClipSummary, Device, Discovered, EntrySummary, Peer, PendingJoin, Status};
 use hush_client::{Client, EntryDto};
@@ -152,9 +153,9 @@ impl Manage {
     }
 
     fn hotkeys_text(&self) -> String {
-        let mut t: Vec<String> = logic::HOTKEYS.iter().map(|(what, keys)| format!("{keys}    {what}")).collect();
+        let mut t: Vec<String> = logic::HOTKEYS.iter().map(|(what, keys)| format!("{keys}    {}", tr(what))).collect();
         for k in &self.failed_hotkeys {
-            t.push(format!("{k} is already used by another program and is off."));
+            t.push(trf!("{keys} is already used by another program and is off.", keys = k));
         }
         t.join("\n")
     }
@@ -333,7 +334,7 @@ impl Manage {
                 self.win.set_service_text(s("The Hush background service is not running."));
                 if !self.service_banner {
                     self.service_banner = true;
-                    self.error(format!("Cannot reach the Hush background service ({e}). Is hushd running?"));
+                    self.error(trf!("Cannot reach the Hush background service ({error}). Is hushd running?", error = e));
                 }
                 return;
             }
@@ -345,9 +346,9 @@ impl Manage {
                 self.own_key = st.device_key.clone();
                 self.win.set_paused(st.paused);
                 self.win.set_service_text(s(&if st.initialized {
-                    format!("{} · {} of {} devices connected", st.device_name, st.connected + 1, st.devices.max(1))
+                    trf!("{device} · {connected} of {total} devices connected", device = st.device_name, connected = st.connected + 1, total = st.devices.max(1))
                 } else {
-                    format!("{} · no identity yet", st.device_name)
+                    trf!("{device} · no identity yet", device = st.device_name)
                 }));
                 // Someone ran `hush init` / joined from elsewhere while we were on a start screen.
                 if st.initialized && matches!(self.onboarding.screen, Screen::Welcome | Screen::JoinChoose | Screen::JoinFailed { .. }) {
@@ -358,7 +359,7 @@ impl Manage {
                     match self.onboarding.join_poll(&st, now_ms()) {
                         JoinProgress::Joined => {
                             self.sync_screen();
-                            self.info("This device joined your network. Your passwords and clips will appear in a moment.");
+                            self.info(tr("This device joined your network. Your passwords and clips will appear in a moment."));
                         }
                         JoinProgress::Failed(_) => self.sync_screen(),
                         JoinProgress::Waiting => {}
@@ -391,7 +392,7 @@ impl Manage {
             let codes: Vec<String> = self.pending.iter().map(|p| p.code.clone()).collect();
             let fresh = codes.iter().any(|c| !self.last_pending.contains(c));
             if fresh && self.win.get_page() != 2 && self.is_visible() {
-                self.info("Another device wants to join. Open Devices to approve it.");
+                self.info(tr("Another device wants to join. Open Devices to approve it."));
             }
             self.last_pending = codes;
         }
@@ -478,7 +479,7 @@ impl Manage {
                     Err(e) => self.error(e),
                 }
             }
-            Err(e) => self.error(format!("Could not create the identity: {e}")),
+            Err(e) => self.error(trf!("Could not create the identity: {error}", error = e)),
         }
     }
 
@@ -489,7 +490,7 @@ impl Manage {
             return;
         }
         let owner = self.hwnd();
-        if let Some(p) = dialogs::save_file(owner, "Save your recovery phrase", &[("Text files", "*.txt")], phrase::FILE_NAME, "txt") {
+        if let Some(p) = dialogs::save_file(owner, tr("Save your recovery phrase"), &[(tr("Text files"), "*.txt")], tr(phrase::FILE_NAME), "txt") {
             self.save_phrase_to(p);
         }
     }
@@ -498,11 +499,11 @@ impl Manage {
     pub fn save_phrase_to(&mut self, path: std::path::PathBuf) {
         let text = match &self.onboarding.screen {
             Screen::Phrase { words, .. } => phrase::file_text(words),
-            _ => return self.error("The recovery words are not on screen."),
+            _ => return self.error(tr("The recovery words are not on screen.")),
         };
         match std::fs::write(&path, text.as_bytes()) {
-            Ok(()) => self.info(format!("Saved to {}. Anyone with this file can rebuild your identity: keep it offline.", path.display())),
-            Err(e) => self.error(format!("Could not save the file: {e}")),
+            Ok(()) => self.info(trf!("Saved to {path}. Anyone with this file can rebuild your identity: keep it offline.", path = path.display())),
+            Err(e) => self.error(trf!("Could not save the file: {error}", error = e)),
         }
     }
 
@@ -515,7 +516,7 @@ impl Manage {
                 self.win.set_wrote_down(false);
                 self.sync_screen();
                 self.win.set_page(0);
-                self.info("Your identity is ready. Add your other devices from Devices, or import your passwords from Passwords.");
+                self.info(tr("Your identity is ready. Add your other devices from Devices, or import your passwords from Passwords."));
                 self.poll();
             }
             Err(e) => self.error(e),
@@ -595,7 +596,7 @@ impl Manage {
                 self.onboarding.restore_done();
                 self.sync_screen();
             }
-            Err(e) => self.error(format!("Could not restore: {e}")),
+            Err(e) => self.error(trf!("Could not restore: {error}", error = e)),
         }
     }
 
@@ -631,14 +632,14 @@ impl Manage {
     fn clip_copy(&mut self, i: usize) {
         let Some(c) = self.shown_clips.get(i).cloned() else { return };
         if display::state(&c) == ClipState::DeviceOffline {
-            return self.error(format!("{} is offline, so this clip cannot be fetched. Try again when it is back.", c.origin_name));
+            return self.error(trf!("{device} is offline, so this clip cannot be fetched. Try again when it is back.", device = c.origin_name));
         }
         let client = self.client.clone();
-        self.info(format!("Fetching from {}…", if c.origin_name.is_empty() { "your device" } else { &c.origin_name }));
+        self.info(trf!("Fetching from {device}…", device = if c.origin_name.is_empty() { tr("your device") } else { &c.origin_name }));
         self.spawn(async move { client.clip_content(&c.id).await.map_err(|e| e.to_string()) }, |m, r| match r {
             // Marked so Win+V history and cloud clipboard skip it, like what the pickers paste.
             Ok(content) => match clipboard::write_clip(&content, true) {
-                Ok(()) => m.info("Copied to the clipboard."),
+                Ok(()) => m.info(tr("Copied to the clipboard.")),
                 Err(e) => m.error(e),
             },
             Err(e) => m.error(e),
@@ -659,12 +660,12 @@ impl Manage {
     fn send_clipboard(&mut self) {
         let text = clipboard::read_text().filter(|t| !t.is_empty());
         let Some(text) = text else {
-            return self.error("The clipboard has no text to send. (Images and files: use Send file.)");
+            return self.error(tr("The clipboard has no text to send. (Images and files: use Send file.)"));
         };
         let client = self.client.clone();
         self.spawn(async move { client.send_clip(text.as_bytes(), "text/plain", None, false).await.map_err(|e| e.to_string()) }, |m, r| match r {
             Ok(_) => {
-                m.info("Sent to your other devices.");
+                m.info(tr("Sent to your other devices."));
                 m.poll();
             }
             Err(e) => m.error(e),
@@ -673,7 +674,7 @@ impl Manage {
 
     fn send_file(&mut self) {
         let owner = self.hwnd();
-        if let Some(p) = dialogs::open_file(owner, "Send a file to your other devices", &[]) {
+        if let Some(p) = dialogs::open_file(owner, tr("Send a file to your other devices"), &[]) {
             self.send_file_path(p);
         }
     }
@@ -686,7 +687,7 @@ impl Manage {
             async move {
                 let md = tokio::fs::metadata(&path).await.map_err(|e| e.to_string())?;
                 if md.len() > logic::MAX_FILE_BYTES {
-                    return Err(format!("{name} is larger than 100 MB."));
+                    return Err(trf!("{name} is larger than 100 MB.", name = name));
                 }
                 let bytes = tokio::fs::read(&path).await.map_err(|e| e.to_string())?;
                 client.send_clip(&bytes, logic::mime_for_name(&name), Some(&name), false).await.map_err(|e| e.to_string())?;
@@ -694,7 +695,7 @@ impl Manage {
             },
             |m, r: Result<String, String>| match r {
                 Ok(n) => {
-                    m.info(format!("Sent {n}."));
+                    m.info(trf!("Sent {name}.", name = n));
                     m.poll();
                 }
                 Err(e) => m.error(e),
@@ -771,7 +772,7 @@ impl Manage {
         let client = self.client.clone();
         let n = name.clone();
         self.spawn(async move { client.set_identity_name(&n).await.map_err(|e| e.to_string()) }, move |m, r| match r {
-            Ok(()) => { m.win.set_rename_input(s("")); m.win.set_identity_name(s(&name)); m.info(format!("Identity renamed to {name}.")); }
+            Ok(()) => { m.win.set_rename_input(s("")); m.win.set_identity_name(s(&name)); m.info(trf!("Identity renamed to {name}.", name = name)); }
             Err(e) => m.error(e),
         });
     }
@@ -781,7 +782,7 @@ impl Manage {
         let client = self.client.clone();
         self.spawn(async move { client.vault_code(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
             Ok(c) => match clipboard::copy_secret(&c.code, copy_clear_after()) {
-                Ok(()) => m.info(format!("Code copied. It is removed from the clipboard in {} seconds.", copy_clear_after().as_secs())),
+                Ok(()) => m.info(trf!("Code copied. It is removed from the clipboard in {seconds} seconds.", seconds = copy_clear_after().as_secs())),
                 Err(e) => m.error(e),
             },
             Err(e) => m.error(e),
@@ -825,7 +826,7 @@ impl Manage {
         let client = self.client.clone();
         self.spawn(async move { client.credential(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
             Ok(cred) => match clipboard::copy_secret(&cred.password, copy_clear_after()) {
-                Ok(()) => m.info(format!("Password copied. It is removed from the clipboard in {} seconds.", copy_clear_after().as_secs())),
+                Ok(()) => m.info(trf!("Password copied. It is removed from the clipboard in {seconds} seconds.", seconds = copy_clear_after().as_secs())),
                 Err(e) => m.error(e),
             },
             Err(e) => m.error(e),
@@ -835,7 +836,7 @@ impl Manage {
     fn detail_copy_user(&mut self) {
         let user = self.win.get_detail_user().to_string();
         match clipboard::set_text(&user) {
-            Ok(()) => self.info("Username copied."),
+            Ok(()) => self.info(tr("Username copied.")),
             Err(e) => self.error(e),
         }
     }
@@ -843,7 +844,7 @@ impl Manage {
     fn login_add(&mut self) {
         self.editing = None;
         self.clear_form();
-        self.win.set_form_heading(s("Add login"));
+        self.win.set_form_heading(s(tr("Add login")));
         self.win.set_sheet_error(s(""));
         self.win.set_sheet(1);
     }
@@ -861,7 +862,7 @@ impl Manage {
                 m.win.set_form_notes(s(&cred.notes));
                 m.win.set_form_otp(s(&cred.otp));
                 m.win.set_form_show_pass(false);
-                m.win.set_form_heading(s("Edit login"));
+                m.win.set_form_heading(s(tr("Edit login")));
                 m.win.set_sheet_error(s(""));
                 m.win.set_sheet(1);
             }
@@ -902,7 +903,7 @@ impl Manage {
                 Ok(id) => {
                     m.close_sheet();
                     m.selected_login = Some(id);
-                    m.info("Saved.");
+                    m.info(tr("Saved."));
                     m.poll();
                 }
                 Err(e) => m.win.set_sheet_error(s(&e)),
@@ -914,9 +915,9 @@ impl Manage {
         let Some(id) = self.selected_login.clone() else { return };
         let title = self.win.get_detail_title().to_string();
         self.confirm = Some(Confirm::DeleteLogin { id });
-        self.win.set_confirm_title(s(&format!("Delete {title}?")));
-        self.win.set_confirm_text(s("This removes the login from all your devices. It cannot be undone, unless you have a backup."));
-        self.win.set_confirm_button(s("Delete"));
+        self.win.set_confirm_title(s(&trf!("Delete {title}?", title = title)));
+        self.win.set_confirm_text(s(tr("This removes the login from all your devices. It cannot be undone, unless you have a backup.")));
+        self.win.set_confirm_button(s(tr("Delete")));
         self.win.set_sheet(2);
     }
 
@@ -948,7 +949,7 @@ impl Manage {
                         Ok(()) => {
                             m.selected_login = None;
                             m.revealed_login = None;
-                            m.info("Deleted.");
+                            m.info(tr("Deleted."));
                         }
                         Err(e) => m.error(e),
                     }
@@ -959,7 +960,7 @@ impl Manage {
                 self.spawn(async move { client.remove_device(&key).await.map_err(|e| e.to_string()) }, move |m, r| {
                     m.close_sheet();
                     match r {
-                        Ok(()) => m.info(format!("{name} was removed.")),
+                        Ok(()) => m.info(trf!("{name} was removed.", name = name)),
                         Err(e) => m.error(e),
                     }
                     m.poll();
@@ -985,7 +986,7 @@ impl Manage {
 
     fn import_csv(&mut self) {
         let owner = self.hwnd();
-        if let Some(p) = dialogs::open_file(owner, "Import passwords from a CSV file", &[("CSV files", "*.csv")]) {
+        if let Some(p) = dialogs::open_file(owner, tr("Import passwords from a CSV file"), &[(tr("CSV files"), "*.csv")]) {
             self.import_csv_path(p);
         }
     }
@@ -1003,7 +1004,7 @@ impl Manage {
                     m.info(logic::csv_reminder(n, &file));
                     m.poll();
                 }
-                Err(e) => m.error(format!("Could not import: {e}")),
+                Err(e) => m.error(trf!("Could not import: {error}", error = e)),
             },
         );
     }
@@ -1020,7 +1021,7 @@ impl Manage {
         }
         let owner = self.hwnd();
         let name = logic::backup_file_name(&logic::date_ymd(now_ms()));
-        if let Some(p) = dialogs::save_file(owner, "Save the encrypted backup", &[("Hush backups", "*.hush")], &name, "hush") {
+        if let Some(p) = dialogs::save_file(owner, tr("Save the encrypted backup"), &[(tr("Hush backups"), "*.hush")], &name, "hush") {
             self.export_to_path(p, a);
         }
     }
@@ -1037,7 +1038,7 @@ impl Manage {
             move |m, r| match r {
                 Ok(()) => {
                     m.close_sheet();
-                    m.info(format!("Backup saved to {shown}. Keep it, and your 24 recovery words, somewhere safe."));
+                    m.info(trf!("Backup saved to {path}. Keep it, and your 24 recovery words, somewhere safe.", path = shown));
                 }
                 Err(e) => m.win.set_sheet_error(s(&e)),
             },
@@ -1046,7 +1047,7 @@ impl Manage {
 
     fn import_backup(&mut self) {
         let owner = self.hwnd();
-        if let Some(p) = dialogs::open_file(owner, "Import a Hush backup", &[("Hush backups", "*.hush")]) {
+        if let Some(p) = dialogs::open_file(owner, tr("Import a Hush backup"), &[(tr("Hush backups"), "*.hush")]) {
             self.open_backup_sheet(p);
         }
     }
@@ -1073,7 +1074,7 @@ impl Manage {
             |m, r| match r {
                 Ok(n) => {
                     m.close_sheet();
-                    m.info(format!("Imported {n} logins from the backup."));
+                    m.info(trf!("Imported {n} logins from the backup.", n = n));
                     m.poll();
                 }
                 Err(e) => m.win.set_sheet_error(s(&e)),
@@ -1088,7 +1089,7 @@ impl Manage {
         let client = self.client.clone();
         self.spawn(async move { client.approve(&p.code).await.map_err(|e| e.to_string()).map(|_| p.name) }, |m, r| {
             match r {
-                Ok(name) => m.info(format!("{name} was added to your network.")),
+                Ok(name) => m.info(trf!("{name} was added to your network.", name = name)),
                 Err(e) => m.error(e),
             }
             m.poll();
@@ -1100,7 +1101,7 @@ impl Manage {
         let client = self.client.clone();
         self.spawn(async move { client.deny(&p.code).await.map_err(|e| e.to_string()).map(|_| p.name) }, |m, r| {
             match r {
-                Ok(name) => m.info(format!("Denied {name}.")),
+                Ok(name) => m.info(trf!("Denied {name}.", name = name)),
                 Err(e) => m.error(e),
             }
             m.poll();
@@ -1121,7 +1122,7 @@ impl Manage {
 
     fn autostart_toggled(&mut self, on: bool) {
         match autostart::set(on) {
-            Ok(()) => self.info(if on { "Hush will start when you sign in." } else { "Hush will no longer start when you sign in." }),
+            Ok(()) => self.info(tr(if on { "Hush will start when you sign in." } else { "Hush will no longer start when you sign in." })),
             Err(e) => {
                 self.win.set_autostart(autostart::is_enabled());
                 self.error(e);
