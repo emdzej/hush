@@ -8,6 +8,8 @@ public struct HushStatus: Codable, Equatable {
     public var deviceKey: String
     public var initialized: Bool
     public var netId: String?
+    /// The identity's human name; absent from older daemons.
+    public var identityName: String?
     public var listen: String
     public var devices: Int
     public var connected: Int
@@ -92,14 +94,25 @@ public struct Empty: Codable, Equatable {}
 public struct DiscoveredDevice: Codable, Equatable, Identifiable {
     public var name: String
     public var key: String
+    /// Name of the identity it belongs to, as advertised; empty when none (or an older daemon).
+    public var identityName: String = ""
     /// Hash of the identity it belongs to; empty when it has no identity yet.
     public var net: String
     public var addrs: [String]
     public var ours: Bool
     public var id: String { key }
 
-    public init(name: String, key: String, net: String, addrs: [String], ours: Bool) {
-        self.name = name; self.key = key; self.net = net; self.addrs = addrs; self.ours = ours
+    public init(name: String, key: String, net: String, addrs: [String], ours: Bool, identityName: String = "") {
+        self.name = name; self.key = key; self.net = net; self.addrs = addrs; self.ours = ours; self.identityName = identityName
+    }
+
+    enum CodingKeys: String, CodingKey { case name, key, identityName, net, addrs, ours }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name); key = try c.decode(String.self, forKey: .key)
+        identityName = try c.decodeIfPresent(String.self, forKey: .identityName) ?? ""
+        net = try c.decode(String.self, forKey: .net); addrs = try c.decode([String].self, forKey: .addrs)
+        ours = try c.decode(Bool.self, forKey: .ours)
     }
 }
 

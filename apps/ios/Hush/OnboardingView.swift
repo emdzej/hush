@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct OnboardingView: View {
     @EnvironmentObject var model: AppModel
     @State private var address = ""
+    @State private var identityName = ""
     @State private var restoring = false
     @State private var phraseInput = ""
     @State private var wroteItDown = false
@@ -38,7 +39,12 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("This is my first device").font(.headline)
                 Text("Create a new identity. You will get a 24-word recovery phrase.").font(.subheadline).foregroundStyle(Brand.secondaryText)
-                Button("Create identity") { Task { await model.createIdentity() } }.buttonStyle(.borderedProminent)
+                TextField("Identity name, e.g. your name", text: $identityName)
+                    .textFieldStyle(.roundedBorder).textContentType(.name)
+                Text("Your other devices see this name when they join.").font(.caption).foregroundStyle(Brand.secondaryText)
+                Button("Create identity") { Task { await model.createIdentity(name: identityName) } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(identityName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
 
@@ -54,14 +60,21 @@ struct OnboardingView: View {
                     Button {
                         Task { await model.join(addresses: d.addrs) }
                     } label: {
-                        HStack { Image(systemName: "laptopcomputer"); Text(d.name); Spacer(); Image(systemName: "chevron.right").font(.caption) }
+                        HStack {
+                            Image(systemName: "laptopcomputer")
+                            VStack(alignment: .leading) {
+                                Text(d.identityName.isEmpty ? "Unnamed identity" : d.identityName).font(.body.weight(.semibold))
+                                Text("via \(d.name)").font(.caption).foregroundStyle(Brand.secondaryText)
+                            }
+                            Spacer(); Image(systemName: "chevron.right").font(.caption)
+                        }
                     }
                     .buttonStyle(.bordered)
                 }
                 Divider()
                 Text("Or enter an address").font(.subheadline).foregroundStyle(Brand.secondaryText)
                 HStack {
-                    TextField("100.64.0.7:4433", text: $address)
+                    TextField("host:port", text: $address)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.numbersAndPunctuation)
                         .textFieldStyle(.roundedBorder)
                     Button("Join") { Task { await model.join(addresses: [address.trimmingCharacters(in: .whitespaces)]) } }
@@ -76,7 +89,8 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Enter your 24-word recovery phrase").font(.subheadline)
                     TextEditor(text: $phraseInput).frame(height: 90).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Restore identity") { Task { await model.restore(phrase: phraseInput); phraseInput = "" } }
+                    TextField("Identity name", text: $identityName).textFieldStyle(.roundedBorder)
+                    Button("Restore identity") { Task { await model.restore(phrase: phraseInput, name: identityName); phraseInput = "" } }
                         .buttonStyle(.borderedProminent).disabled(phraseInput.split(separator: " ").count < 24)
                     Text("Then import an encrypted backup from Settings to bring your passwords back.")
                         .font(.caption).foregroundStyle(Brand.secondaryText)

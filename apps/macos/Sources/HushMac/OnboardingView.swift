@@ -7,6 +7,7 @@ struct OnboardingView: View {
     enum Step: Equatable { case welcome, join, waiting(String), failed(String), restore }
     @State private var step: Step = .welcome
     @State private var busy = false
+    @State private var identityName = NSFullUserName()
 
     var body: some View {
         ZStack {
@@ -48,8 +49,14 @@ struct OnboardingView: View {
                     Text("This is my first device").font(.headline)
                     Text("Create a new identity. You will get a 24-word recovery phrase to write down.")
                         .foregroundStyle(.secondary)
-                    Button("Create identity") { Task { busy = true; await model.createIdentity(); busy = false } }
-                        .buttonStyle(.borderedProminent).disabled(busy).testID("create-identity")
+                    TextField("Identity name", text: $identityName, prompt: Text("e.g. your name"))
+                        .textFieldStyle(.roundedBorder).frame(maxWidth: 320).testID("identity-name")
+                    Text("Your other devices see this name when they join, so you know what you are joining.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("Create identity") { Task { busy = true; await model.createIdentity(name: identityName); busy = false } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy || identityName.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .testID("create-identity")
                 }
             }
             Card {
@@ -168,7 +175,10 @@ struct JoinView: View {
                         Button { Task { await start(d.key) } } label: {
                             HStack {
                                 Image(systemName: "laptopcomputer")
-                                Text(d.name).fontWeight(.semibold)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(d.identityName.isEmpty ? "Unnamed identity" : d.identityName).fontWeight(.semibold)
+                                    Text("via \(d.name)").font(.caption).foregroundStyle(.secondary)
+                                }
                                 Spacer()
                                 Text(d.addrs.first ?? "").font(.caption).foregroundStyle(.secondary)
                                 Image(systemName: "chevron.right").font(.caption)

@@ -101,8 +101,8 @@ final class AppModel: ObservableObject {
 
     // MARK: identity
 
-    func createIdentity() async {
-        guard let phrase = await attempt({ try await client.initIdentity() }) else { return }
+    func createIdentity(name: String) async {
+        guard let phrase = await attempt({ try await client.initIdentity(name: name) }) else { return }
         recoveryPhrase = phrase
         await refresh()
     }
@@ -114,8 +114,8 @@ final class AppModel: ObservableObject {
         await attempt { try await client.join(target: target) }
     }
 
-    func restore(phrase: String) async -> Bool {
-        guard await attempt({ try await client.restore(phrase: phrase) }) != nil else { return false }
+    func restore(phrase: String, name: String = "") async -> Bool {
+        guard await attempt({ try await client.restore(phrase: phrase, name: name) }) != nil else { return false }
         await refresh()
         return true
     }

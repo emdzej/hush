@@ -5,6 +5,7 @@ struct DevicesView: View {
     @ObservedObject var model: AppModel
     @State private var removing: DeviceInfo?
     @State private var address = ""
+    @State private var newName = ""
 
     private func connected(_ d: DeviceInfo) -> Bool { model.peers.first { $0.key == d.key }?.connected ?? false }
 
@@ -14,6 +15,27 @@ struct DevicesView: View {
                 Section("Waiting for your approval") {
                     ForEach(model.pending) { p in PendingRow(model: model, request: p) }
                 }
+            }
+
+            Section("Identity") {
+                LabeledContent("Name") {
+                    HStack {
+                        TextField("Identity name", text: $newName, prompt: Text(model.status?.identityName ?? "Unnamed"))
+                            .frame(maxWidth: 220).testID("identity-rename")
+                        Button("Rename") {
+                            Task {
+                                let n = newName.trimmingCharacters(in: .whitespaces)
+                                if await model.attempt({ try await model.client.renameIdentity(n) }) != nil {
+                                    model.show("Renamed to \(n). Your other devices pick it up when they connect."); newName = ""
+                                    await model.refresh()
+                                }
+                            }
+                        }
+                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+                Text("Devices that join see this name, so they know which identity they are joining.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
 
             Section("Your devices") {

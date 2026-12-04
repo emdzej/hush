@@ -413,3 +413,13 @@ final class LocalAddressTests: XCTestCase {
         XCTAssertFalse(LocalAddresses.current().contains { $0.ip.hasPrefix("127.") })
     }
 }
+
+final class IdentityNameDecodeTests: XCTestCase {
+    func testDiscoveredCarriesIdentityNameAndToleratesOldDaemons() throws {
+        let dec = JSONDecoder(); dec.keyDecodingStrategy = .convertFromSnakeCase
+        let new = try dec.decode(DiscoveredDevice.self, from: Data(#"{"name":"Mac","identity_name":"Michał","key":"ab","net":"n","addrs":[],"ours":false}"#.utf8))
+        XCTAssertEqual(new.identityName, "Michał")
+        let old = try dec.decode(DiscoveredDevice.self, from: Data(#"{"name":"Mac","key":"ab","net":"n","addrs":[],"ours":false}"#.utf8))
+        XCTAssertEqual(old.identityName, "")
+    }
+}
