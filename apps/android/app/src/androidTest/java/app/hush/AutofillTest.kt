@@ -76,7 +76,7 @@ class AutofillTest {
         val intent = Intent(inst.targetContext, AutofillAuthActivity::class.java)
             .putExtra(AutofillAuthActivity.EXTRA_USER, userId).putExtra(AutofillAuthActivity.EXTRA_PASSWORD, passId)
             .putExtra(AutofillAuthActivity.EXTRA_PACKAGE, "com.example.app")
-        ActivityScenario.launch<AutofillAuthActivity>(intent).use { s ->
+        ActivityScenario.launchActivityForResult<AutofillAuthActivity>(intent).use { s ->
             val row = device.wait(Until.findObject(By.text("Example Mail")), 20_000) ?: run { shot("24-picker-no-list"); error("credential list did not appear") }
             shot("24-picker-list")
             row.click()
