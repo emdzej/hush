@@ -86,9 +86,8 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - No settings UI or configurable hotkeys; content moves through memory (100 MB cap), not streamed to disk.
 
 ## Next
-- **iOS Share extension:** share text, links, images and files from any app to your other devices (iOS cannot watch the clipboard in the background, so this is the natural "send").
-- **Import by Credential Exchange (iOS/macOS 26):** Hush is offered under Apple Passwords' "Export Data to Another App" and imports logins (and one-time-code secrets) without a CSV file on disk.
-- **macOS extensions:** an Xcode-built app bundle with an AutoFill credential provider (Safari and app password fields, and the Passwords export) and a Share extension.
+- **Try on devices:** the iOS Share extension, the Credential Exchange import (iOS/macOS 26), and the macOS AutoFill provider and Share extension. All are built, signed and installed; none has been exercised by hand yet.
+- **i18n on Windows, Linux and Android** (macOS and iOS are in English and Polish; translations in `apps/l10n`).
 
 ## Later
 - **One-time codes (TOTP, RFC 6238)** bound to a login. You store the setup secret on the vault entry by scanning the QR code, pasting the `otpauth://` URI or importing it. The code generator is then tied to that entry's website, so it syncs with the login and is offered next to it: the credentials picker and the AutoFill provider fill the code for the same site, and the macOS picker can paste it after the password. The secret is a vault field (signed op log, encrypted like the password). Codes are computed on the device and never go through clip history. Import `otpauth` fields from Apple Passwords where present. First follow-up after v1.
