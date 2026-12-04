@@ -161,6 +161,12 @@ async fn create(r: &Run) {
     r.until("welcome page on a fresh device", 30, || r.m.page() == "welcome").await;
     r.shot(&format!("{tag}01-welcome")).await;
 
+    r.set_text("identity-name", "");
+    if find_any("create-identity").map(|w| w.is_sensitive()).unwrap_or(true) {
+        r.fail("Create identity is enabled with an empty name");
+    }
+    r.ok("Create identity is disabled until an identity name is entered");
+    r.set_text("identity-name", "CI Home Create");
     r.click("create-identity");
     r.until("recovery phrase page", 30, || r.m.page() == "phrase").await;
     let grid = find_any("recovery-words").expect("grid");
@@ -196,7 +202,8 @@ async fn create(r: &Run) {
     if mode != 0o600 {
         r.fail(&format!("phrase file mode is {mode:o}, expected 600"));
     }
-    if !text.starts_with("Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. ") || text.lines().count() != 3 + 24 {
+    let head = format!("{}\n{}\n\n1. ", crate::i18n::tr("Hush recovery phrase"), crate::i18n::tr("Anyone with these words can rebuild your identity. Keep this file offline."));
+    if !text.starts_with(&head) || text.lines().count() != 3 + 24 {
         r.fail("phrase file content is not in the agreed format");
     }
     r.ok("phrase file has the agreed format and mode 0600");
@@ -209,6 +216,11 @@ async fn create(r: &Run) {
         r.fail("the words are still in the widget tree after Continue");
     }
     r.ok("the words are gone from the widget tree after Continue");
+    let named = crate::ipc::Client::new().status().ok().and_then(|s| s.identity_name);
+    if named.as_deref() != Some("CI Home Create") {
+        r.fail(&format!("the daemon reports identity name {named:?}"));
+    }
+    r.ok("the identity name reached the daemon");
     r.shot(&format!("{tag}03-clips-empty")).await;
     r.m.show_tab("passwords");
     r.shot(&format!("{tag}04-passwords-empty")).await;
@@ -244,6 +256,9 @@ async fn join(r: &Run) {
         r.fail("entry fields are wrong");
     }
     r.ok("entry fields are filled from the vault");
+    // The seeded login has a one-time-code setup: the dialog shows the live code, grouped as "123 456".
+    r.until("one-time code is shown", 15, || find_any("entry-code").and_then(|w| w.downcast_ref::<gtk::Label>().map(|l| l.text().to_string())).map(|t| { let d: Vec<char> = t.chars().collect(); d.len() == 7 && d[3] == ' ' && d.iter().filter(|c| c.is_ascii_digit()).count() == 6 }).unwrap_or(false)).await;
+    if !r.text_of("entry-otp").is_empty() { r.ok("the one-time-code field is filled (masked)"); } else { r.fail("the one-time-code field is empty"); }
     let pwd = find_any("entry-password").unwrap();
     r.shot_dialog("13-entry", &pwd).await;
     if let Some(w) = pwd.root().and_then(|x| x.downcast::<gtk::Window>().ok()) {
@@ -257,6 +272,7 @@ async fn join(r: &Run) {
     r.set_text("entry-url", "https://gtk.example.org");
     r.set_text("entry-user", "demo-user");
     r.set_text("entry-password", "demo-pass-2");
+    r.set_text("entry-otp", "JBSWY3DPEHPK3PXP");
     r.click("entry-save");
     r.until("added entry is listed", 30, || any_label_contains("Added in GTK")).await;
     std::fs::write(r.dir.join("added-entry"), "Added in GTK").unwrap();
@@ -277,9 +293,13 @@ async fn join(r: &Run) {
     r.until("approval removes the request and lists the new device", 60, || find_any("pending-code").is_none() && any_label_contains("Device C")).await;
     r.shot("15-devices").await;
 
-    // Settings: pause and start-at-login.
+    // Settings: the identity name came with the join; rename it; pause and start-at-login.
     r.m.show_tab("settings");
     let client = crate::ipc::Client::new();
+    r.until("settings show the identity name from the other device", 30, || r.text_of("identity-shown") == "CI Home").await;
+    r.set_text("rename-entry", "CI Renamed");
+    r.click("rename-go");
+    r.until("rename reaches the daemon and the window", 30, || client.status().ok().and_then(|s| s.identity_name).as_deref() == Some("CI Renamed") && r.text_of("identity-shown") == "CI Renamed").await;
     let pause = find_any("pause-switch").unwrap().downcast::<gtk::Switch>().unwrap();
     pause.set_active(true);
     r.until("pause reaches the daemon", 10, || client.status().map(|s| s.paused).unwrap_or(false)).await;

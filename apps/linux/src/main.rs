@@ -2,6 +2,8 @@
 
 mod caret;
 mod inject;
+mod i18n;
+use i18n::{fmt, plural, tr};
 mod ipc;
 mod manage;
 mod model;
@@ -132,7 +134,7 @@ impl App {
             let r = gio::spawn_blocking(move || inj.play(&inject::steps_for_paste())).await;
             match r {
                 Ok(Ok(())) => {}
-                Ok(Err(e)) => notify(&this.gtk, "Hush: could not paste", &format!("{e}. The clip is on the clipboard; press Ctrl+V.")),
+                Ok(Err(e)) => notify(&this.gtk, tr("Hush: could not paste"), &fmt(tr("%@. The clip is on the clipboard; press Ctrl+V."), &[&e])),
                 Err(_) => {}
             }
             glib::timeout_future(std::time::Duration::from_millis(300)).await;
@@ -161,7 +163,7 @@ impl App {
                 glib::spawn_future_local(async move {
                     match gio::spawn_blocking(move || c.newest_remote()).await {
                         Ok(Ok(content)) => this.paste_content(content),
-                        Ok(Err(e)) => notify(&this.gtk, "Hush", &format!("Nothing to paste: {e}")),
+                        Ok(Err(e)) => notify(&this.gtk, "Hush", &fmt(tr("Nothing to paste: %@"), &[&e])),
                         Err(_) => {}
                     }
                 });
@@ -250,12 +252,12 @@ impl App {
                 glib::spawn_future_local(async move {
                     match gio::spawn_blocking(move || c.clip_content(&id)).await {
                         Ok(Ok(content)) => this.paste_content(content),
-                        Ok(Err(e)) => notify(&this.gtk, "Hush: clip unavailable", &e),
+                        Ok(Err(e)) => notify(&this.gtk, tr("Hush: clip unavailable"), &e),
                         Err(_) => {}
                     }
                 });
             }
-            ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) => {
+            ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) | ui::Action::TypeCode(id) => {
                 let (c, inj, kind) = (self.client.clone(), self.injector.clone(), a.clone());
                 glib::spawn_future_local(async move {
                     // The secret is requested now, used, and dropped inside the worker.
@@ -272,6 +274,14 @@ impl App {
                             }
                             ui::Action::TypeUsername(_) => {
                                 inj.play(&inject::steps_for_text(&e.username))?;
+                                None
+                            }
+                            ui::Action::TypeCode(_) => {
+                                // The code is computed by hushd now and typed; it never touches the clipboard.
+                                let mut c = c.vault_code(&id)?;
+                                let r = inj.play(&inject::steps_for_text(&c.code));
+                                wipe(&mut c.code);
+                                r?;
                                 None
                             }
                             _ => Some(e.password.clone()),
@@ -293,7 +303,7 @@ impl App {
                             }
                         }
                         Ok(Ok(None)) => {}
-                        Ok(Err(e)) => notify(&this.gtk, "Hush: could not type", &e),
+                        Ok(Err(e)) => notify(&this.gtk, tr("Hush: could not type"), &e),
                         Err(_) => {}
                     }
                 });
@@ -312,17 +322,17 @@ impl App {
                 }
                 let mut seen = this.announced_pending.borrow_mut();
                 if s.pending_joins > *seen {
-                    notify(&this.gtk, "Hush: a device wants to join", "Open Hush and compare the code before approving.");
+                    notify(&this.gtk, tr("Hush: a device wants to join"), tr("Open Hush and compare the code before approving."));
                 }
                 *seen = s.pending_joins;
             }
             let Some(h) = this.tray.borrow().clone() else { return };
             let paused = *this.paused.borrow();
             let (status, warning) = match &st {
-                Ok(s) if !s.initialized => ("No identity yet: open Hush to create or join one".to_string(), None),
-                Ok(s) if s.pending_joins > 0 => (format!("{} device(s) waiting for approval: open Hush", s.pending_joins), None),
-                Ok(s) => (format!("{}: {} of {} devices connected", s.device_name, s.connected, s.devices), None),
-                Err(_) => ("hushd is not running".to_string(), Some(format!("start it with `hushd` ({})", this.client.socket().display()))),
+                Ok(s) if !s.initialized => (tr("No identity yet: open Hush to create or join one").to_string(), None),
+                Ok(s) if s.pending_joins > 0 => (plural("%lld devices waiting for approval: open Hush", s.pending_joins as u64), None),
+                Ok(s) => (fmt(tr("%@: %lld of %lld devices connected"), &[&s.device_name, &s.connected, &s.devices]), None),
+                Err(_) => (tr("hushd is not running").to_string(), Some(fmt(tr("start it with `hushd` (%@)"), &[&this.client.socket().display()]))),
             };
             let recent: Vec<(String, String)> = clips.unwrap_or_default().iter().map(|c| (c.id.clone(), model::clip_title(c).chars().take(48).collect())).collect();
             this.rt.spawn(async move {
@@ -393,7 +403,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
                         let (b, desc) = shortcuts::start(tx2.clone(), x11).await;
                         eprintln!("hush-gtk: shortcuts via {b:?}: {desc}");
                         if selftest { return; }
-                        let t = tray::HushTray { tx: tx2, status: "Starting…".into(), paused: false, warning: None, recent: vec![] };
+                        let t = tray::HushTray { tx: tx2, status: tr("Starting…").into(), paused: false, warning: None, recent: vec![] };
                         match t.spawn().await {
                             Ok(h) => {
                                 let _ = h;

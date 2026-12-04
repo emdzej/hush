@@ -4,6 +4,7 @@
 //! Every hushd call blocks, so each one runs in `gio::spawn_blocking` and the result is applied back
 //! on the main thread. The window polls every 2 s; lists are rebuilt only when their data changed.
 
+use crate::i18n::{fmt, plural, tr};
 use crate::ipc::{self, Client};
 use crate::model;
 use gtk4 as gtk;
@@ -66,6 +67,7 @@ pub struct Manager {
     devices_box: gtk::Box,
     toast: gtk::Label,
     pause_switch: gtk::Switch,
+    identity_label: gtk::Label,
     syncing_switch: Cell<bool>,
 }
 
@@ -198,6 +200,7 @@ impl Manager {
             devices_box: vbox(8),
             toast: dim(""),
             pause_switch: gtk::Switch::new(),
+            identity_label: label(""),
             syncing_switch: Cell::new(false),
         });
         m.build();
@@ -228,7 +231,16 @@ impl Manager {
         self.toast.set_margin_top(4);
         self.toast.set_widget_name("toast");
         outer.append(&self.toast);
-        self.window.set_child(Some(&outer));
+        // The mark, faint and bleeding off the bottom-right corner, behind everything.
+        let mark = gtk::DrawingArea::new();
+        mark.set_content_width(10);
+        mark.set_content_height(10);
+        mark.set_draw_func(|area, cr, w, h| draw_watermark(area, cr, w as f64, h as f64));
+        let overlay = gtk::Overlay::new();
+        overlay.set_child(Some(&mark));
+        overlay.add_overlay(&outer);
+        self.window.set_child(Some(&overlay));
+        self.window.set_icon_name(Some("app.hush.linux"));
         self.root.set_vexpand(true);
 
         self.root.add_named(&self.build_unavailable(), Some("unavailable"));
@@ -259,7 +271,7 @@ impl Manager {
     fn apply(self: &Rc<Self>, s: Snapshot) {
         let changed = *self.last.borrow() != s;
         if let Some(e) = &s.error {
-            self.unavailable.set_text(&format!("Hush is not running.\n\n{e}\n\nStart it with `hushd`."));
+            self.unavailable.set_text(&fmt(tr("Hush is not running.\n\n%@\n\nStart it with `hushd`."), &[&e]));
             self.root.set_visible_child_name("unavailable");
             *self.last.borrow_mut() = s;
             return;
@@ -274,13 +286,13 @@ impl Manager {
                 self.root.set_visible_child_name("joining");
             } else {
                 if self.was_joining.replace(false) {
-                    self.welcome_note.set_text("The other device did not approve (it was denied or timed out). You can try again.");
+                    self.welcome_note.set_text(tr("The other device did not approve (it was denied or timed out). You can try again."));
                 }
                 self.root.set_visible_child_name("welcome");
             }
         } else {
             if self.was_joining.replace(false) {
-                self.say("Joined. This device is now part of your identity.");
+                self.say(tr("Joined. This device is now part of your identity."));
             }
             self.root.set_visible_child_name("main");
         }
@@ -291,6 +303,7 @@ impl Manager {
         self.rebuild_clips(&s);
         self.rebuild_entries(&s);
         self.rebuild_devices(&s);
+        self.identity_label.set_text(st.identity_name.as_deref().filter(|n| !n.is_empty()).unwrap_or(tr("Unnamed identity")));
         if self.pause_switch.is_active() != st.paused {
             self.syncing_switch.set(true);
             self.pause_switch.set_active(st.paused);
@@ -311,7 +324,7 @@ impl Manager {
     }
 
     fn fail(self: &Rc<Self>, e: &str) {
-        let d = gtk::AlertDialog::builder().message("Something went wrong").detail(e).buttons(["OK"]).build();
+        let d = gtk::AlertDialog::builder().message(tr("Something went wrong")).detail(e).buttons(["OK"]).build();
         d.show(Some(&self.window));
     }
 
@@ -328,21 +341,35 @@ impl Manager {
 
     fn build_welcome(self: &Rc<Self>) -> gtk::Widget {
         let b = page(14);
-        b.append(&heading("Copy here. Paste there. Tell no one.", "title-1"));
-        b.append(&dim("Your clipboard and passwords, shared between your own devices. No server, no account."));
+        b.append(&heading(tr("Copy here. Paste there. Tell no one."), "title-1"));
+        b.append(&dim(tr("Your clipboard and passwords, shared between your own devices. No server, no account.")));
         self.welcome_note.add_css_class("error");
         b.append(&self.welcome_note);
 
         let first = vbox(8);
-        first.append(&heading("This is my first device", "heading"));
-        first.append(&dim("Create a new identity. You will get a 24-word recovery phrase."));
-        let create = gtk::Button::with_label("Create identity");
+        first.append(&heading(tr("This is my first device"), "heading"));
+        first.append(&dim(tr("Create a new identity. You will get a 24-word recovery phrase.")));
+        let name = gtk::Entry::new();
+        name.set_placeholder_text(Some(tr("Identity name")));
+        name.set_widget_name("identity-name");
+        let real = glib::real_name().to_string_lossy().into_owned();
+        if !real.is_empty() && real != "Unknown" {
+            name.set_text(&real);
+        }
+        first.append(&name);
+        first.append(&dim(tr("Your other devices see this name when they join.")));
+        let create = gtk::Button::with_label(tr("Create identity"));
+        create.set_sensitive(!name.text().trim().is_empty());
+        let cr = create.clone();
+        name.connect_changed(move |e| cr.set_sensitive(!e.text().trim().is_empty()));
         create.add_css_class("suggested-action");
         create.set_halign(gtk::Align::Start);
         create.set_widget_name("create-identity");
         let this = self.clone();
+        let name2 = name.clone();
         create.connect_clicked(move |_| {
-            this.run(|c| c.init(), |this, r| match r {
+            let n = name2.text().trim().to_string();
+            this.run(move |c| c.init(&n), |this, r| match r {
                 Ok(p) => {
                     this.show_phrase(p);
                 }
@@ -353,15 +380,15 @@ impl Manager {
         b.append(&framed("", &first));
 
         let join = vbox(8);
-        join.append(&heading("Join my other devices", "heading"));
+        join.append(&heading(tr("Join my other devices"), "heading"));
         join.append(&self.discovered_box);
-        join.append(&dim("Or enter an address"));
+        join.append(&dim(tr("Or enter an address")));
         let row = hbox(8);
         let addr = gtk::Entry::new();
         addr.set_placeholder_text(Some("100.64.0.7:4433"));
         addr.set_hexpand(true);
         addr.set_widget_name("join-address");
-        let go = gtk::Button::with_label("Join");
+        let go = gtk::Button::with_label(tr("Join"));
         go.set_widget_name("join-go");
         row.append(&addr);
         row.append(&go);
@@ -386,12 +413,16 @@ impl Manager {
         tv.set_widget_name("restore-words");
         let tvf = gtk::Frame::new(None);
         tvf.set_child(Some(&tv));
-        let restore_btn = gtk::Button::with_label("Restore identity");
+        let restore_name = gtk::Entry::new();
+        restore_name.set_placeholder_text(Some(tr("Identity name (optional)")));
+        restore_name.set_widget_name("restore-name");
+        let restore_btn = gtk::Button::with_label(tr("Restore identity"));
         restore_btn.set_halign(gtk::Align::Start);
         restore_btn.set_sensitive(false);
-        let hint = dim("Enter all 24 words. Then import an encrypted backup (Passwords) to bring your passwords back.");
-        restore.append(&label("Enter your 24-word recovery phrase"));
+        let hint = dim(tr("Enter all 24 words. Then import an encrypted backup (Passwords) to bring your passwords back."));
+        restore.append(&label(tr("Enter your 24-word recovery phrase")));
         restore.append(&tvf);
+        restore.append(&restore_name);
         restore.append(&restore_btn);
         restore.append(&hint);
         let rb = restore_btn.clone();
@@ -401,18 +432,20 @@ impl Manager {
         });
         let this = self.clone();
         let tv2 = tv.clone();
+        let rn = restore_name.clone();
         restore_btn.connect_clicked(move |_| {
+            let nm = rn.text().trim().to_string();
             let buf = tv2.buffer();
             let mut words = buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string();
             let w2 = words.clone();
             crate::wipe(&mut words);
             buf.set_text("");
-            this.run(move |c| c.restore(&w2), |this, r| match r {
-                Ok(()) => this.say("Identity restored. Import an encrypted backup from Passwords to bring your passwords back."),
+            this.run(move |c| c.restore(&w2, if nm.is_empty() { None } else { Some(&nm) }), |this, r| match r {
+                Ok(()) => this.say(tr("Identity restored. Import an encrypted backup from Passwords to bring your passwords back.")),
                 Err(e) => this.fail(&format!("{e}\n\nCheck the words and their order.")),
             });
         });
-        let expander = gtk::Expander::new(Some("I lost all my devices"));
+        let expander = gtk::Expander::new(Some(tr("I lost all my devices")));
         expander.set_child(Some(&restore));
         b.append(&expander);
         scrolled(&b).upcast()
@@ -434,10 +467,17 @@ impl Manager {
         clear(&self.discovered_box);
         let found: Vec<&ipc::Discovered> = s.discovered.iter().filter(|d| !d.net.is_empty()).collect();
         if found.is_empty() {
-            self.discovered_box.append(&dim("Looking on your network…"));
+            self.discovered_box.append(&dim(tr("Looking on your network…")));
         }
         for d in found {
-            let btn = gtk::Button::with_label(&d.name);
+            let btn = gtk::Button::new();
+            let col = vbox(2);
+            let idn = if d.identity_name.is_empty() { tr("Unnamed identity") } else { &d.identity_name };
+            let bold = label(idn);
+            bold.add_css_class("heading");
+            col.append(&bold);
+            col.append(&dim(&fmt(tr("via %@"), &[&d.name])));
+            btn.set_child(Some(&col));
             btn.set_halign(gtk::Align::Start);
             let (this, addr) = (self.clone(), d.addrs.first().cloned().unwrap_or_else(|| d.name.clone()));
             btn.connect_clicked(move |_| this.start_join(addr.clone()));
@@ -447,8 +487,8 @@ impl Manager {
 
     fn build_joining(self: &Rc<Self>) -> gtk::Widget {
         let b = page(14);
-        b.append(&heading("Waiting for approval", "title-1"));
-        b.append(&dim("On one of your other devices, open Hush and approve this device."));
+        b.append(&heading(tr("Waiting for approval"), "title-1"));
+        b.append(&dim(tr("On one of your other devices, open Hush and approve this device.")));
         self.code_label.add_css_class("monospace");
         self.code_label.set_widget_name("join-code");
         b.append(&framed("", &{
@@ -456,7 +496,7 @@ impl Manager {
             c.append(&self.code_label);
             c
         }));
-        let warn = label("Approve only if that device shows exactly this code. If it does not match, deny it there: someone else may be trying to join.");
+        let warn = label(tr("Approve only if that device shows exactly this code. If it does not match, deny it there: someone else may be trying to join."));
         b.append(&warn);
         let spin = gtk::Spinner::new();
         spin.start();
@@ -487,8 +527,8 @@ impl Manager {
 
     fn build_phrase(self: &Rc<Self>) -> gtk::Widget {
         let b = page(14);
-        b.append(&heading("Recovery phrase", "title-1"));
-        b.append(&label("Write these 24 words down, in order, and keep them somewhere safe. They are the only way back if you lose every device. They are shown once."));
+        b.append(&heading(tr("Recovery phrase"), "title-1"));
+        b.append(&label(tr("Write these 24 words down, in order, and keep them somewhere safe. They are the only way back if you lose every device. They are shown once.")));
         self.phrase_grid.set_column_spacing(28);
         self.phrase_grid.set_row_spacing(8);
         self.phrase_grid.set_widget_name("recovery-words");
@@ -497,16 +537,16 @@ impl Manager {
             c.append(&self.phrase_grid);
             c
         }));
-        let save = gtk::Button::with_label("Save to file…");
+        let save = gtk::Button::with_label(tr("Save to file…"));
         save.set_halign(gtk::Align::Start);
         save.set_widget_name("save-phrase");
         let this = self.clone();
         save.connect_clicked(move |_| this.save_phrase());
         b.append(&save);
-        let check = gtk::CheckButton::with_label("I wrote it down");
+        let check = gtk::CheckButton::with_label(tr("I wrote it down"));
         check.set_widget_name("wrote-it-down");
         b.append(&check);
-        let cont = gtk::Button::with_label("Continue");
+        let cont = gtk::Button::with_label(tr("Continue"));
         cont.add_css_class("suggested-action");
         cont.set_halign(gtk::Align::Start);
         cont.set_sensitive(false);
@@ -531,7 +571,7 @@ impl Manager {
 
     /// Write the recovery phrase to `path` (owner-only). Used by the Save dialog and by the CI test.
     pub fn write_phrase_file(&self, path: &std::path::Path) -> Result<(), String> {
-        let text = self.phrase.borrow().as_ref().map(|p| model::recovery_file_text(p)).ok_or("no phrase is showing")?;
+        let text = self.phrase.borrow().as_ref().map(|p| model::recovery_file_text(p)).ok_or(tr("no phrase is showing"))?;
         write_private(path, text.as_bytes()).map_err(|e| e.to_string())
     }
 
@@ -547,14 +587,14 @@ impl Manager {
         let Some(text) = self.phrase.borrow().as_ref().map(|p| model::recovery_file_text(p)) else { return };
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let dlg = gtk::FileDialog::builder().title("Save recovery phrase").initial_name("Hush recovery phrase.txt").build();
+            let dlg = gtk::FileDialog::builder().title(tr("Save recovery phrase")).initial_name(tr("Hush recovery phrase.txt")).build();
             if let Ok(file) = dlg.save_future(Some(&this.window)).await {
                 match file.path() {
                     Some(p) => match write_private(&p, text.as_bytes()) {
-                        Ok(()) => this.say("Saved (readable only by you). Keep that file offline."),
-                        Err(e) => this.fail(&format!("Could not save the file: {e}")),
+                        Ok(()) => this.say(tr("Saved (readable only by you). Keep that file offline.")),
+                        Err(e) => this.fail(&fmt(tr("Could not save the file: %@"), &[&e])),
                     },
-                    None => this.fail("That location cannot be written to."),
+                    None => this.fail(tr("That location cannot be written to.")),
                 }
             }
         });
@@ -565,10 +605,10 @@ impl Manager {
 
     fn build_main(self: &Rc<Self>) -> gtk::Widget {
         let stack = self.tabs.clone();
-        stack.add_titled(&self.build_clips(), Some("clips"), "Clips");
-        stack.add_titled(&self.build_passwords(), Some("passwords"), "Passwords");
-        stack.add_titled(&self.build_devices(), Some("devices"), "Devices");
-        stack.add_titled(&self.build_settings(), Some("settings"), "Settings");
+        stack.add_titled(&self.build_clips(), Some("clips"), tr("Clips"));
+        stack.add_titled(&self.build_passwords(), Some("passwords"), tr("Passwords"));
+        stack.add_titled(&self.build_devices(), Some("devices"), tr("Devices"));
+        stack.add_titled(&self.build_settings(), Some("settings"), tr("Settings"));
         let sw = gtk::StackSwitcher::new();
         sw.set_stack(Some(&stack));
         sw.set_halign(gtk::Align::Center);
@@ -586,9 +626,9 @@ impl Manager {
         let b = page(8);
         let bar = hbox(8);
         self.clips_search.set_hexpand(true);
-        self.clips_search.set_placeholder_text(Some("Search clips"));
-        let send_text = gtk::Button::with_label("Send text…");
-        let send_file = gtk::Button::with_label("Send file…");
+        self.clips_search.set_placeholder_text(Some(tr("Search clips")));
+        let send_text = gtk::Button::with_label(tr("Send text…"));
+        let send_file = gtk::Button::with_label(tr("Send file…"));
         bar.append(&self.clips_search);
         bar.append(&send_text);
         bar.append(&send_file);
@@ -596,7 +636,7 @@ impl Manager {
         self.clips_list.set_selection_mode(gtk::SelectionMode::None);
         self.clips_list.set_widget_name("clip-list");
         b.append(&scrolled(&self.clips_list));
-        b.append(&dim("Clips are kept for 24 hours. Content moves only when you copy a clip. Pause recording in Settings."));
+        b.append(&dim(tr("Clips are kept for 24 hours. Content moves only when you copy a clip. Pause recording in Settings.")));
 
         let this = self.clone();
         self.clips_search.connect_search_changed(move |_| {
@@ -609,7 +649,7 @@ impl Manager {
         send_file.connect_clicked(move |_| {
             let this = this.clone();
             glib::spawn_future_local(async move {
-                let dlg = gtk::FileDialog::builder().title("Send a file to your other devices").build();
+                let dlg = gtk::FileDialog::builder().title(tr("Send a file to your other devices")).build();
                 if let Ok(f) = dlg.open_future(Some(&this.window)).await {
                     if let Some(p) = f.path() {
                         let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
@@ -617,7 +657,7 @@ impl Manager {
                         this.run(
                             move |c| std::fs::read(&p).map_err(|e| e.to_string()).and_then(|d| c.clip_send(&d, &mime, name.as_deref())),
                             |this, r| match r {
-                                Ok(()) => this.say("Sent to your other devices"),
+                                Ok(()) => this.say(tr("Sent to your other devices")),
                                 Err(e) => this.fail(&e),
                             },
                         );
@@ -629,7 +669,7 @@ impl Manager {
     }
 
     fn send_text_dialog(self: &Rc<Self>) {
-        let win = gtk::Window::builder().title("Send text").transient_for(&self.window).modal(true).default_width(420).default_height(260).build();
+        let win = gtk::Window::builder().title(tr("Send text")).transient_for(&self.window).modal(true).default_width(420).default_height(260).build();
         let b = page(10);
         let tv = gtk::TextView::new();
         tv.set_wrap_mode(gtk::WrapMode::Word);
@@ -639,8 +679,8 @@ impl Manager {
         b.append(&f);
         let row = hbox(8);
         row.set_halign(gtk::Align::End);
-        let cancel = gtk::Button::with_label("Cancel");
-        let send = gtk::Button::with_label("Send");
+        let cancel = gtk::Button::with_label(tr("Cancel"));
+        let send = gtk::Button::with_label(tr("Send"));
         send.add_css_class("suggested-action");
         row.append(&cancel);
         row.append(&send);
@@ -657,7 +697,7 @@ impl Manager {
             }
             w.close();
             this.run(move |c| c.clip_send(text.as_bytes(), "text/plain", None), |this, r| match r {
-                Ok(()) => this.say("Sent to your other devices"),
+                Ok(()) => this.say(tr("Sent to your other devices")),
                 Err(e) => this.fail(&e),
             });
         });
@@ -670,7 +710,7 @@ impl Manager {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
         let shown: Vec<&ipc::Clip> = s.clips.iter().filter(|c| model::clip_matches(c, &q)).collect();
         if shown.is_empty() {
-            let l = dim(if s.clips.is_empty() { "No clips yet. Copy something on another device, or send text or a file with the buttons above." } else { "No clips match." });
+            let l = dim(if s.clips.is_empty() { tr("No clips yet. Copy something on another device, or send text or a file with the buttons above.") } else { tr("No clips match.") });
             l.set_margin_top(12);
             l.set_margin_start(12);
             self.clips_list.append(&l);
@@ -687,17 +727,17 @@ impl Manager {
             title.set_lines(2);
             title.set_ellipsize(gtk::pango::EllipsizeMode::End);
             text.append(&title);
-            let who = if c.origin_name.is_empty() { "unknown" } else { &c.origin_name };
+            let who = if c.origin_name.is_empty() { tr("unknown") } else { &c.origin_name };
             text.append(&dim(&format!("{who} · {}{}", model::relative_time(now, c.created_ms), if c.snippet.is_none() && c.size > 0 { format!(" · {}", model::human_size(c.size)) } else { String::new() })));
             row.append(&text);
             if c.pinned {
-                row.append(&dim("pinned"));
+                row.append(&dim(tr("pinned")));
             }
             if !c.cached {
-                let b = dim(if c.online { "on demand" } else { "offline" });
+                let b = dim(if c.online { tr("on demand") } else { tr("offline") });
                 row.append(&b);
             }
-            let copy = gtk::Button::with_label("Copy");
+            let copy = gtk::Button::with_label(tr("Copy"));
             copy.set_sensitive(c.cached || c.online);
             let id = c.id.clone();
             let this = self.clone();
@@ -709,14 +749,14 @@ impl Manager {
                     match r {
                         Ok(content) => {
                             crate::App::set_clipboard(&content, false);
-                            this.say("Copied");
+                            this.say(tr("Copied"));
                         }
                         Err(e) => this.fail(&e),
                     }
                 });
             });
             row.append(&copy);
-            let pin = gtk::Button::with_label(if c.pinned { "Unpin" } else { "Pin" });
+            let pin = gtk::Button::with_label(if c.pinned { tr("Unpin") } else { tr("Pin") });
             let (id, pinned, this) = (c.id.clone(), c.pinned, self.clone());
             pin.connect_clicked(move |_| {
                 let id = id.clone();
@@ -737,15 +777,15 @@ impl Manager {
         let b = page(8);
         let bar = hbox(8);
         self.entries_search.set_hexpand(true);
-        self.entries_search.set_placeholder_text(Some("Search passwords"));
-        let add = gtk::Button::with_label("Add");
+        self.entries_search.set_placeholder_text(Some(tr("Search passwords")));
+        let add = gtk::Button::with_label(tr("Add"));
         add.set_widget_name("add-password");
         let menu = gtk::MenuButton::new();
-        menu.set_label("More");
+        menu.set_label(tr("More"));
         let pop = gtk::Popover::new();
         let items = vbox(2);
         let mut buttons = vec![];
-        for (name, text) in [("import-csv", "Import Apple Passwords CSV…"), ("import-enc", "Import encrypted backup…"), ("export-enc", "Export encrypted backup…")] {
+        for (name, text) in [("import-csv", tr("Import Apple Passwords CSV…")), ("import-enc", tr("Import encrypted backup…")), ("export-enc", tr("Export encrypted backup…"))] {
             let btn = gtk::Button::with_label(text);
             btn.add_css_class("flat");
             btn.set_widget_name(name);
@@ -792,7 +832,7 @@ impl Manager {
         let q = self.entries_search.text().to_string();
         let shown: Vec<&ipc::EntrySummary> = s.entries.iter().filter(|e| model::entry_matches(e, &q)).collect();
         if shown.is_empty() {
-            let l = dim(if s.entries.is_empty() { "No passwords yet. Add one, or import an Apple Passwords export." } else { "No passwords match." });
+            let l = dim(if s.entries.is_empty() { tr("No passwords yet. Add one, or import an Apple Passwords export.") } else { tr("No passwords match.") });
             l.set_margin_top(12);
             l.set_margin_start(12);
             self.entries_list.append(&l);
@@ -809,7 +849,7 @@ impl Manager {
             text.append(&label(&t));
             text.append(&dim(&e.username));
             row.append(&text);
-            let open = gtk::Button::with_label("Open");
+            let open = gtk::Button::with_label(tr("Open"));
             open.set_widget_name("open-entry");
             let (id, this) = (e.id.clone(), self.clone());
             open.connect_clicked(move |_| this.entry_dialog(Some(id.clone())));
@@ -820,7 +860,7 @@ impl Manager {
 
     /// Add (`id` None) or view/edit an entry. The password is fetched only now and wiped on close.
     fn entry_dialog(self: &Rc<Self>, id: Option<String>) {
-        let win = gtk::Window::builder().title(if id.is_some() { "Password" } else { "New password" }).transient_for(&self.window).modal(true).default_width(460).build();
+        let win = gtk::Window::builder().title(if id.is_some() { tr("Password") } else { tr("New password") }).transient_for(&self.window).modal(true).default_width(460).build();
         let b = page(10);
         let mk = |name: &str, ph: &str| {
             let e = gtk::Entry::new();
@@ -828,31 +868,66 @@ impl Manager {
             e.set_widget_name(name);
             e
         };
-        let title = mk("entry-title", "Title");
-        let url = mk("entry-url", "Website");
-        let user = mk("entry-user", "Username");
+        let title = mk("entry-title", tr("Title"));
+        let url = mk("entry-url", tr("Website"));
+        let user = mk("entry-user", tr("Username"));
         let pw = gtk::PasswordEntry::new();
         pw.set_show_peek_icon(true);
         pw.set_widget_name("entry-password");
+        let otp = gtk::PasswordEntry::new();
+        otp.set_show_peek_icon(true);
+        otp.set_widget_name("entry-otp");
+        otp.set_placeholder_text(Some(tr("otpauth:// link or setup key")));
+        let otp_remove = gtk::Button::with_label(tr("Remove one-time code"));
+        otp_remove.set_widget_name("entry-otp-remove");
+        otp_remove.set_halign(gtk::Align::Start);
+        otp_remove.set_visible(false);
+        // The live code of a saved login: "123 456", seconds left, and a copy button.
+        let code_row = hbox(10);
+        code_row.set_widget_name("entry-code-row");
+        code_row.set_visible(false);
+        let code_label = heading("", "title-2");
+        code_label.set_widget_name("entry-code");
+        code_label.set_selectable(false);
+        code_label.set_wrap(false);
+        code_label.set_width_chars(8);
+        code_label.set_xalign(0.0);
+        let left_label = dim("");
+        left_label.set_hexpand(true);
+        let ring = gtk::ProgressBar::new();
+        ring.set_valign(gtk::Align::Center);
+        ring.set_width_request(70);
+        let copy_code = gtk::Button::with_label(tr("Copy code"));
+        copy_code.set_widget_name("entry-code-copy");
+        for w in [code_label.clone().upcast::<gtk::Widget>(), ring.clone().upcast(), left_label.clone().upcast(), copy_code.clone().upcast()] {
+            code_row.append(&w);
+        }
         let notes = gtk::TextView::new();
         notes.set_wrap_mode(gtk::WrapMode::Word);
         notes.set_height_request(70);
         let nf = gtk::Frame::new(None);
         nf.set_child(Some(&notes));
-        for (cap, w) in [("Title", title.clone().upcast::<gtk::Widget>()), ("Website", url.clone().upcast()), ("Username", user.clone().upcast()), ("Password", pw.clone().upcast()), ("Notes", nf.upcast())] {
+        for (cap, w) in [(tr("Title"), title.clone().upcast::<gtk::Widget>()), (tr("Website"), url.clone().upcast()), (tr("Username"), user.clone().upcast()), (tr("Password"), pw.clone().upcast()), (tr("Notes"), nf.upcast())] {
             b.append(&dim(cap));
             b.append(&w);
+            if cap == tr("Password") {
+                b.append(&dim(tr("One-time code")));
+                b.append(&code_row);
+                b.append(&otp);
+                b.append(&otp_remove);
+                b.append(&dim(tr("From the site's two-factor setup page. Hush then shows the code next to this login.")));
+            }
         }
-        b.append(&dim("Copied passwords are hidden from clipboard managers that honour it and clear after 30 seconds. They are never sent to your other devices."));
+        b.append(&dim(tr("Copied passwords are hidden from clipboard managers that honour it and clear after 30 seconds. They are never sent to your other devices.")));
         let row = hbox(8);
-        let del = gtk::Button::with_label("Delete");
+        let del = gtk::Button::with_label(tr("Delete"));
         del.add_css_class("destructive-action");
         del.set_visible(id.is_some());
-        let copy = gtk::Button::with_label("Copy password");
+        let copy = gtk::Button::with_label(tr("Copy password"));
         let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         spacer.set_hexpand(true);
-        let cancel = gtk::Button::with_label("Cancel");
-        let save = gtk::Button::with_label("Save");
+        let cancel = gtk::Button::with_label(tr("Cancel"));
+        let save = gtk::Button::with_label(tr("Save"));
         save.add_css_class("suggested-action");
         save.set_widget_name("entry-save");
         for w in [del.clone().upcast::<gtk::Widget>(), copy.clone().upcast(), spacer.upcast(), cancel.clone().upcast(), save.clone().upcast()] {
@@ -862,9 +937,10 @@ impl Manager {
         win.set_child(Some(&b));
 
         if let Some(id) = id.clone() {
-            let (t, u, us, p, n) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone());
+            let (t, u, us, p, n, o) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone(), otp.clone());
             self.run(move |c| c.vault_get(&id), move |this, r| match r {
                 Ok(mut e) => {
+                    o.set_text(&e.otp);
                     t.set_text(&e.title);
                     u.set_text(&e.url);
                     us.set_text(&e.username);
@@ -876,14 +952,67 @@ impl Manager {
             });
         }
         let w = win.clone();
-        let (p2, n2) = (pw.clone(), notes.clone());
+        let (p2, n2, o2) = (pw.clone(), notes.clone(), otp.clone());
         cancel.connect_clicked(move |_| w.close());
         // Clear the secret fields whenever the dialog goes away.
         win.connect_close_request(move |_| {
             p2.set_text("");
+            o2.set_text("");
             n2.buffer().set_text("");
             glib::Propagation::Proceed
         });
+
+        // Remove button and code display follow the field.
+        {
+            let (rm, o) = (otp_remove.clone(), otp.clone());
+            let upd = move |o: &gtk::PasswordEntry| rm.set_visible(!o.text().is_empty());
+            upd(&o);
+            o.connect_changed(upd);
+            let (o, cr) = (otp.clone(), code_row.clone());
+            otp_remove.connect_clicked(move |_| { o.set_text(""); cr.set_visible(false); });
+        }
+        if let Some(id) = id.clone() {
+            // Refresh once a second while the dialog is open; it stops when the window is gone.
+            let (this, o, cr, cl, ll, rg, wk) = (self.clone(), otp.clone(), code_row.clone(), code_label.clone(), left_label.clone(), ring.clone(), win.downgrade());
+            let tick = move || -> glib::ControlFlow {
+                let Some(_w) = wk.upgrade() else { return glib::ControlFlow::Break };
+                if o.text().is_empty() { cr.set_visible(false); return glib::ControlFlow::Continue }
+                match this.client.vault_code(&id) {
+                    Ok(c) => {
+                        cl.set_label(&model::group_code(&c.code));
+                        ll.set_label(&plural("%lld seconds left", c.remaining));
+                        rg.set_fraction(c.remaining as f64 / c.period.max(1) as f64);
+                        cr.set_visible(true);
+                    }
+                    Err(_) => cr.set_visible(false),
+                }
+                glib::ControlFlow::Continue
+            };
+            tick();
+            glib::timeout_add_seconds_local(1, tick);
+        }
+        {
+            let (this, id) = (self.clone(), id.clone());
+            copy_code.connect_clicked(move |_| {
+                let Some(id) = id.clone() else { return };
+                match this.client.vault_code(&id) {
+                    Ok(mut c) => {
+                        crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: c.code.clone().into_bytes() }, true);
+                        let expect = c.code.clone();
+                        crate::wipe(&mut c.code);
+                        this.say(tr("Copied. Clears in 30 seconds."));
+                        glib::spawn_future_local(async move {
+                            glib::timeout_future(std::time::Duration::from_secs(30)).await;
+                            let cb = crate::App::clipboard();
+                            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
+                                let _ = cb.set_content(None::<&gtk4::gdk::ContentProvider>);
+                            }
+                        });
+                    }
+                    Err(e) => this.fail(&e),
+                }
+            });
+        }
 
         let (this, p) = (self.clone(), pw.clone());
         copy.connect_clicked(move |_| {
@@ -891,7 +1020,7 @@ impl Manager {
             crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: secret.clone().into_bytes() }, true);
             let expect = secret.clone();
             crate::wipe(&mut secret);
-            this.say("Copied. Clears in 30 seconds.");
+            this.say(tr("Copied. Clears in 30 seconds."));
             glib::spawn_future_local(async move {
                 glib::timeout_future(std::time::Duration::from_secs(30)).await;
                 let cb = crate::App::clipboard();
@@ -902,7 +1031,7 @@ impl Manager {
         });
 
         let (this, w, idc) = (self.clone(), win.clone(), id.clone());
-        let (t, u, us, p, n) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone());
+        let (t, u, us, p, n, o) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone(), otp.clone());
         save.connect_clicked(move |_| {
             let nb = n.buffer();
             let mut entry = ipc::NewEntry {
@@ -911,13 +1040,14 @@ impl Manager {
                 username: us.text().to_string(),
                 password: p.text().to_string(),
                 notes: nb.text(&nb.start_iter(), &nb.end_iter(), false).to_string(),
+                otp: o.text().trim().to_string(),
             };
             if entry.password.is_empty() || (entry.title.is_empty() && entry.url.is_empty()) {
-                this.fail("An entry needs a title or website, and a password.");
+                this.fail(tr("An entry needs a title or website, and a password."));
                 return;
             }
             let idc = idc.clone();
-            w.close();
+            let w = w.clone();
             this.run(
                 move |c| {
                     let r = match &idc {
@@ -927,8 +1057,9 @@ impl Manager {
                     crate::wipe(&mut entry.password);
                     r
                 },
-                |this, r| match r {
-                    Ok(()) => this.say("Saved"),
+                // The dialog stays open if hushd refuses the entry (e.g. an unreadable one-time-code setup).
+                move |this, r| match r {
+                    Ok(()) => { w.close(); this.say(tr("Saved")) }
                     Err(e) => this.fail(&e),
                 },
             );
@@ -939,11 +1070,11 @@ impl Manager {
             del.connect_clicked(move |_| {
                 let (this, w, id) = (this.clone(), w.clone(), id.clone());
                 glib::spawn_future_local(async move {
-                    let d = gtk::AlertDialog::builder().message("Delete this password?").detail("It is removed from all your devices.").buttons(["Cancel", "Delete"]).cancel_button(0).default_button(0).build();
+                    let d = gtk::AlertDialog::builder().message(tr("Delete this password?")).detail(tr("It is removed from all your devices.")).buttons([tr("Cancel"), tr("Delete")]).cancel_button(0).default_button(0).build();
                     if d.choose_future(Some(&w)).await == Ok(1) {
                         w.close();
                         this.run(move |c| c.vault_rm(&id), |this, r| match r {
-                            Ok(()) => this.say("Deleted"),
+                            Ok(()) => this.say(tr("Deleted")),
                             Err(e) => this.fail(&e),
                         });
                     }
@@ -956,14 +1087,14 @@ impl Manager {
     fn import_csv(self: &Rc<Self>) {
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let dlg = gtk::FileDialog::builder().title("Import Apple Passwords CSV").build();
+            let dlg = gtk::FileDialog::builder().title(tr("Import Apple Passwords CSV")).build();
             let Ok(f) = dlg.open_future(Some(&this.window)).await else { return };
             let Some(path) = f.path() else { return };
             let shown = path.display().to_string();
             this.run(move |c| std::fs::read(&path).map_err(|e| e.to_string()).and_then(|d| c.import_csv(&d)), move |this, r| match r {
                 Ok(n) => {
-                    this.say(&format!("Imported {n} passwords"));
-                    let d = gtk::AlertDialog::builder().message("Delete the CSV file now").detail(format!("{shown}\n\nIt holds your passwords in plain text.")).buttons(["OK"]).build();
+                    this.say(&plural("Imported %lld logins", n as u64));
+                    let d = gtk::AlertDialog::builder().message(tr("Delete the CSV file now")).detail(fmt(tr("%@\n\nIt holds your passwords in plain text."), &[&shown])).buttons(["OK"]).build();
                     d.show(Some(&this.window));
                 }
                 Err(e) => this.fail(&e),
@@ -974,13 +1105,13 @@ impl Manager {
     fn import_encrypted(self: &Rc<Self>) {
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let dlg = gtk::FileDialog::builder().title("Import encrypted backup").build();
+            let dlg = gtk::FileDialog::builder().title(tr("Import encrypted backup")).build();
             let Ok(f) = dlg.open_future(Some(&this.window)).await else { return };
             let Some(path) = f.path() else { return };
-            let Some(pass) = this.ask_passphrase("Passphrase of the backup", false).await else { return };
+            let Some(pass) = this.ask_passphrase(tr("Passphrase of the backup"), false).await else { return };
             this.run(move |c| std::fs::read(&path).map_err(|e| e.to_string()).and_then(|d| c.import_encrypted(&d, &pass)), |this, r| match r {
-                Ok(n) => this.say(&format!("Imported {n} passwords")),
-                Err(e) => this.fail(&format!("{e}\n\nCheck the passphrase.")),
+                Ok(n) => this.say(&plural("Imported %lld logins", n as u64)),
+                Err(e) => this.fail(&fmt(tr("%@\n\nCheck the passphrase."), &[&e])),
             });
         });
     }
@@ -988,14 +1119,14 @@ impl Manager {
     fn export_encrypted(self: &Rc<Self>) {
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let Some(pass) = this.ask_passphrase("Passphrase for the backup", true).await else { return };
-            let dlg = gtk::FileDialog::builder().title("Save encrypted backup").initial_name("hush-backup.hushbak").build();
+            let Some(pass) = this.ask_passphrase(tr("Passphrase for the backup"), true).await else { return };
+            let dlg = gtk::FileDialog::builder().title(tr("Save encrypted backup")).initial_name("hush-backup.hushbak").build();
             let Ok(f) = dlg.save_future(Some(&this.window)).await else { return };
             let Some(path) = f.path() else { return };
             this.run(
                 move |c| c.export_encrypted(&pass).and_then(|d| write_private(&path, &d).map_err(|e| e.to_string())),
                 |this, r| match r {
-                    Ok(()) => this.say("Backup saved. You need the passphrase to import it; it cannot be recovered."),
+                    Ok(()) => this.say(tr("Backup saved. You need the passphrase to import it; it cannot be recovered.")),
                     Err(e) => this.fail(&e),
                 },
             );
@@ -1013,16 +1144,16 @@ impl Manager {
         let p2 = gtk::PasswordEntry::new();
         if confirm {
             p2.set_show_peek_icon(true);
-            b.append(&dim("Repeat it"));
+            b.append(&dim(tr("Repeat it")));
             b.append(&p2);
-            b.append(&dim("At least 8 characters. You will need it to import the backup. It cannot be recovered."));
+            b.append(&dim(tr("At least 8 characters. You will need it to import the backup. It cannot be recovered.")));
         }
         let err = label("");
         err.add_css_class("error");
         b.append(&err);
         let row = hbox(8);
         row.set_halign(gtk::Align::End);
-        let cancel = gtk::Button::with_label("Cancel");
+        let cancel = gtk::Button::with_label(tr("Cancel"));
         let ok = gtk::Button::with_label("OK");
         ok.add_css_class("suggested-action");
         row.append(&cancel);
@@ -1039,11 +1170,11 @@ impl Manager {
         ok.connect_clicked(move |_| {
             let a = w.text().to_string();
             if confirm && a.chars().count() < 8 {
-                e2.set_text("Use at least 8 characters.");
+                e2.set_text(tr("Use at least 8 characters."));
             } else if confirm && a != w2.text().as_str() {
-                e2.set_text("The two entries differ.");
+                e2.set_text(tr("The two entries differ."));
             } else if a.is_empty() {
-                e2.set_text("Enter the passphrase.");
+                e2.set_text(tr("Enter the passphrase."));
             } else {
                 let _ = t.try_send(Some(a));
             }
@@ -1064,16 +1195,16 @@ impl Manager {
     fn build_devices(self: &Rc<Self>) -> gtk::Widget {
         let b = page(12);
         b.append(&self.pending_box);
-        b.append(&heading("Your devices", "heading"));
+        b.append(&heading(tr("Your devices"), "heading"));
         b.append(&self.devices_box);
-        b.append(&dim("Other devices on this network find this one automatically. Over a VPN, give them this device's port and your VPN address."));
+        b.append(&dim(tr("Other devices on this network find this one automatically. Over a VPN, give them this device's port and your VPN address.")));
         scrolled(&b).upcast()
     }
 
     fn rebuild_devices(self: &Rc<Self>, s: &Snapshot) {
         clear(&self.pending_box);
         if !s.pending.is_empty() {
-            self.pending_box.append(&heading("Waiting for your approval", "heading"));
+            self.pending_box.append(&heading(tr("Waiting for your approval"), "heading"));
         }
         for p in &s.pending {
             let c = vbox(6);
@@ -1082,18 +1213,18 @@ impl Manager {
             code.add_css_class("monospace");
             code.set_widget_name("pending-code");
             c.append(&code);
-            c.append(&dim("Approve only if this exact code is shown on that device."));
+            c.append(&dim(tr("Approve only if this exact code is shown on that device.")));
             let row = hbox(8);
-            let ok = gtk::Button::with_label("Approve");
+            let ok = gtk::Button::with_label(tr("Approve"));
             ok.add_css_class("suggested-action");
             ok.set_widget_name("approve");
-            let no = gtk::Button::with_label("Deny");
+            let no = gtk::Button::with_label(tr("Deny"));
             no.add_css_class("destructive-action");
             let (code, this) = (p.code.clone(), self.clone());
             ok.connect_clicked(move |_| {
                 let code = code.clone();
                 this.run(move |c| c.approve(&code), |this, r| match r {
-                    Ok(()) => this.say("Approved"),
+                    Ok(()) => this.say(tr("Approved")),
                     Err(e) => this.fail(&e),
                 });
             });
@@ -1101,7 +1232,7 @@ impl Manager {
             no.connect_clicked(move |_| {
                 let code = code.clone();
                 this.run(move |c| c.deny(&code), |this, r| match r {
-                    Ok(()) => this.say("Denied"),
+                    Ok(()) => this.say(tr("Denied")),
                     Err(e) => this.fail(&e),
                 });
             });
@@ -1118,11 +1249,11 @@ impl Manager {
             text.set_hexpand(true);
             text.append(&heading(&d.name, "heading"));
             let connected = s.peers.iter().any(|p| p.key == d.key && p.connected);
-            text.append(&dim(if d.is_this { "This device" } else if connected { "Connected" } else { "Offline" }));
+            text.append(&dim(if d.is_this { tr("This device") } else if connected { tr("Connected") } else { tr("Offline") }));
             text.append(&dim(&d.key.chars().take(8).collect::<String>()));
             row.append(&text);
             if !d.is_this {
-                let rm = gtk::Button::with_label("Remove");
+                let rm = gtk::Button::with_label(tr("Remove"));
                 rm.add_css_class("destructive-action");
                 rm.set_valign(gtk::Align::Center);
                 let (this, d) = (self.clone(), d.clone());
@@ -1130,16 +1261,16 @@ impl Manager {
                     let (this, d) = (this.clone(), d.clone());
                     glib::spawn_future_local(async move {
                         let dlg = gtk::AlertDialog::builder()
-                            .message(format!("Remove {}?", d.name))
-                            .detail("It keeps what it already had, but cannot sync new data. New passwords will use a new key.")
-                            .buttons(["Cancel", "Remove"])
+                            .message(fmt(tr("Remove %@?"), &[&d.name]))
+                            .detail(tr("It keeps what it already had, but cannot sync new data. New passwords will use a new key."))
+                            .buttons([tr("Cancel"), tr("Remove")])
                             .cancel_button(0)
                             .default_button(0)
                             .build();
                         if dlg.choose_future(Some(&this.window)).await == Ok(1) {
                             let key = d.key.clone();
                             this.run(move |c| c.device_remove(&key), move |this, r| match r {
-                                Ok(()) => this.say(&format!("{} removed", d.name)),
+                                Ok(()) => this.say(&fmt(tr("%@ removed"), &[&d.name])),
                                 Err(e) => this.fail(&e),
                             });
                         }
@@ -1155,11 +1286,40 @@ impl Manager {
 
     fn build_settings(self: &Rc<Self>) -> gtk::Widget {
         let b = page(14);
+        let ident = vbox(8);
+        ident.append(&heading(tr("Identity"), "heading"));
+        self.identity_label.set_widget_name("identity-shown");
+        ident.append(&self.identity_label);
+        let rename_row = hbox(8);
+        let rename = gtk::Entry::new();
+        rename.set_placeholder_text(Some(tr("New name")));
+        rename.set_hexpand(true);
+        rename.set_widget_name("rename-entry");
+        let go = gtk::Button::with_label(tr("Rename"));
+        go.set_sensitive(false);
+        go.set_widget_name("rename-go");
+        rename_row.append(&rename);
+        rename_row.append(&go);
+        ident.append(&rename_row);
+        ident.append(&dim(tr("Your other devices see this name when they join.")));
+        b.append(&framed("", &ident));
+        let g2 = go.clone();
+        rename.connect_changed(move |e| g2.set_sensitive(!e.text().trim().is_empty()));
+        let (this, r2) = (self.clone(), rename.clone());
+        go.connect_clicked(move |_| {
+            let n = r2.text().trim().to_string();
+            r2.set_text("");
+            this.run(move |c| c.set_identity_name(&n), |this, r| match r {
+                Ok(()) => this.say(tr("Renamed")),
+                Err(e) => this.fail(&e),
+            });
+        });
+
         let pause = hbox(10);
         let t = vbox(2);
         t.set_hexpand(true);
-        t.append(&label("Pause recording"));
-        t.append(&dim("Stop recording and announcing copies while you handle something sensitive."));
+        t.append(&label(tr("Pause recording")));
+        t.append(&dim(tr("Stop recording and announcing copies while you handle something sensitive.")));
         pause.append(&t);
         self.pause_switch.set_valign(gtk::Align::Center);
         self.pause_switch.set_widget_name("pause-switch");
@@ -1181,8 +1341,8 @@ impl Manager {
         let login = hbox(10);
         let t = vbox(2);
         t.set_hexpand(true);
-        t.append(&label("Start at login"));
-        t.append(&dim("Adds an autostart entry so Hush runs in the tray when you sign in."));
+        t.append(&label(tr("Start at login")));
+        t.append(&dim(tr("Adds an autostart entry so Hush runs in the tray when you sign in.")));
         login.append(&t);
         let sw = gtk::Switch::new();
         sw.set_valign(gtk::Align::Center);
@@ -1191,21 +1351,21 @@ impl Manager {
         let this = self.clone();
         sw.connect_active_notify(move |sw| {
             if let Err(e) = set_autostart(sw.is_active()) {
-                this.fail(&format!("Could not change the autostart entry: {e}"));
+                this.fail(&fmt(tr("Could not change the autostart entry: %@"), &[&e]));
             }
         });
         login.append(&sw);
         b.append(&framed("", &login));
 
         let sc = vbox(4);
-        sc.append(&heading("Shortcuts", "heading"));
-        sc.append(&label("Ctrl+Alt+V   paste the newest clip from another device\nCtrl+Alt+Shift+V   clips picker\nCtrl+Alt+P   passwords picker"));
-        sc.append(&dim("On Wayland your desktop asks you to confirm these the first time; you can change them in its keyboard settings. Without shortcuts, bind `hush-gtk --cmd clips` and `--cmd passwords`."));
+        sc.append(&heading(tr("Shortcuts"), "heading"));
+        sc.append(&label(tr("Ctrl+Alt+V   paste the newest clip from another device\nCtrl+Alt+Shift+V   clips picker\nCtrl+Alt+P   passwords picker")));
+        sc.append(&dim(tr("On Wayland your desktop asks you to confirm these the first time; you can change them in its keyboard settings. Without shortcuts, bind `hush-gtk --cmd clips` and `--cmd passwords`.")));
         b.append(&framed("", &sc));
 
         let about = vbox(4);
-        about.append(&heading("About", "heading"));
-        about.append(&label("Hush for Linux. Nothing leaves your devices. No telemetry."));
+        about.append(&heading(tr("About"), "heading"));
+        about.append(&label(tr("Hush for Linux. Nothing leaves your devices. No telemetry.")));
         b.append(&framed("", &about));
         scrolled(&b).upcast()
     }
@@ -1222,4 +1382,32 @@ fn mime_for(p: &std::path::Path) -> String {
         _ => "application/octet-stream",
     }
     .to_string()
+}
+
+/// The Hush mark (geometry from scripts/icon.py), faint, oversized and bleeding off the bottom-right corner.
+fn draw_watermark(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: f64) {
+    const NODES: [(f64, f64, f64); 4] = [(344.0, 278.0, 66.0), (748.0, 382.0, 50.0), (288.0, 668.0, 54.0), (676.0, 702.0, 86.0)];
+    const EDGES: [(usize, usize); 6] = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+    let (bx, by, bw, bh) = (222.0, 212.0, 612.0, 576.0);
+    #[allow(deprecated)]
+    let c = area.style_context().lookup_color("theme_selected_bg_color").unwrap_or_else(|| area.color());
+    let k = w.max(h) * 0.75 / bw;
+    let (cx, cy) = (w * 0.92, h * 0.86);
+    let p = |x: f64, y: f64| (cx + (x - bx - bw / 2.0) * k, cy + (y - by - bh / 2.0) * k);
+    cr.set_line_cap(gtk::cairo::LineCap::Round);
+    cr.set_line_width(20.0 * k);
+    cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, 0.06);
+    for (a, b) in EDGES {
+        let (x1, y1) = p(NODES[a].0, NODES[a].1);
+        let (x2, y2) = p(NODES[b].0, NODES[b].1);
+        cr.move_to(x1, y1);
+        cr.line_to(x2, y2);
+        let _ = cr.stroke();
+    }
+    for (i, (x, y, r)) in NODES.iter().enumerate() {
+        let (px, py) = p(*x, *y);
+        cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, if i == 3 { 0.10 } else { 0.06 });
+        cr.arc(px, py, r * k, 0.0, std::f64::consts::TAU);
+        let _ = cr.fill();
+    }
 }

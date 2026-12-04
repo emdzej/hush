@@ -5,6 +5,7 @@
 //! Without layer-shell (GNOME, or X11) it is a plain undecorated window and the compositor or
 //! the X11 backend decides, see `place_x11`.
 
+use crate::i18n::{fmt, tr};
 use crate::ipc::{Clip, EntrySummary};
 use crate::model;
 use gtk4 as gtk;
@@ -27,6 +28,8 @@ pub enum Action {
     TypeUserTabPassword(String),
     TypeUsername(String),
     CopyPassword(String),
+    /// Type the current one-time code of the login.
+    TypeCode(String),
 }
 
 pub trait Backend: 'static {
@@ -114,7 +117,7 @@ impl Picker {
         let state = Rc::new(RefCell::new(State { kind, clips: vec![], entries: vec![], context: context.clone(), shown_clips: vec![], shown_entries: vec![], revealed: None }));
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let search = gtk::Entry::builder().placeholder_text(if kind == Kind::Clips { "Search clips" } else { "Search passwords" }).build();
+        let search = gtk::Entry::builder().placeholder_text(if kind == Kind::Clips { tr("Search clips") } else { tr("Search passwords") }).build();
         root.append(&search);
 
         let chip_box = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -134,8 +137,8 @@ impl Picker {
         let hint = gtk::Label::builder().xalign(0.0).wrap(true).build();
         hint.add_css_class("hint");
         hint.set_label(match kind {
-            Kind::Clips => "↵ paste   ⌃1–9 pick   ⌃P pin   esc close",
-            Kind::Passwords => "↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃R reveal   ⌃C copy   esc close",
+            Kind::Clips => tr("↵ paste   ⌃1–9 pick   ⌃P pin   esc close"),
+            Kind::Passwords => tr("↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃O code   ⌃R reveal   ⌃C copy   esc close"),
         });
         root.append(&hint);
         window.set_child(Some(&root));
@@ -156,14 +159,14 @@ impl Picker {
                         for (n, &i) in st.shown_clips.iter().enumerate() {
                             let c = &st.clips[i];
                             let dim = !c.cached && !c.online;
-                            let sub = format!("{} · {}{}{}", c.origin_name, model::relative_time(now, c.created_ms), if c.pinned { " · pinned" } else { "" }, if dim { " · offline, not cached" } else { "" });
+                            let sub = format!("{} · {}{}{}", c.origin_name, model::relative_time(now, c.created_ms), if c.pinned { format!(" · {}", tr("pinned")) } else { String::new() }, if dim { format!(" · {}", tr("offline, not cached")) } else { String::new() });
                             list.append(&row(n, &model::clip_title(c), &sub, dim));
                         }
                     }
                     Kind::Passwords => {
                         let hits = model::filter_entries(&st.entries, &q, st.context.as_deref());
                         let ids: Vec<String> = hits.iter().map(|e| e.id.clone()).collect();
-                        let rows: Vec<(String, String)> = hits.iter().map(|e| (e.title.clone(), format!("{} · {}", e.username, model::host_of(&e.url)))).collect();
+                        let rows: Vec<(String, String)> = hits.iter().map(|e| (e.title.clone(), format!("{} · {}{}", e.username, model::host_of(&e.url), if e.has_otp { " · ◷" } else { "" }))).collect();
                         st.shown_entries = ids.iter().filter_map(|id| st.entries.iter().position(|e| &e.id == id)).collect();
                         for (n, (t, s)) in rows.iter().enumerate() {
                             list.append(&row(n, t, s, false));
@@ -172,13 +175,13 @@ impl Picker {
                 }
                 match &st.context {
                     Some(c) if st.kind == Kind::Passwords => {
-                        chip_label.set_label(&format!("{c}  ⌫ to clear"));
+                        chip_label.set_label(&fmt(tr("%@  ⌫ to clear"), &[&c]));
                         chip_box.set_visible(true);
                     }
                     _ => chip_box.set_visible(false),
                 }
                 if st.shown_clips.is_empty() && st.shown_entries.is_empty() {
-                    hint_w.set_label(if q.is_empty() { "Nothing here yet" } else { "No matches" });
+                    hint_w.set_label(if q.is_empty() { tr("Nothing here yet") } else { tr("No matches") });
                 }
                 if let Some(r) = list.row_at_index(0) {
                     list.select_row(Some(&r));
@@ -199,7 +202,7 @@ impl Picker {
                 };
                 match r {
                     Ok(()) => rebuild(),
-                    Err(e) => hint.set_label(&format!("Hush is not available: {e}")),
+                    Err(e) => hint.set_label(&fmt(tr("Hush is not available: %@"), &[&e])),
                 }
             });
         }
@@ -233,6 +236,7 @@ impl Picker {
                             "tab" => Action::TypeUserTabPassword(id),
                             "user" => Action::TypeUsername(id),
                             "copy" => Action::CopyPassword(id),
+                            "code" => Action::TypeCode(id),
                             _ => Action::TypePassword(id),
                         }
                     }),
@@ -286,6 +290,11 @@ impl Picker {
                     }
                     k if ctrl && (k == gdk::Key::c || k == gdk::Key::C) && state.borrow().kind == Kind::Passwords => {
                         if let Some(a) = action_for(sel, "copy") { finish(a) }
+                        glib::Propagation::Stop
+                    }
+                    k if ctrl && (k == gdk::Key::o || k == gdk::Key::O) && state.borrow().kind == Kind::Passwords => {
+                        let has = { let st = state.borrow(); st.shown_entries.get(sel).map(|&i| st.entries[i].has_otp).unwrap_or(false) };
+                        if has { if let Some(a) = action_for(sel, "code") { finish(a) } } else { hint.set_label(tr("This login has no one-time code")); }
                         glib::Propagation::Stop
                     }
                     k if ctrl && (k == gdk::Key::r || k == gdk::Key::R) && state.borrow().kind == Kind::Passwords => {
@@ -363,16 +372,16 @@ fn reveal(state: &Rc<RefCell<State>>, list: &gtk::ListBox, sel: usize, backend: 
     let Some(id) = id else { return };
     match backend.reveal(&id) {
         Ok(pw) => {
-            hint.set_label(&format!("Password: {pw}   (hides in 10 s)"));
+            hint.set_label(&fmt(tr("Password: %@   (hides in 10 s)"), &[&pw]));
             if let Some((_, old)) = state.borrow_mut().revealed.take() {
                 old.remove();
             }
             let hint2 = hint.clone();
-            let src = glib::timeout_add_local_once(std::time::Duration::from_secs(10), move || hint2.set_label("Password hidden"));
+            let src = glib::timeout_add_local_once(std::time::Duration::from_secs(10), move || hint2.set_label(tr("Password hidden")));
             state.borrow_mut().revealed = Some((id, src));
             let _ = list;
         }
-        Err(e) => hint.set_label(&format!("Cannot reveal: {e}")),
+        Err(e) => hint.set_label(&fmt(tr("Cannot reveal: %@"), &[&e])),
     }
 }
 
