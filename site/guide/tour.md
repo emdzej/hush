@@ -11,7 +11,7 @@ hushd &
 hush init
 ```
 
-`hush init` prints **24 recovery words, once**. Write them on paper. They rebuild your identity if you ever lose every device; nobody else can recover it for you. On a phone, the same choice is on the welcome screen:
+`hush init` prints **24 recovery words, once**. Write them on paper, or add `--save <file>` to also write them to a new owner-only file (the apps have a Save to file button on the same screen). They rebuild your identity if you ever lose every device; nobody else can recover it for you. On a phone, the same choice is on the welcome screen:
 
 <div class="shots phones">
 <figure><img src="/screens/ios-first-run.png" alt="Hush welcome screen on iOS" /><figcaption>On iPhone: create an identity, or join a device you already have.</figcaption></figure>

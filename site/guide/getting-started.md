@@ -18,7 +18,7 @@ hushd &
 hush init
 ```
 
-`hush init` prints a 24-word recovery phrase **once**. Write it down; nobody can recover your data without it.
+`hush init` prints a 24-word recovery phrase **once**. Write it down, or save it with `hush init --save <file>`; nobody can recover your data without it.
 
 ## Add a second device
 
