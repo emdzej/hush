@@ -1,15 +1,16 @@
 //! Display text and filtering for the pickers. No GTK here, so it is unit-testable.
 
+use crate::i18n::{fmt, plural, tr};
 use crate::ipc::{Clip, EntrySummary};
 
 pub fn relative_time(now_ms: u64, then_ms: u64) -> String {
     let s = now_ms.saturating_sub(then_ms) / 1000;
     match s {
-        0..=4 => "now".into(),
-        5..=59 => format!("{s}s ago"),
-        60..=3599 => format!("{} min ago", s / 60),
-        3600..=86399 => format!("{} h ago", s / 3600),
-        _ => format!("{} d ago", s / 86400),
+        0..=4 => tr("just now").into(),
+        5..=59 => fmt(tr("%llus ago"), &[&s]),
+        60..=3599 => fmt(tr("%llu min ago"), &[&(s / 60)]),
+        3600..=86399 => fmt(tr("%llu h ago"), &[&(s / 3600)]),
+        _ => plural("%llu d ago", s / 86400),
     }
 }
 
@@ -24,15 +25,15 @@ pub fn human_size(n: u64) -> String {
 /// One line of preview. Secrets never show content.
 pub fn clip_title(c: &Clip) -> String {
     if c.secret {
-        return "Secret".into();
+        return tr("Secret").into();
     }
     if let Some(n) = &c.name {
         return n.clone();
     }
     match &c.snippet {
         Some(s) if !s.trim().is_empty() => s.split_whitespace().collect::<Vec<_>>().join(" "),
-        _ if c.mime.starts_with("image/") => "Image".into(),
-        _ => format!("{}, {}", if c.mime.starts_with("text/") { "Text" } else { &c.mime }, human_size(c.size)),
+        _ if c.mime.starts_with("image/") => tr("Image").into(),
+        _ => fmt(if c.mime.starts_with("text/") { tr("Text, %@") } else { tr("File, %@") }, &[&human_size(c.size)]),
     }
 }
 
@@ -92,7 +93,7 @@ pub fn numbered_words(phrase: &str) -> Vec<(usize, String)> {
 
 /// The text of the "Save to file" export of the recovery phrase.
 pub fn recovery_file_text(phrase: &str) -> String {
-    let mut s = String::from("Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n");
+    let mut s = format!("{}\n{}\n\n", tr("Hush recovery phrase"), tr("Anyone with these words can rebuild your identity. Keep this file offline."));
     for (n, w) in numbered_words(phrase) {
         s.push_str(&format!("{n}. {w}\n"));
     }
@@ -122,7 +123,8 @@ mod tests {
 
     #[test]
     fn times_and_sizes() {
-        assert_eq!(relative_time(10_000, 9_000), "now");
+        crate::i18n::force(crate::i18n::Lang::En);
+        assert_eq!(relative_time(10_000, 9_000), "just now");
         assert_eq!(relative_time(100_000, 40_000), "1 min ago");
         assert_eq!(relative_time(7_300_000, 0), "2 h ago");
         assert_eq!(human_size(1536), "1.5 KB");
@@ -130,6 +132,7 @@ mod tests {
 
     #[test]
     fn secrets_show_no_content_and_are_not_searchable() {
+        crate::i18n::force(crate::i18n::Lang::En);
         let c = clip(Some("hunter2"), true);
         assert_eq!(clip_title(&c), "Secret");
         assert!(!clip_matches(&c, "hunter2"));
@@ -138,6 +141,7 @@ mod tests {
 
     #[test]
     fn clip_preview_collapses_whitespace() {
+        crate::i18n::force(crate::i18n::Lang::En);
         assert_eq!(clip_title(&clip(Some("a\n  b\tc"), false)), "a b c");
         assert_eq!(clip_title(&clip(None, false)), "Text, 2.0 KB");
         assert!(clip_matches(&clip(Some("Pricing page https://example.com"), false), "PRICING example"));
@@ -170,6 +174,7 @@ mod tests {
 
     #[test]
     fn recovery_file_has_title_warning_and_numbered_words() {
+        crate::i18n::force(crate::i18n::Lang::En);
         let t = recovery_file_text("hour fatal");
         assert_eq!(t, "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. hour\n2. fatal\n");
         assert!(phrase_looks_complete(&vec!["a"; 24].join(" ")));
