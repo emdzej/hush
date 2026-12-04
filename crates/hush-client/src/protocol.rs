@@ -7,9 +7,19 @@ use serde_json::Value;
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum IpcReq {
     Status,
-    Init,
+    /// Create an identity; `name` is what joining devices see ("Michał", "Family").
+    Init {
+        #[serde(default)]
+        name: Option<String>,
+    },
+    /// Rename the identity (signed; reaches every device).
+    SetIdentityName { name: String },
     /// Rebuild the identity from its 24-word recovery phrase on a fresh device.
-    Restore { phrase: String },
+    Restore {
+        phrase: String,
+        #[serde(default)]
+        name: Option<String>,
+    },
     Devices,
     /// Remove a device by name or key prefix.
     DeviceRemove { target: String },

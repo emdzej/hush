@@ -58,12 +58,17 @@ async fn second_device_joins_and_vault_syncs() {
     let (a, _da) = new_device("laptop").await;
     let (b, _db) = new_device("phone").await;
 
-    let phrase = a.init().unwrap();
+    let phrase = a.init_named("Michał").unwrap();
     assert_eq!(phrase.split_whitespace().count(), 24);
     let id = a.vault_put(None, &entry("github", "hunter2")).unwrap();
 
     pair(&a, &b).await;
     assert_eq!(b.devices().unwrap().len(), 2);
+    // The joining device learns the identity's name from the grant...
+    assert_eq!(b.status().identity_name.as_deref(), Some("Michał"));
+    // ...and a rename on either side reaches the other.
+    b.set_identity_name("Family").unwrap();
+    eventually("rename reaches A", || async { (a.status().identity_name.as_deref() == Some("Family")).then_some(()) }).await;
 
     // The entry made before joining reaches B, decrypted with the shared vault key.
     let got = eventually("vault entry on B", || async { b.vault_get(&id).unwrap() }).await;

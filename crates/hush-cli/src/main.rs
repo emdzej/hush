@@ -28,13 +28,22 @@ enum Cmd {
     Status,
     /// Create a new identity on this device (prints the recovery phrase once).
     Init {
+        /// A name for the identity, shown to devices that join it (e.g. your name).
+        #[arg(long)]
+        name: Option<String>,
         /// Also write the recovery phrase to this file (created new, owner-only).
         #[arg(long, value_name = "FILE")]
         save: Option<std::path::PathBuf>,
     },
     /// Rebuild your identity from the 24-word recovery phrase on a fresh device (prompts for it).
     /// Then bring your passwords back with `hush vault import-encrypted`.
-    Restore,
+    Restore {
+        /// Name the identity again (names are not part of the phrase).
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Rename this identity; every device picks up the new name.
+    Rename { name: String },
     /// List the devices in this identity.
     Devices,
     /// Remove a device from this network (by name or key prefix). New passwords get a key it never sees.
@@ -237,7 +246,10 @@ async fn run(cli: Cli) -> Result<(), String> {
             if json { return Ok(out(&v)); }
             println!("{} ({})", s(&v, "device_name"), &s(&v, "device_key")[..16]);
             match v["net_id"].as_str() {
-                Some(n) => println!("network {n}: {} devices, {} connected", v["devices"], v["connected"]),
+                Some(n) => match v["identity_name"].as_str() {
+                    Some(idn) => println!("identity \"{idn}\" (network {n}): {} devices, {} connected", v["devices"], v["connected"]),
+                    None => println!("network {n}: {} devices, {} connected", v["devices"], v["connected"]),
+                },
                 None => match v["joining_code"].as_str() {
                     Some(c) => println!("joining: waiting for approval, code {c}"),
                     None => println!("no identity yet: run `hush init` or `hush join <device>`"),
@@ -248,8 +260,8 @@ async fn run(cli: Cli) -> Result<(), String> {
                 println!("{} device(s) waiting for approval: `hush pending`", v["pending_joins"]);
             }
         }
-        Cmd::Init { save } => {
-            let v = rpc(IpcReq::Init).await?;
+        Cmd::Init { name, save } => {
+            let v = rpc(IpcReq::Init { name }).await?;
             let words: Vec<_> = s(&v, "phrase").split_whitespace().map(str::to_owned).collect();
             // Save before printing anything, so a failure is reported while the words are still on screen.
             let saved = save.as_deref().map(|p| save_phrase(p, &words).map(|_| p.display().to_string()));
@@ -264,9 +276,13 @@ async fn run(cli: Cli) -> Result<(), String> {
                 None => {}
             }
         }
-        Cmd::Restore => {
+        Cmd::Rename { name } => {
+            rpc(IpcReq::SetIdentityName { name }).await?;
+            println!("renamed; your other devices pick it up when they next connect");
+        }
+        Cmd::Restore { name } => {
             let phrase = passphrase("Recovery phrase (24 words): ", false)?;
-            rpc(IpcReq::Restore { phrase }).await?;
+            rpc(IpcReq::Restore { phrase, name }).await?;
             println!("identity restored. Next: `hush vault import-encrypted <backup>` to bring your passwords back,\nthen `hush join` your other devices if they are still around.");
         }
         Cmd::Devices => {
@@ -294,7 +310,8 @@ async fn run(cli: Cli) -> Result<(), String> {
             if json { return Ok(out(&v)); }
             if v.as_array().unwrap().is_empty() { println!("no Hush devices seen on this network"); }
             for d in v.as_array().unwrap() {
-                let net = if d["ours"].as_bool() == Some(true) { "your network".to_owned() } else if s(d, "net").is_empty() { "no identity yet".into() } else { format!("network {}", s(d, "net")) };
+                let idn = d["identity_name"].as_str().filter(|n| !n.is_empty()).map(|n| format!("\"{n}\" ")).unwrap_or_default();
+                let net = if d["ours"].as_bool() == Some(true) { format!("{idn}your network") } else if s(d, "net").is_empty() { "no identity yet".into() } else { format!("{idn}network {}", s(d, "net")) };
                 println!("{:<20} {}  {}", s(d, "name"), &s(d, "key")[..16], net);
             }
         }
