@@ -89,6 +89,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Apple Passwords hands its export over with this activity (Credential Exchange, macOS 26+).
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == "ASCredentialExchangeActivity" else { return false }
+        openMain(section: .passwords)
+        Task { await SystemPasswords.importFromPasswords(userActivity, model: model) }
+        return true
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { openMain(); return true }
 
@@ -119,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reachable = model.reachable
         if let p = status?.paused { paused = p }
         notifier.update(pending)
+        if status?.initialized == true { SystemPasswords.syncIdentities(model.logins) }
         // A device with no identity has nothing to do but set up: bring the window up once, by itself.
         if reachable, let s = status, !s.initialized, !autoOpened, flags.drive == nil {
             autoOpened = true

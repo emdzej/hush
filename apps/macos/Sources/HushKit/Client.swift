@@ -26,6 +26,18 @@ public enum HushPaths {
     public static func socketPath(env: [String: String] = ProcessInfo.processInfo.environment) -> String {
         dataDir(env: env) + "/hushd.sock"
     }
+
+    /// The App Group shared with the AutoFill and Share extensions (`HushAppGroup` in Info.plist,
+    /// e.g. "A2WT9CD8P3.pl.emdzej.hush"); nil in builds without one (`swift run`, tests).
+    public static var appGroup: String? {
+        (Bundle.main.object(forInfoDictionaryKey: "HushAppGroup") as? String).flatMap { $0.isEmpty || $0.contains("$(") ? nil : $0 }
+    }
+
+    /// hushd's second control socket inside the App Group container, the only one the sandboxed extensions can reach.
+    public static func groupSocketPath(appGroup: String? = appGroup) -> String? {
+        guard let g = appGroup, let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: g) else { return nil }
+        return dir.appendingPathComponent("hushd.sock").path
+    }
 }
 
 struct Envelope<T: Decodable>: Decodable {
@@ -81,6 +93,8 @@ public struct HushClient {
     // MARK: typed helpers
 
     public func status() async throws -> HushStatus { try await call("status") }
+    /// Ask hushd to exit (it removes its sockets).
+    public func quit() async throws { _ = try await call("shutdown", as: Empty.self) }
     public func peers() async throws -> [HushPeer] { try await call("peers") }
     public func pending() async throws -> [PendingJoin] { try await call("pending") }
     public func approve(code: String) async throws { _ = try await call("approve", ["code": code], as: Empty.self) }
