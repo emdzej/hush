@@ -439,19 +439,28 @@ fn place_x11_later(window: &gtk::Window, anchor: Option<Anchor>) {
         return;
     }
     window.connect_map(move |w| {
-        use gdk4_x11::X11Surface;
-        use x11rb::connection::Connection;
-        use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt};
-        let Some(surface) = w.surface().and_then(|s| s.downcast::<X11Surface>().ok()) else { return };
-        let Ok((conn, screen_num)) = x11rb::connect(None) else { return };
-        let root = conn.setup().roots[screen_num].root;
-        let size = (conn.setup().roots[screen_num].width_in_pixels as i32, conn.setup().roots[screen_num].height_in_pixels as i32);
-        let pointer = conn.query_pointer(root).ok().and_then(|c| c.reply().ok()).map(|p| (p.root_x as i32, p.root_y as i32));
-        if let Some((x, y)) = x11_position(anchor, pointer, size) {
-            let _ = conn.configure_window(surface.xid() as u32, &ConfigureWindowAux::new().x(x).y(y));
-            let _ = conn.flush();
+        // The window manager places a new window after it maps; move it after that, and once more
+        // shortly after in case the first request raced with the manager.
+        for delay in [60u64, 250] {
+            let w = w.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(delay), move || move_x11(&w, anchor));
         }
     });
+}
+
+fn move_x11(w: &gtk::Window, anchor: Option<Anchor>) {
+    use gdk4_x11::X11Surface;
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt};
+    let Some(surface) = w.surface().and_then(|s| s.downcast::<X11Surface>().ok()) else { return };
+    let Ok((conn, screen_num)) = x11rb::connect(None) else { return };
+    let root = conn.setup().roots[screen_num].root;
+    let size = (conn.setup().roots[screen_num].width_in_pixels as i32, conn.setup().roots[screen_num].height_in_pixels as i32);
+    let pointer = conn.query_pointer(root).ok().and_then(|c| c.reply().ok()).map(|p| (p.root_x as i32, p.root_y as i32));
+    if let Some((x, y)) = x11_position(anchor, pointer, size) {
+        let _ = conn.configure_window(surface.xid() as u32, &ConfigureWindowAux::new().x(x).y(y));
+        let _ = conn.flush();
+    }
 }
 
 /// Root-window position of a mapped X11 window (for tests).
