@@ -41,6 +41,8 @@ pub struct Shared {
     /// Index of the highlighted row within the whole (filtered) list.
     pub selected: AtomicUsize,
     pub query: Mutex<String>,
+    /// Right-hand text of each visible row (masked or revealed passwords).
+    pub trailing: Mutex<Vec<String>>,
 }
 
 #[derive(Clone, Debug)]
@@ -96,6 +98,11 @@ fn system_dark() -> bool {
         let r = RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_DWORD, null_mut(), &mut v as *mut u32 as _, &mut len);
         r == 0 && v == 0
     }
+}
+
+/// How long a copied password stays on the clipboard (30 s; the self-test shortens it).
+fn copy_clear_after() -> Duration {
+    Duration::from_secs(std::env::var("HUSH_COPY_CLEAR_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(30))
 }
 
 fn badge(icon: Icon) -> &'static str {
@@ -350,7 +357,7 @@ impl Controller {
         self.rt.spawn_blocking(move || {
             match kind {
                 Choose::Copy => {
-                    if let Err(e) = clipboard::copy_secret(&cred.password, Duration::from_secs(30)) {
+                    if let Err(e) = clipboard::copy_secret(&cred.password, copy_clear_after()) {
                         on_ui(move |ctl| ctl.notice(e));
                     }
                 }
@@ -448,6 +455,7 @@ impl Controller {
             .collect();
         *self.shared.rows.lock().unwrap() = rows.iter().map(|r| r.title.to_string()).collect();
         *self.shared.chip.lock().unwrap() = m.chip.clone();
+        *self.shared.trailing.lock().unwrap() = rows.iter().map(|r| r.trailing.to_string()).collect();
         self.shared.selected.store(m.selected, Ordering::SeqCst);
         *self.shared.query.lock().unwrap() = m.query.clone();
         let p = &self.picker;

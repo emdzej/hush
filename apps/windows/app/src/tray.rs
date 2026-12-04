@@ -27,6 +27,9 @@ pub struct Snapshot {
     pub now_ms: u64,
 }
 
+/// Set once the tray icon exists (the self-test reports it).
+pub static TRAY_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub struct Tray {
     icon: TrayIcon,
     signature: String,
@@ -71,6 +74,7 @@ impl Tray {
         let mut t = Tray { icon, signature: String::new() };
         t.refresh(&Snapshot::default());
         t.signature.clear(); // force the first real snapshot to rebuild
+        TRAY_OK.store(true, std::sync::atomic::Ordering::SeqCst);
         Ok(t)
     }
 

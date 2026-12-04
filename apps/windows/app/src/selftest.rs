@@ -303,6 +303,8 @@ pub fn run(shared: Arc<Shared>, client: Client, input: Arc<InputThread>, out: Pa
 
     r.info("windows", String::from_utf8_lossy(&std::process::Command::new("cmd").args(["/c", "ver"]).output().map(|o| o.stdout).unwrap_or_default()).trim().to_owned());
     r.check("popup window exists", !hwnd_of(&shared).is_null(), "");
+    r.check("tray icon created", crate::tray::TRAY_OK.load(Ordering::SeqCst), "");
+    std::env::set_var("HUSH_COPY_CLEAR_SECS", "3"); // so the auto-clear of a copied password can be observed
     r.check("global hotkeys registered", input.failed.is_empty(), format!("failed: {:?}", input.failed));
 
     // The daemon and its seed data.
@@ -440,6 +442,49 @@ pub fn run(shared: Arc<Shared>, client: Client, input: Arc<InputThread>, out: Pa
     r.check("Enter types the password into the focused app", typed, format!("typed {} characters, expected {}", target.text().chars().count(), cred.password.chars().count()));
     r.check("the password never touched the clipboard", unsafe { GetClipboardSequenceNumber() } == seq_before && clipboard::read_text().as_deref() == Some(original), format!("sequence {} -> {}", seq_before, unsafe { GetClipboardSequenceNumber() }));
     r.check("the password was not left in the app's text via the picker's search", shared.query.lock().unwrap().is_empty(), "");
+
+    // Context chip: when the app in front names a service, the list narrows to it, and Backspace widens it.
+    target.clear();
+    unsafe { SetWindowTextW(target.top, util::wide("GitHub - Sign in to GitHub").as_ptr()) };
+    pause(300);
+    typing::chord_as_user(&[VK_CONTROL, VK_MENU], VK_P);
+    wait_until(6_000, || shared.visible.load(Ordering::SeqCst) && shared.rows.lock().unwrap().len() >= 2);
+    let chip = shared.chip.lock().unwrap().clone();
+    let narrowed = shared.rows.lock().unwrap().clone();
+    r.check("a window titled for a service narrows the list and shows a chip", chip.as_deref() == Some("github") && narrowed.len() == 2 && narrowed.iter().all(|t| t.starts_with("GitHub")), format!("chip {chip:?}, rows {narrowed:?}"));
+    typing::tap_as_user(VK_BACK);
+    let widened = wait_until(3_000, || shared.chip.lock().unwrap().is_none() && shared.rows.lock().unwrap().len() == entries.len().min(6));
+    r.check("Backspace on an empty search drops the chip and shows every login", widened, format!("rows {:?}", shared.rows.lock().unwrap()));
+
+    // Reveal (Ctrl+R) shows the highlighted password; again hides it.
+    typing::chord_as_user(&[VK_CONTROL], 0x52);
+    let shown = wait_until(5_000, || shared.trailing.lock().unwrap().first().map(|t| t == &cred.password).unwrap_or(false));
+    r.check("Ctrl+R reveals the highlighted password (the others stay masked)", shown && shared.trailing.lock().unwrap().iter().skip(1).all(|t| t.chars().all(|c| c == '\u{2022}')), "");
+    typing::chord_as_user(&[VK_CONTROL], 0x52);
+    r.check("Ctrl+R again hides it", wait_until(3_000, || shared.trailing.lock().unwrap().first().map(|t| t.chars().all(|c| c == '\u{2022}')).unwrap_or(false)), "");
+    typing::tap_as_user(VK_ESCAPE);
+    wait_until(3_000, || !shared.visible.load(Ordering::SeqCst));
+
+    // Ctrl+U types only the username.
+    unsafe { SetWindowTextW(target.top, util::wide("Untitled - Notepad").as_ptr()) };
+    target.clear();
+    typing::chord_as_user(&[VK_CONTROL, VK_MENU], VK_P);
+    wait_until(6_000, || shared.visible.load(Ordering::SeqCst) && shared.rows.lock().unwrap().len() >= 3);
+    typing::chord_as_user(&[VK_CONTROL], 0x55);
+    r.check("Ctrl+U types only the username", wait_until(10_000, || target.text() == cred.username), format!("typed {} characters", target.text().chars().count()));
+
+    // Ctrl+C copies the password (marked transient) and clears it again.
+    target.clear();
+    let _ = clipboard::set_text(original);
+    typing::chord_as_user(&[VK_CONTROL, VK_MENU], VK_P);
+    wait_until(6_000, || shared.visible.load(Ordering::SeqCst) && shared.rows.lock().unwrap().len() >= 3);
+    typing::chord_as_user(&[VK_CONTROL], 0x43);
+    let copied = wait_until(5_000, || clipboard::read_text().as_deref() == Some(cred.password.as_str()));
+    r.check("Ctrl+C puts the password on the clipboard", copied, "");
+    let marked = clipboard::formats().map(|f| f.iter().any(|n| n == "CanIncludeInClipboardHistory")).unwrap_or(false);
+    r.check("...marked so clipboard history skips it", marked, "");
+    r.check("...and it is cleared again after the timeout", wait_until(8_000, || clipboard::read_text().as_deref() != Some(cred.password.as_str())), format!("clipboard now {:?}", clipboard::read_text().map(|t| t.len())));
+    let _ = clipboard::set_text(original);
 
     // Tab: username, Tab, password.
     target.clear();
