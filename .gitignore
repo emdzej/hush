@@ -6,3 +6,4 @@ site/.vitepress/cache/
 assets/candidates/
 .claude/worktrees/
 apps/macos/HushMacApp.xcodeproj/
+__pycache__/

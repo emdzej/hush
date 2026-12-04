@@ -88,7 +88,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 ## Next
 - **One-time codes (TOTP):** done in the engine, CLI, macOS and iOS (detail view, picker ⌘O, AutoFill on code fields, QR from a screenshot or the camera, Apple Passwords import). Windows, Linux and Android UIs next.
 - **Try on devices:** the iOS Share extension, the Credential Exchange import (iOS/macOS 26), and the macOS AutoFill provider and Share extension. All are built, signed and installed; none has been exercised by hand yet.
-- **i18n on Linux and Android** (macOS, iOS and Windows are in English and Polish; translations in `apps/l10n` and `apps/windows/i18n`).
+- **i18n on Android** (macOS, iOS, Windows and Linux are in English and Polish; translations in `apps/l10n` and `apps/windows/i18n`).
 
 ## Later
 - **Sharing between identities** on the same network (e.g. send a clip or a login to another person's identity). Details TBD: it needs an explicit, per-item, consented hand-off that never weakens the rule that identities do not see each other's data.

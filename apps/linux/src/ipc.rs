@@ -38,6 +38,9 @@ pub struct Status {
     pub listen: String,
     #[serde(default)]
     pub revoked: bool,
+    /// The name of the identity (shown to devices that join it).
+    #[serde(default)]
+    pub identity_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -61,6 +64,9 @@ pub struct Discovered {
     #[serde(default)]
     pub net: String,
     pub addrs: Vec<String>,
+    /// Empty when the identity has no name.
+    #[serde(default)]
+    pub identity_name: String,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -78,11 +84,13 @@ pub struct NewEntry {
     pub username: String,
     pub password: String,
     pub notes: String,
+    /// One-time-code setup as typed (otpauth:// link or bare key); hushd normalises it. Empty for none.
+    pub otp: String,
 }
 
 impl NewEntry {
     fn json(&self) -> Value {
-        json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes})
+        json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes, "otp": self.otp})
     }
 }
 
@@ -110,6 +118,8 @@ pub struct EntrySummary {
     pub title: String,
     pub url: String,
     pub username: String,
+    #[serde(default)]
+    pub has_otp: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -121,6 +131,18 @@ pub struct Entry {
     pub password: String,
     #[serde(default)]
     pub notes: String,
+    /// The stored otpauth:// URI, empty for none.
+    #[serde(default)]
+    pub otp: String,
+}
+
+/// The current one-time code of a login.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct OtpCode {
+    pub id: String,
+    pub code: String,
+    pub period: u64,
+    pub remaining: u64,
 }
 
 pub struct Content {
@@ -192,11 +214,14 @@ impl Client {
     pub fn vault_list(&self) -> Result<Vec<EntrySummary>, String> {
         self.typed(json!({"cmd": "vault_list"}))
     }
-    pub fn init(&self) -> Result<String, String> {
-        self.call(json!({"cmd": "init"}))?["phrase"].as_str().map(String::from).ok_or_else(|| "hushd did not return a recovery phrase".into())
+    pub fn init(&self, name: &str) -> Result<String, String> {
+        self.call(json!({"cmd": "init", "name": name}))?["phrase"].as_str().map(String::from).ok_or_else(|| "hushd did not return a recovery phrase".into())
     }
-    pub fn restore(&self, phrase: &str) -> Result<(), String> {
-        self.call(json!({"cmd": "restore", "phrase": phrase})).map(|_| ())
+    pub fn restore(&self, phrase: &str, name: Option<&str>) -> Result<(), String> {
+        self.call(json!({"cmd": "restore", "phrase": phrase, "name": name})).map(|_| ())
+    }
+    pub fn set_identity_name(&self, name: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "set_identity_name", "name": name})).map(|_| ())
     }
     pub fn devices(&self) -> Result<Vec<Device>, String> {
         self.typed(json!({"cmd": "devices"}))
@@ -250,6 +275,9 @@ impl Client {
     }
 
     /// The password is requested only when the user chooses an entry, never to build the list.
+    pub fn vault_code(&self, id: &str) -> Result<OtpCode, String> {
+        self.typed(json!({"cmd": "vault_code", "query": id}))
+    }
     pub fn vault_get(&self, id: &str) -> Result<Entry, String> {
         self.typed(json!({"cmd": "vault_get", "query": id}))
     }
