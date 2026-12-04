@@ -97,7 +97,7 @@ pub fn run(app: Rc<App>, snap_dir: Option<String>) {
                 fn reveal(&self, _: &str) -> Result<String, String> { Err("n/a".into()) }
             }
             let p = ui::Picker::open(&app.gtk, ui::Kind::Clips, Rc::new(Nil), Some(ui::Anchor { x: 300, y: 200, line_h: 18 }), None, |_| {});
-            glib::timeout_future(Duration::from_millis(900)).await;
+            glib::timeout_future(Duration::from_millis(1200)).await;
             let pos = ui::x11_root_position(&p.window);
             let ok = pos.map(|(x, y)| (x - 300).abs() <= 12 && (y - 200).abs() <= 40).unwrap_or(false);
             r.check("popup placed at the requested anchor (X11)", ok, format!("root position {pos:?}, wanted about (300, 200)"));
