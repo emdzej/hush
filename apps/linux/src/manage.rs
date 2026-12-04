@@ -874,6 +874,31 @@ impl Manager {
         let pw = gtk::PasswordEntry::new();
         pw.set_show_peek_icon(true);
         pw.set_widget_name("entry-password");
+        let otp = gtk::PasswordEntry::new();
+        otp.set_show_peek_icon(true);
+        otp.set_widget_name("entry-otp");
+        otp.set_placeholder_text(Some(tr("otpauth:// link or setup key")));
+        let otp_remove = gtk::Button::with_label(tr("Remove one-time code"));
+        otp_remove.set_widget_name("entry-otp-remove");
+        otp_remove.set_halign(gtk::Align::Start);
+        otp_remove.set_visible(false);
+        // The live code of a saved login: "123 456", seconds left, and a copy button.
+        let code_row = hbox(10);
+        code_row.set_widget_name("entry-code-row");
+        code_row.set_visible(false);
+        let code_label = heading("", "title-2");
+        code_label.set_widget_name("entry-code");
+        code_label.set_selectable(false);
+        let left_label = dim("");
+        left_label.set_hexpand(true);
+        let ring = gtk::ProgressBar::new();
+        ring.set_valign(gtk::Align::Center);
+        ring.set_width_request(70);
+        let copy_code = gtk::Button::with_label(tr("Copy code"));
+        copy_code.set_widget_name("entry-code-copy");
+        for w in [code_label.clone().upcast::<gtk::Widget>(), ring.clone().upcast(), left_label.clone().upcast(), copy_code.clone().upcast()] {
+            code_row.append(&w);
+        }
         let notes = gtk::TextView::new();
         notes.set_wrap_mode(gtk::WrapMode::Word);
         notes.set_height_request(70);
@@ -882,6 +907,13 @@ impl Manager {
         for (cap, w) in [(tr("Title"), title.clone().upcast::<gtk::Widget>()), (tr("Website"), url.clone().upcast()), (tr("Username"), user.clone().upcast()), (tr("Password"), pw.clone().upcast()), (tr("Notes"), nf.upcast())] {
             b.append(&dim(cap));
             b.append(&w);
+            if cap == tr("Password") {
+                b.append(&dim(tr("One-time code")));
+                b.append(&code_row);
+                b.append(&otp);
+                b.append(&otp_remove);
+                b.append(&dim(tr("From the site's two-factor setup page. Hush then shows the code next to this login.")));
+            }
         }
         b.append(&dim(tr("Copied passwords are hidden from clipboard managers that honour it and clear after 30 seconds. They are never sent to your other devices.")));
         let row = hbox(8);
@@ -902,9 +934,10 @@ impl Manager {
         win.set_child(Some(&b));
 
         if let Some(id) = id.clone() {
-            let (t, u, us, p, n) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone());
+            let (t, u, us, p, n, o) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone(), otp.clone());
             self.run(move |c| c.vault_get(&id), move |this, r| match r {
                 Ok(mut e) => {
+                    o.set_text(&e.otp);
                     t.set_text(&e.title);
                     u.set_text(&e.url);
                     us.set_text(&e.username);
@@ -916,14 +949,67 @@ impl Manager {
             });
         }
         let w = win.clone();
-        let (p2, n2) = (pw.clone(), notes.clone());
+        let (p2, n2, o2) = (pw.clone(), notes.clone(), otp.clone());
         cancel.connect_clicked(move |_| w.close());
         // Clear the secret fields whenever the dialog goes away.
         win.connect_close_request(move |_| {
             p2.set_text("");
+            o2.set_text("");
             n2.buffer().set_text("");
             glib::Propagation::Proceed
         });
+
+        // Remove button and code display follow the field.
+        {
+            let (rm, o) = (otp_remove.clone(), otp.clone());
+            let upd = move |o: &gtk::PasswordEntry| rm.set_visible(!o.text().is_empty());
+            upd(&o);
+            o.connect_changed(upd);
+            let (o, cr) = (otp.clone(), code_row.clone());
+            otp_remove.connect_clicked(move |_| { o.set_text(""); cr.set_visible(false); });
+        }
+        if let Some(id) = id.clone() {
+            // Refresh once a second while the dialog is open; it stops when the window is gone.
+            let (this, o, cr, cl, ll, rg, wk) = (self.clone(), otp.clone(), code_row.clone(), code_label.clone(), left_label.clone(), ring.clone(), win.downgrade());
+            let tick = move || -> glib::ControlFlow {
+                let Some(_w) = wk.upgrade() else { return glib::ControlFlow::Break };
+                if o.text().is_empty() { cr.set_visible(false); return glib::ControlFlow::Continue }
+                match this.client.vault_code(&id) {
+                    Ok(c) => {
+                        cl.set_label(&model::group_code(&c.code));
+                        ll.set_label(&plural("%lld seconds left", c.remaining));
+                        rg.set_fraction(c.remaining as f64 / c.period.max(1) as f64);
+                        cr.set_visible(true);
+                    }
+                    Err(_) => cr.set_visible(false),
+                }
+                glib::ControlFlow::Continue
+            };
+            tick();
+            glib::timeout_add_seconds_local(1, tick);
+        }
+        {
+            let (this, id) = (self.clone(), id.clone());
+            copy_code.connect_clicked(move |_| {
+                let Some(id) = id.clone() else { return };
+                match this.client.vault_code(&id) {
+                    Ok(mut c) => {
+                        crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: c.code.clone().into_bytes() }, true);
+                        let expect = c.code.clone();
+                        crate::wipe(&mut c.code);
+                        this.say(tr("Copied. Clears in 30 seconds."));
+                        glib::spawn_future_local(async move {
+                            glib::timeout_future(std::time::Duration::from_secs(30)).await;
+                            let cb = crate::App::clipboard();
+                            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
+                                let _ = cb.set_content(None::<&gtk4::gdk::ContentProvider>);
+                            }
+                        });
+                    }
+                    Err(e) => this.fail(&e),
+                }
+            });
+        }
 
         let (this, p) = (self.clone(), pw.clone());
         copy.connect_clicked(move |_| {
@@ -942,7 +1028,7 @@ impl Manager {
         });
 
         let (this, w, idc) = (self.clone(), win.clone(), id.clone());
-        let (t, u, us, p, n) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone());
+        let (t, u, us, p, n, o) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone(), otp.clone());
         save.connect_clicked(move |_| {
             let nb = n.buffer();
             let mut entry = ipc::NewEntry {
@@ -951,13 +1037,14 @@ impl Manager {
                 username: us.text().to_string(),
                 password: p.text().to_string(),
                 notes: nb.text(&nb.start_iter(), &nb.end_iter(), false).to_string(),
+                otp: o.text().trim().to_string(),
             };
             if entry.password.is_empty() || (entry.title.is_empty() && entry.url.is_empty()) {
                 this.fail(tr("An entry needs a title or website, and a password."));
                 return;
             }
             let idc = idc.clone();
-            w.close();
+            let w = w.clone();
             this.run(
                 move |c| {
                     let r = match &idc {
@@ -967,8 +1054,9 @@ impl Manager {
                     crate::wipe(&mut entry.password);
                     r
                 },
-                |this, r| match r {
-                    Ok(()) => this.say(tr("Saved")),
+                // The dialog stays open if hushd refuses the entry (e.g. an unreadable one-time-code setup).
+                move |this, r| match r {
+                    Ok(()) => { w.close(); this.say(tr("Saved")) }
                     Err(e) => this.fail(&e),
                 },
             );
@@ -979,7 +1067,7 @@ impl Manager {
             del.connect_clicked(move |_| {
                 let (this, w, id) = (this.clone(), w.clone(), id.clone());
                 glib::spawn_future_local(async move {
-                    let d = gtk::AlertDialog::builder().message(tr("Delete this password?")).detail(tr("It is removed from all your devices.")).buttons(["Cancel", "Delete"]).cancel_button(0).default_button(0).build();
+                    let d = gtk::AlertDialog::builder().message(tr("Delete this password?")).detail(tr("It is removed from all your devices.")).buttons([tr("Cancel"), tr("Delete")]).cancel_button(0).default_button(0).build();
                     if d.choose_future(Some(&w)).await == Ok(1) {
                         w.close();
                         this.run(move |c| c.vault_rm(&id), |this, r| match r {

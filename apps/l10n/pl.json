@@ -422,6 +422,8 @@
   "unknown": "nieznane",
   "↵ paste   ⌃1–9 pick   ⌃P pin   esc close": "↵ wklej   ⌃1–9 wybierz   ⌃P przypnij   esc zamknij",
   "↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃R reveal   ⌃C copy   esc close": "↵ wpisz hasło   ⇥ login, tab, hasło   ⌃U tylko login   ⌃R pokaż   ⌃C kopiuj   esc zamknij",
+  "This login has no one-time code": "To hasło nie ma kodu jednorazowego",
+  "↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃O code   ⌃R reveal   ⌃C copy   esc close": "↵ wpisz hasło   ⇥ login, tab, hasło   ⌃U tylko login   ⌃O kod   ⌃R pokaż   ⌃C kopiuj   esc zamknij",
   "__plurals__": {
     "%llu d ago": {
       "en": {
