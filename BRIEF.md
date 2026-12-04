@@ -73,7 +73,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
 5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit), Linux (X11, in CI) and Windows (in CI).**
 6. Desktop UIs: macOS **done** (`apps/macos`); Linux (`apps/linux`, GTK4) **done and verified in CI on X11**, Wayland parts compile-only; Windows (`apps/windows`, Slint) **done and verified on a Windows runner in CI** (56 checks).
-7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); extensions not yet exercised in other apps; no device run. Android not started.
+7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); keyboard extension verified inside Safari (Simulator); AutoFill extension built but never run (needs a real device); no device run. Android not started.
 
 ### Known gaps
 - No Android app yet. Native key stores exist for macOS, iOS and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the owner-only file store.

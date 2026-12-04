@@ -67,6 +67,8 @@ W aplikacji na komputer skrót otwiera okno wyboru dokładnie tam, gdzie piszesz
 <figure><img src="/screens/win-clips.png" alt="Wybór ze schowka w Windows" /><figcaption>Windows: to samo okno pod Ctrl+Alt+Shift+V.</figcaption></figure>
 </div>
 
+Na iPhonie dodaj klawiaturę **Hush Clips** w Ustawienia > Ogólne > Klawiatura > Klawiatury, a potem przełącz się na nią klawiszem globusa: ostatnie elementy pojawią się jako kafelki, a dotknięcie jednego wpisuje go. Hasła na iPhonie skopiujesz z aplikacji; integracja AutoFill z innymi aplikacjami jest zbudowana, ale jeszcze niezweryfikowana (zobacz [Aplikacje](/pl/guide/apps)).
+
 Warto wiedzieć:
 
 - Historia trwa domyślnie **24 godziny**. Przypnij element (`hush pin <id>`), by go zachować.

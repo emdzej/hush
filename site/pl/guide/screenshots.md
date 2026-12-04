@@ -32,6 +32,7 @@ Prawdziwe zrzuty ekranu z każdej aplikacji. Obrazy z komputerów to okna wyboru
 <figure><img src="/screens/ios-clips-dark.png" alt="Schowek w trybie ciemnym" /><figcaption>Schowek, tryb ciemny</figcaption></figure>
 <figure><img src="/screens/ios-passwords.png" alt="Hasła" /><figcaption>Hasła</figcaption></figure>
 <figure><img src="/screens/ios-passwords-dark.png" alt="Hasła w trybie ciemnym" /><figcaption>Hasła, tryb ciemny</figcaption></figure>
+<figure><img src="/screens/ios-keyboard.png" alt="Klawiatura Hush w Safari" /><figcaption>Klawiatura w Safari</figcaption></figure>
 <figure><img src="/screens/ios-password-detail.png" alt="Szczegóły hasła" /><figcaption>Szczegóły hasła</figcaption></figure>
 </div>
 

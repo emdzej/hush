@@ -67,6 +67,8 @@ With the desktop app, a shortcut opens a picker right where you are typing:
 <figure><img src="/screens/win-clips.png" alt="Clips picker on Windows" /><figcaption>Windows: the same picker with Ctrl+Alt+Shift+V.</figcaption></figure>
 </div>
 
+On iPhone, add the **Hush Clips** keyboard in Settings > General > Keyboard > Keyboards, then switch to it with the globe key: your recent clips appear as chips, and tapping one types it. Passwords on iPhone can be copied from the app; the AutoFill integration for other apps is built but not yet verified (see [Apps](/guide/apps)).
+
 What to know:
 
 - History lasts **24 hours** by default. Pin an item (`hush pin <id>`) to keep it.

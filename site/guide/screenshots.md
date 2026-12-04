@@ -32,6 +32,7 @@ Real screenshots from each app. Desktop images are the apps' own pickers with sa
 <figure><img src="/screens/ios-clips-dark.png" alt="Clips in dark mode" /><figcaption>Clips, dark</figcaption></figure>
 <figure><img src="/screens/ios-passwords.png" alt="Passwords" /><figcaption>Passwords</figcaption></figure>
 <figure><img src="/screens/ios-passwords-dark.png" alt="Passwords in dark mode" /><figcaption>Passwords, dark</figcaption></figure>
+<figure><img src="/screens/ios-keyboard.png" alt="The Hush keyboard in Safari" /><figcaption>Keyboard in Safari</figcaption></figure>
 <figure><img src="/screens/ios-password-detail.png" alt="Password detail" /><figcaption>Password detail</figcaption></figure>
 </div>
 
