@@ -941,7 +941,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inne urządzenia w tej sieci znajdą to samo. Przez VPN podaj im ten port i swój adres VPN."
+            "value": "Inne urządzenia w tej sieci znajdą to urządzenie same. Przez VPN podaj im ten port i swój adres VPN."
           }
         }
       }
