@@ -3,7 +3,7 @@ import Security
 
 /// Where the app and its extensions agree to keep their state.
 enum HushShared {
-    static let appGroup = "group.app.hush"
+    static let appGroup = "group.pl.emdzej.hush"
 
     /// App Group container (shared with the extensions), falling back to Application Support when the
     /// App Group entitlement is unavailable (unsigned builds); extensions then cannot see the data.
@@ -17,7 +17,7 @@ enum HushShared {
     }
 
     /// The shared Keychain access group, or nil if this build cannot use one. With the entitlement
-    /// `$(AppIdentifierPrefix)app.hush.shared` listed first, the process's *default* group is that group,
+    /// `$(AppIdentifierPrefix)pl.emdzej.hush.shared` listed first, the process's *default* group is that group,
     /// so we add a throwaway item and read back which group it landed in.
     static let keychainGroup: String? = {
         let base: [String: Any] = [
@@ -35,7 +35,7 @@ enum HushShared {
         guard status == errSecSuccess,
               let attrs = result as? [String: Any],
               let group = attrs[kSecAttrAccessGroup as String] as? String,
-              group.hasSuffix("app.hush.shared")
+              group.hasSuffix("pl.emdzej.hush.shared")
         else { return nil }
         return group
     }()
