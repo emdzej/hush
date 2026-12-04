@@ -52,6 +52,8 @@ pub struct Manage {
     shown_logins: Vec<logic::LoginRow>,
     selected_login: Option<String>,
     revealed_login: Option<String>,
+    /// Bumped whenever the shown login changes, so an old one-time-code ticker stops.
+    otp_ticket: u64,
     pending: Vec<PendingJoin>,
     device_rows: Vec<logic::DeviceRow>,
     confirm: Option<Confirm>,
@@ -127,6 +129,7 @@ impl Manage {
             shown_logins: vec![],
             selected_login: None,
             revealed_login: None,
+            otp_ticket: 0,
             pending: vec![],
             device_rows: vec![],
             confirm: None,
@@ -361,6 +364,7 @@ impl Manage {
                         JoinProgress::Waiting => {}
                     }
                 }
+                self.win.set_identity_name(s(st.identity_name.as_deref().unwrap_or("")));
                 self.status = Some(st);
             }
             None => {}
@@ -451,7 +455,8 @@ impl Manage {
         }
         self.win.set_busy(true);
         let c = self.client.clone();
-        self.spawn(async move { c.init().await.map_err(|e| e.to_string()) }, |m, r| m.phrase_result(r));
+        let name = self.win.get_identity_name_input().trim().to_owned();
+        self.spawn(async move { c.init_named((!name.is_empty()).then_some(name.as_str())).await.map_err(|e| e.to_string()) }, |m, r| m.phrase_result(r));
     }
 
     fn phrase_result(&mut self, r: Result<String, String>) {
@@ -710,6 +715,8 @@ impl Manage {
         self.win.set_detail_url(s(""));
         self.win.set_detail_user(s(&row.subtitle));
         self.win.set_detail_notes(s(""));
+        self.win.set_detail_has_otp(false);
+        self.otp_ticket += 1;
         // The password comes along but is dropped at once: only what is not secret is kept for display.
         let client = self.client.clone();
         let id = row.id;
@@ -720,8 +727,64 @@ impl Manage {
                     m.win.set_detail_url(s(&cred.url));
                     m.win.set_detail_user(s(&cred.username));
                     m.win.set_detail_notes(s(&cred.notes));
+                    if !cred.otp.is_empty() { m.start_otp(cred.id.clone()); }
                 }
             }
+        });
+    }
+
+    /// Show the login's one-time code and count it down; fetch the next one when it runs out.
+    fn start_otp(&mut self, id: String) {
+        self.otp_ticket += 1;
+        let ticket = self.otp_ticket;
+        let client = self.client.clone();
+        self.rt.spawn(async move {
+            loop {
+                let c = match client.vault_code(&id).await {
+                    Ok(c) => c,
+                    Err(_) => { tokio::time::sleep(Duration::from_secs(5)).await; continue; }
+                };
+                let mut left = c.remaining;
+                let code = display_code(&c.code);
+                let period = c.period;
+                while left > 0 {
+                    let (code, alive) = (code.clone(), std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
+                    let a = alive.clone();
+                    on_ui(move |m| {
+                        if m.otp_ticket != ticket { a.store(false, std::sync::atomic::Ordering::Relaxed); return; }
+                        m.win.set_detail_has_otp(true);
+                        m.win.set_detail_otp_code(s(&code));
+                        m.win.set_detail_otp_left(left as i32);
+                        m.win.set_detail_otp_period(period as i32);
+                    });
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    if !alive.load(std::sync::atomic::Ordering::Relaxed) { return; }
+                    left -= 1;
+                }
+            }
+        });
+    }
+
+    fn rename_identity(&mut self) {
+        let name = self.win.get_rename_input().trim().to_owned();
+        if name.is_empty() { return; }
+        let client = self.client.clone();
+        let n = name.clone();
+        self.spawn(async move { client.set_identity_name(&n).await.map_err(|e| e.to_string()) }, move |m, r| match r {
+            Ok(()) => { m.win.set_rename_input(s("")); m.win.set_identity_name(s(&name)); m.info(format!("Identity renamed to {name}.")); }
+            Err(e) => m.error(e),
+        });
+    }
+
+    fn detail_copy_code(&mut self) {
+        let Some(id) = self.selected_login.clone() else { return };
+        let client = self.client.clone();
+        self.spawn(async move { client.vault_code(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
+            Ok(c) => match clipboard::copy_secret(&c.code, copy_clear_after()) {
+                Ok(()) => m.info(format!("Code copied. It is removed from the clipboard in {} seconds.", copy_clear_after().as_secs())),
+                Err(e) => m.error(e),
+            },
+            Err(e) => m.error(e),
         });
     }
 
@@ -796,6 +859,7 @@ impl Manage {
                 m.win.set_form_user(s(&cred.username));
                 m.win.set_form_pass(s(&cred.password));
                 m.win.set_form_notes(s(&cred.notes));
+                m.win.set_form_otp(s(&cred.otp));
                 m.win.set_form_show_pass(false);
                 m.win.set_form_heading(s("Edit login"));
                 m.win.set_sheet_error(s(""));
@@ -806,7 +870,7 @@ impl Manage {
     }
 
     fn clear_form(&mut self) {
-        for set in [MainWindow::set_form_title, MainWindow::set_form_url, MainWindow::set_form_user, MainWindow::set_form_pass, MainWindow::set_form_notes] {
+        for set in [MainWindow::set_form_title, MainWindow::set_form_url, MainWindow::set_form_user, MainWindow::set_form_pass, MainWindow::set_form_notes, MainWindow::set_form_otp] {
             set(&self.win, s(""));
         }
         self.win.set_form_show_pass(false);
@@ -823,7 +887,7 @@ impl Manage {
         if let Err(e) = form.validate() {
             return self.win.set_sheet_error(s(e));
         }
-        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone(), otp: String::new() };
+        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone(), otp: self.win.get_form_otp().trim().to_owned() };
         let editing = self.editing.clone();
         let client = self.client.clone();
         self.spawn(
@@ -1124,6 +1188,8 @@ impl Manage {
         w.on_detail_reveal(|| on_ui(|m| m.detail_reveal()));
         w.on_detail_copy_pass(|| on_ui(|m| m.detail_copy_pass()));
         w.on_detail_copy_user(|| on_ui(|m| m.detail_copy_user()));
+        w.on_detail_copy_code(|| on_ui(|m| m.detail_copy_code()));
+        w.on_rename_identity(|| on_ui(|m| m.rename_identity()));
         w.on_detail_edit(|| on_ui(|m| m.detail_edit()));
         w.on_detail_delete(|| on_ui(|m| m.detail_delete()));
 
@@ -1446,4 +1512,9 @@ pub struct UiState {
     pub service_text: String,
     pub hotkeys: String,
     pub display_affinity: Option<u32>,
+}
+
+/// "123 456": easier to read and type.
+fn display_code(c: &str) -> String {
+    if c.len() >= 6 { let h = c.len() / 2; format!("{} {}", &c[..h], &c[h..]) } else { c.to_owned() }
 }

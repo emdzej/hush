@@ -351,8 +351,24 @@ impl Controller {
     }
 
     fn choose_entry(&mut self, id: String, kind: Choose) {
-        // The password is fetched now, at the moment of choosing, never when listing.
         let client = self.client.clone();
+        if kind == Choose::Code {
+            // Computed by hushd now; typed like a password, never put on the clipboard.
+            self.rt.spawn(async move {
+                match client.vault_code(&id).await {
+                    Ok(c) => on_ui(move |ctl| {
+                        ctl.hide();
+                        ctl.rt.spawn_blocking(move || {
+                            std::thread::sleep(Duration::from_millis(120));
+                            typing::type_text(&c.code);
+                        });
+                    }),
+                    Err(e) => on_ui(move |ctl| ctl.notice(e.to_string())),
+                }
+            });
+            return;
+        }
+        // The password is fetched now, at the moment of choosing, never when listing.
         self.rt.spawn(async move {
             match client.credential(&id).await {
                 Ok(cred) => on_ui(move |ctl| ctl.hide_then_type(cred, kind)),
@@ -386,6 +402,7 @@ impl Controller {
                     std::thread::sleep(Duration::from_millis(120));
                     typing::type_text(&cred.password);
                 }
+                Choose::Code => {} // handled in choose_entry: the code, not the credential
             }
             // `cred` drops here: its strings are not kept anywhere else.
         });

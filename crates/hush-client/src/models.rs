@@ -117,6 +117,9 @@ pub struct Device {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Discovered {
     pub name: String,
+    /// The name of the identity that device belongs to ("Alex"), empty if it has none or is not set up.
+    #[serde(default)]
+    pub identity_name: String,
     pub key: String,
     #[serde(default)]
     pub net: String,

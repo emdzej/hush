@@ -258,7 +258,7 @@ impl PopupModel {
     pub fn hints(&self) -> &'static str {
         match self.mode {
             Mode::Clips => "Enter paste    Ctrl+P pin    1-9 quick pick    Esc close",
-            Mode::Passwords => "Enter password    Tab user, then pass    Ctrl+U user    Ctrl+R reveal    Ctrl+C copy",
+            Mode::Passwords => "Enter password    Tab user, then pass    Ctrl+U user    Ctrl+O code    Ctrl+R reveal    Ctrl+C copy",
         }
     }
 

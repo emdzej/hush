@@ -39,6 +39,8 @@ pub enum Choose {
     UserOnly,
     /// Login: copy the password for 30 s.
     Copy,
+    /// Login: type its current one-time code.
+    Code,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,6 +106,7 @@ pub fn decide(key: Key, mods: Mods, cx: &Context) -> Action {
             'r' if pw => Action::Reveal,
             'c' if pw => Action::Choose(Choose::Copy),
             'u' if pw => Action::Choose(Choose::UserOnly),
+            'o' if pw => Action::Choose(Choose::Code),
             'p' if !pw => Action::Pin,
             '1'..='9' => Action::Quick(lower as usize - '1' as usize),
             _ => Action::Ignore,
@@ -156,6 +159,8 @@ mod tests {
         assert_eq!(decide(Key::Char('r'), CTRL, &pw), Action::Reveal);
         assert_eq!(decide(Key::Char('C'), CTRL, &pw), Action::Choose(Choose::Copy));
         assert_eq!(decide(Key::Char('u'), CTRL, &pw), Action::Choose(Choose::UserOnly));
+        assert_eq!(decide(Key::Char('o'), CTRL, &pw), Action::Choose(Choose::Code));
+        assert_eq!(decide(Key::Char('o'), CTRL, &cl), Action::Ignore);
         assert_eq!(decide(Key::Char('p'), CTRL, &cl), Action::Pin);
         // Not in the other mode: Ctrl+R in the clips picker does nothing, rather than typing an 'r'.
         assert_eq!(decide(Key::Char('r'), CTRL, &cl), Action::Ignore);
