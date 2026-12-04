@@ -37,6 +37,10 @@ targets:
       properties:
         com.apple.security.application-groups: [group.app.hush]
         keychain-access-groups: ["$(AppIdentifierPrefix)app.hush.shared"]
+        # iOS checks the CONTAINING APP for this entitlement before it lists the extension as an AutoFill provider
+        # (log: "Skipping extension ... because its containing app is missing the ... entitlement"). Keep it on the
+        # extension too.
+        com.apple.developer.authentication-services.autofill-credential-provider: true
     info:
       path: Hush/Info.plist
       properties:
@@ -101,7 +105,7 @@ targets:
       properties:
         com.apple.security.application-groups: [group.app.hush]
         keychain-access-groups: ["$(AppIdentifierPrefix)app.hush.shared"]
-        # Checked by iOS on the *extension*: without it Hush is never offered as an AutoFill provider.
+        # Also required on the extension (the app needs it too, see above).
         com.apple.developer.authentication-services.autofill-credential-provider: true
     info:
       path: AutoFillExtension/Info.plist
