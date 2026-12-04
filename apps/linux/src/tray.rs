@@ -33,6 +33,7 @@ impl ksni::Tray for HushTray {
         if let Some(w) = &self.warning {
             m.push(StandardItem { label: format!("⚠ {w}"), enabled: false, ..Default::default() }.into());
         }
+        m.push(StandardItem { label: "Open Hush…".into(), activate: send(Cmd::Manage), ..Default::default() }.into());
         m.push(MenuItem::Separator);
         m.push(StandardItem { label: "Paste newest remote clip".into(), activate: send(Cmd::PasteLatest), ..Default::default() }.into());
         m.push(StandardItem { label: "Clips…".into(), activate: send(Cmd::Picker(crate::ui::Kind::Clips)), ..Default::default() }.into());

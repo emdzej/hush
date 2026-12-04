@@ -25,6 +25,42 @@ Clips: Ctrl+P pins. Credentials: ↵ types the password, ⇥ types username, Tab
 only, Ctrl+R reveals the password for 10 s, Ctrl+C copies it (cleared after 30 s if unchanged), ⌫ on an empty
 search drops the context chip (window title or app name that narrowed the list).
 
+## The management window
+
+Open it from the tray ("Open Hush…"), the app menu, or `hush-gtk --cmd manage`. It opens by itself on first run. It uses stock GTK
+widgets and the system theme (light or dark follows your desktop); there are no custom colours.
+
+* **First run:** create an identity (the 24 recovery words are shown once in a numbered grid, with no copy button, a required
+  "I wrote it down" box and **Save to file…**, which writes "Hush recovery phrase.txt" with mode 0600), join a device found on the
+  network or by address (the 6-digit code is shown large with the approve-only-if-it-matches warning; denial or timeout is reported),
+  or restore from the 24 words.
+* **Clips:** search, badges (on demand / offline / pinned), copy (fetches first), pin, send text, send a file.
+* **Passwords:** search, add, edit, delete, reveal with the peek icon, copy with a 30 s clear, import an Apple Passwords CSV (with the
+  delete-it reminder), encrypted export and import.
+* **Devices:** this device and others (connected / offline), remove with confirmation, and pending join requests with their code and
+  Approve / Deny. A desktop notification announces a new request.
+* **Settings:** pause, shortcuts, start at login (an XDG autostart entry, started with `--background`).
+
+### What CI verified for the window (Xvfb, `tests/ci-ui.sh`, run 47368812110)
+
+Three real hushd instances plus the app. `hush-gtk --uitest` calls the widgets' handlers in-process (it sets text and emits clicks; it
+injects no input events) and checks what the window and the daemons then do. The driver refuses to run outside CI.
+
+| Flow | Result in CI |
+|---|---|
+| First run on a fresh device, create identity, 24 numbered words, Continue disabled until the box is ticked, words gone from the widget tree afterwards | verified (light and dark) |
+| The saved phrase file: agreed content and mode 0600 (the code behind the button, not the file dialog) | verified |
+| The recovery words never appear together in the app or daemon logs | verified |
+| Join: the window shows a code, the script compares it with `hush pending` on the other device and approves, the window moves to the main view | verified |
+| Synced clip listed with the "on demand" badge; synced password listed; the entry dialog shows the decrypted password | verified |
+| Add a password in the window; it reaches the other device | verified |
+| A third device asks to join; the request and its code appear under Devices, the code matches, Approve admits it | verified |
+| Pause reaches the daemon; start-at-login writes and removes the autostart entry | verified |
+
+Screenshots of every step were read. **Not verified:** the file chooser dialogs (Save to file…, import, export, send file), the
+confirmation dialogs (remove device, delete password), the restore-from-words flow in the window, the tray's notification for a new
+request, Copy (clipboard) in the window, Wayland, and libadwaita-styled desktops other than the plain GTK theme used on the runner.
+
 ## Behaviour
 
 - Clips are pasted by putting the content on the clipboard (flagged so clipboard managers skip it), sending

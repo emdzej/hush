@@ -3,11 +3,13 @@
 mod caret;
 mod inject;
 mod ipc;
+mod manage;
 mod model;
 mod selftest;
 mod shortcuts;
 mod tray;
 mod ui;
+mod uitest;
 
 use gtk4 as gtk;
 use gtk::{gdk, gio, glib, prelude::*};
@@ -24,6 +26,8 @@ pub enum Cmd {
     Picker(ui::Kind),
     CopyClip(String),
     TogglePause,
+    /// Open the management window (first run, clips, passwords, devices, settings).
+    Manage,
     Quit,
     Act(ui::Action),
 }
@@ -88,6 +92,9 @@ struct App {
     tray: RefCell<Option<ksni::Handle<tray::HushTray>>>,
     open_picker: RefCell<Option<ui::Picker>>,
     paused: RefCell<bool>,
+    manager: RefCell<Option<Rc<manage::Manager>>>,
+    announced_pending: RefCell<usize>,
+    first_run_shown: std::cell::Cell<bool>,
 }
 
 fn notify(app: &gtk::Application, title: &str, body: &str) {
@@ -97,11 +104,11 @@ fn notify(app: &gtk::Application, title: &str, body: &str) {
 }
 
 impl App {
-    fn clipboard() -> gdk::Clipboard {
+    pub(crate) fn clipboard() -> gdk::Clipboard {
         gdk::Display::default().expect("display").clipboard()
     }
 
-    fn set_clipboard(content: &ipc::Content, transient: bool) {
+    pub(crate) fn set_clipboard(content: &ipc::Content, transient: bool) {
         let cb = Self::clipboard();
         let provider = if content.mime.starts_with("text/") {
             gdk::ContentProvider::for_value(&String::from_utf8_lossy(&content.data).to_value())
@@ -169,8 +176,29 @@ impl App {
                 });
             }
             Cmd::Picker(kind) => self.open_picker(kind),
+            Cmd::Manage => self.open_manager(),
             Cmd::Act(a) => self.act(a),
         }
+    }
+
+    pub(crate) fn open_manager_for_test(self: &Rc<Self>) {
+        self.open_manager();
+    }
+
+    pub(crate) fn manager_for_test(&self) -> Option<Rc<manage::Manager>> {
+        self.manager.borrow().clone()
+    }
+
+    fn open_manager(self: &Rc<Self>) {
+        if let Some(m) = self.manager.borrow().as_ref() {
+            if m.window.is_visible() {
+                m.window.present();
+                m.poll_now();
+                return;
+            }
+        }
+        let m = manage::Manager::open(&self.gtk, self.client.clone());
+        *self.manager.borrow_mut() = Some(m);
     }
 
     fn open_picker(self: &Rc<Self>, kind: ui::Kind) {
@@ -278,10 +306,21 @@ impl App {
         glib::spawn_future_local(async move {
             let r = gio::spawn_blocking(move || (c.status(), c.clips(5))).await;
             let Ok((st, clips)) = r else { return };
+            if let Ok(s) = &st {
+                if !s.initialized && !this.first_run_shown.replace(true) {
+                    this.open_manager();
+                }
+                let mut seen = this.announced_pending.borrow_mut();
+                if s.pending_joins > *seen {
+                    notify(&this.gtk, "Hush: a device wants to join", "Open Hush and compare the code before approving.");
+                }
+                *seen = s.pending_joins;
+            }
             let Some(h) = this.tray.borrow().clone() else { return };
             let paused = *this.paused.borrow();
             let (status, warning) = match &st {
-                Ok(s) if !s.initialized => ("No identity yet: run `hush init` or `hush join`".to_string(), None),
+                Ok(s) if !s.initialized => ("No identity yet: open Hush to create or join one".to_string(), None),
+                Ok(s) if s.pending_joins > 0 => (format!("{} device(s) waiting for approval: open Hush", s.pending_joins), None),
                 Ok(s) => (format!("{}: {} of {} devices connected", s.device_name, s.connected, s.devices), None),
                 Err(_) => ("hushd is not running".to_string(), Some(format!("start it with `hushd` ({})", this.client.socket().display()))),
             };
@@ -317,7 +356,7 @@ fn start_hushd_if_needed(client: &ipc::Client) {
 }
 
 fn run_app(args: Vec<String>) -> glib::ExitCode {
-    let test_mode = args.iter().any(|a| a == "--show" || a == "--selftest");
+    let test_mode = args.iter().any(|a| a == "--show" || a == "--selftest" || a == "--uitest");
     let flags = if test_mode { gio::ApplicationFlags::NON_UNIQUE } else { gio::ApplicationFlags::HANDLES_COMMAND_LINE };
     let gapp = gtk::Application::builder().application_id("app.hush.linux").flags(flags).build();
     let state: Rc<RefCell<Option<Rc<App>>>> = Rc::default();
@@ -327,7 +366,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
         let args = args.clone();
         move |gapp| {
             let client = ipc::Client::new();
-            let show = flag(&args, "--show").is_some();
+            let show = flag(&args, "--show").is_some() || flag(&args, "--uitest").is_some();
             if !show {
                 start_hushd_if_needed(&client);
             }
@@ -336,7 +375,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
             let tracker = caret::Tracker::new();
             let x11 = display_is_x11();
             let injector: Arc<dyn inject::Injector> = Arc::from(inject::for_display(x11, ipc::data_dir().join("linux-portal-token")));
-            let app = Rc::new(App { gtk: gapp.clone(), client: client.clone(), rt: rt.clone(), tracker: tracker.clone(), injector, tx: tx.clone(), tray: RefCell::new(None), open_picker: RefCell::new(None), paused: RefCell::new(false) });
+            let app = Rc::new(App { gtk: gapp.clone(), client: client.clone(), rt: rt.clone(), tracker: tracker.clone(), injector, tx: tx.clone(), tray: RefCell::new(None), open_picker: RefCell::new(None), paused: RefCell::new(false), manager: RefCell::new(None), announced_pending: RefCell::new(0), first_run_shown: std::cell::Cell::new(false) });
             *state.borrow_mut() = Some(app.clone());
             // Keep the app alive without a window.
             std::mem::forget(gapp.hold());
@@ -363,7 +402,13 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
                         }
                     }
                 });
-                let _ = a2;
+                // Keep the tray status, and the "a device wants to join" notice, current.
+                let a3 = app.clone();
+                glib::timeout_add_local(std::time::Duration::from_secs(3), move || {
+                    a3.refresh_tray();
+                    glib::ControlFlow::Continue
+                });
+                a2.refresh_tray();
             }
 
             let app2 = app.clone();
@@ -383,6 +428,15 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
         let args = args.clone();
         move |gapp| {
             let app = state.borrow().clone().expect("started");
+            if let Some(mode) = flag(&args, "--uitest") {
+                uitest::run(app.clone(), mode, flag(&args, "--snapshot-dir").unwrap_or_else(|| ".".into()));
+                return;
+            }
+            let plain = flag(&args, "--show").is_none() && !args.iter().any(|a| a == "--selftest" || a == "--background" || a == "--cmd");
+            if plain {
+                // Launched from the app menu (or a second time): show the window.
+                app.handle(Cmd::Manage);
+            }
             if let Some(kind) = flag(&args, "--show") {
                 let kind = if kind == "passwords" { ui::Kind::Passwords } else { ui::Kind::Clips };
                 let anchor = flag(&args, "--anchor").and_then(|s| {
@@ -413,6 +467,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
                     "paste" => app.handle(Cmd::PasteLatest),
                     "clips" => app.handle(Cmd::Picker(ui::Kind::Clips)),
                     "passwords" => app.handle(Cmd::Picker(ui::Kind::Passwords)),
+                    "manage" => app.handle(Cmd::Manage),
                     "quit" => app.handle(Cmd::Quit),
                     other => eprintln!("hush-gtk: unknown --cmd {other}"),
                 }
@@ -427,7 +482,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
-        println!("hush-gtk [--cmd paste|clips|passwords|quit]\n  Runs in the tray. Without --cmd it starts (or just keeps) the app; with --cmd it asks the running\n  instance to do that, so you can bind it to a key in your desktop's keyboard settings.\n  Debug: --show clips|passwords [--anchor X,Y] [--context TEXT] [--snapshot FILE] [--hold SECONDS]");
+        println!("hush-gtk [--background] [--cmd paste|clips|passwords|manage|quit]\n  Runs in the tray. Without --cmd it starts (or just keeps) the app; with --cmd it asks the running\n  instance to do that, so you can bind it to a key in your desktop's keyboard settings.\n  Debug: --show clips|passwords [--anchor X,Y] [--context TEXT] [--snapshot FILE] [--hold SECONDS]");
         return glib::ExitCode::SUCCESS;
     }
     run_app(args)
