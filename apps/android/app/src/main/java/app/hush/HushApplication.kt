@@ -18,12 +18,12 @@ class HushApplication : Application() {
     private var users = 0
     private var multicast: WifiManager.MulticastLock? = null
 
-    val dataDir: File get() = File(filesDir, "hush").apply { mkdirs() }
+    val engineDir: File get() = File(filesDir, "hush").apply { mkdirs() }
 
     /** Blocking (opens SQLCipher, binds a socket): call off the main thread. */
     fun acquire(deviceName: String, port: Int = 0): Hush = synchronized(lock) {
         users++
-        engine ?: Hush.startWrapped(dataDir.path, deviceName, AndroidKeyWrapper(), port.toUShort(), true).also {
+        engine ?: Hush.startWrapped(engineDir.path, deviceName, AndroidKeyWrapper(), port.toUShort(), true).also {
             engine = it
             // mDNS needs the Wi-Fi multicast lock; without it Android drops multicast packets.
             val wm = getSystemService(Context.WIFI_SERVICE) as WifiManager
