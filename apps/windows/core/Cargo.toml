@@ -7,3 +7,4 @@ version.workspace = true
 
 [dependencies]
 hush-client = { path = "../../../crates/hush-client" }
+png = "0.18"

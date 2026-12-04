@@ -1,0 +1,221 @@
+//! Global hotkeys and the keyboard hook that feeds the popup.
+//!
+//! One dedicated thread owns both, because `RegisterHotKey` posts `WM_HOTKEY` to the registering thread's
+//! queue and a low-level hook only runs while its installing thread pumps messages. The hook exists *only*
+//! while a popup is visible: it is installed when the popup opens and removed when it closes.
+
+use hush_win_core::keys::{self, Key, Mods};
+use std::ptr::null_mut;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::Mutex;
+use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+/// `dwExtraInfo` on every event this app injects, so its own hook never swallows its own paste or typing.
+pub const MAGIC: usize = 0x4855_5348; // "HUSH"
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hotkey {
+    PasteNewest,
+    ClipsPicker,
+    Passwords,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputEvent {
+    Hotkey(Hotkey),
+    Key(Key, Mods),
+}
+
+const M_HOOK_ON: u32 = WM_APP + 1;
+const M_HOOK_OFF: u32 = WM_APP + 2;
+
+/// (id, name, modifiers, virtual key). Ctrl+Alt+V, Ctrl+Alt+Shift+V, Ctrl+Alt+P.
+const HOTKEYS: [(i32, Hotkey, &str, u32, u32); 3] = [
+    (1, Hotkey::PasteNewest, "Ctrl+Alt+V", MOD_CONTROL | MOD_ALT, 0x56),
+    (2, Hotkey::ClipsPicker, "Ctrl+Alt+Shift+V", MOD_CONTROL | MOD_ALT | MOD_SHIFT, 0x56),
+    (3, Hotkey::Passwords, "Ctrl+Alt+P", MOD_CONTROL | MOD_ALT, 0x50),
+];
+
+static TX: Mutex<Option<Sender<InputEvent>>> = Mutex::new(None);
+static HOOK: AtomicUsize = AtomicUsize::new(0);
+/// Keys whose key-down we swallowed: their key-up is swallowed too, so the app behind never sees half a press.
+static SWALLOWED: Mutex<[bool; 256]> = Mutex::new([false; 256]);
+
+pub struct InputThread {
+    tid: u32,
+    /// Hotkeys another program already owns.
+    pub failed: Vec<&'static str>,
+}
+
+impl InputThread {
+    pub fn start(tx: Sender<InputEvent>) -> Result<Self, String> {
+        *TX.lock().unwrap() = Some(tx);
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel::<(u32, Vec<&'static str>)>();
+        std::thread::Builder::new()
+            .name("hush-input".into())
+            .spawn(move || unsafe { run(ready_tx) })
+            .map_err(|e| e.to_string())?;
+        let (tid, failed) = ready_rx.recv_timeout(std::time::Duration::from_secs(5)).map_err(|_| "input thread did not start".to_string())?;
+        Ok(Self { tid, failed })
+    }
+
+    /// Install or remove the keyboard hook (asynchronously, on the input thread).
+    pub fn set_hook(&self, on: bool) {
+        unsafe { PostThreadMessageW(self.tid, if on { M_HOOK_ON } else { M_HOOK_OFF }, 0, 0) };
+    }
+}
+
+unsafe fn run(ready: Sender<(u32, Vec<&'static str>)>) {
+    let mut msg: MSG = std::mem::zeroed();
+    PeekMessageW(&mut msg, null_mut(), WM_USER, WM_USER, PM_NOREMOVE); // make sure this thread has a queue
+    let mut failed = Vec::new();
+    for (id, _, name, mods, vk) in HOTKEYS {
+        if RegisterHotKey(null_mut(), id, mods | MOD_NOREPEAT, vk) == 0 {
+            failed.push(name);
+        }
+    }
+    let _ = ready.send((GetCurrentThreadId(), failed));
+    loop {
+        let r = GetMessageW(&mut msg, null_mut(), 0, 0);
+        if r <= 0 {
+            break;
+        }
+        match msg.message {
+            WM_HOTKEY => {
+                if let Some((_, hk, ..)) = HOTKEYS.iter().find(|h| h.0 == msg.wParam as i32) {
+                    emit(InputEvent::Hotkey(*hk));
+                }
+            }
+            M_HOOK_ON => install(),
+            M_HOOK_OFF => uninstall(),
+            _ => {}
+        }
+    }
+    uninstall();
+}
+
+fn emit(e: InputEvent) {
+    if let Some(tx) = TX.lock().unwrap().as_ref() {
+        let _ = tx.send(e);
+    }
+}
+
+unsafe fn install() {
+    if HOOK.load(Ordering::SeqCst) != 0 {
+        return;
+    }
+    let h = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), GetModuleHandleW(std::ptr::null()), 0);
+    HOOK.store(h as usize, Ordering::SeqCst);
+    *SWALLOWED.lock().unwrap() = [false; 256];
+}
+
+unsafe fn uninstall() {
+    let h = HOOK.swap(0, Ordering::SeqCst);
+    if h != 0 {
+        UnhookWindowsHookEx(h as _);
+    }
+}
+
+pub fn hook_installed() -> bool {
+    HOOK.load(Ordering::SeqCst) != 0
+}
+
+fn down(vk: u16) -> bool {
+    unsafe { GetAsyncKeyState(vk as i32) < 0 }
+}
+
+fn current_mods() -> Mods {
+    Mods { ctrl: down(VK_CONTROL), alt: down(VK_MENU), shift: down(VK_SHIFT), win: down(VK_LWIN) || down(VK_RWIN) }
+}
+
+fn is_modifier(vk: u32) -> bool {
+    matches!(
+        vk as u16,
+        VK_SHIFT | VK_LSHIFT | VK_RSHIFT | VK_CONTROL | VK_LCONTROL | VK_RCONTROL | VK_MENU | VK_LMENU | VK_RMENU | VK_LWIN | VK_RWIN
+            | VK_CAPITAL | VK_NUMLOCK | VK_SCROLL
+    )
+}
+
+/// What a key means to the popup. Letters and digits under Ctrl are taken straight from the virtual key so
+/// Ctrl+R is always 'r'; anything else is asked of the keyboard layout (without disturbing dead-key state).
+fn translate(vk: u32, scan: u32, m: Mods) -> Key {
+    match vk as u16 {
+        VK_UP => return Key::Up,
+        VK_DOWN => return Key::Down,
+        VK_ESCAPE => return Key::Escape,
+        VK_RETURN => return Key::Enter,
+        VK_TAB => return Key::Tab,
+        VK_BACK => return Key::Backspace,
+        _ => {}
+    }
+    if m.ctrl && !m.alt {
+        if let 0x30..=0x39 | 0x41..=0x5A = vk {
+            return Key::Char((vk as u8 as char).to_ascii_lowercase());
+        }
+    }
+    unsafe {
+        let mut state = [0u8; 256];
+        if m.shift {
+            state[VK_SHIFT as usize] = 0x80;
+        }
+        if m.ctrl && m.alt {
+            // AltGr
+            state[VK_CONTROL as usize] = 0x80;
+            state[VK_MENU as usize] = 0x80;
+        }
+        if GetKeyState(VK_CAPITAL as i32) & 1 != 0 {
+            state[VK_CAPITAL as usize] = 1;
+        }
+        let tid = GetWindowThreadProcessId(GetForegroundWindow(), null_mut());
+        let layout = GetKeyboardLayout(tid);
+        let mut buf = [0u16; 8];
+        // Flag 0x4: do not change the keyboard state (so a typed dead key is not consumed by asking).
+        let n = ToUnicodeEx(vk, scan, state.as_ptr(), buf.as_mut_ptr(), buf.len() as i32, 0x4, layout);
+        if n >= 1 {
+            if let Some(Ok(c)) = char::decode_utf16(buf[..n as usize].iter().copied()).next() {
+                return Key::Char(c);
+            }
+        }
+    }
+    Key::Other
+}
+
+unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 {
+        let k = &*(lparam as *const KBDLLHOOKSTRUCT);
+        // Our own injected input (Ctrl+V, typed passwords) must pass straight through.
+        if k.dwExtraInfo != MAGIC {
+            let w = wparam as u32;
+            let is_down = w == WM_KEYDOWN || w == WM_SYSKEYDOWN;
+            let is_up = w == WM_KEYUP || w == WM_SYSKEYUP;
+            let vk = k.vkCode;
+            if (vk as usize) < 256 && !is_modifier(vk) {
+                if is_down {
+                    let mods = current_mods();
+                    // Our own hotkeys keep working while a popup is open (to switch pickers or close it).
+                    if mods.ctrl && mods.alt && HOTKEYS.iter().any(|h| h.4 == vk) {
+                        return CallNextHookEx(HOOK.load(Ordering::SeqCst) as _, code, wparam, lparam);
+                    }
+                    let key = translate(vk, k.scanCode, mods);
+                    if keys::swallow(key, mods, false) {
+                        SWALLOWED.lock().unwrap()[vk as usize] = true;
+                        emit(InputEvent::Key(key, mods));
+                        return 1;
+                    }
+                } else if is_up {
+                    let mut s = SWALLOWED.lock().unwrap();
+                    if s[vk as usize] {
+                        s[vk as usize] = false;
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+    CallNextHookEx(HOOK.load(Ordering::SeqCst) as _, code, wparam, lparam)
+}

@@ -1,0 +1,250 @@
+//! Startup and wiring.
+
+use crate::app::{self, Controller};
+use crate::input::InputThread;
+use crate::tray::{self, Snapshot, Tray, TrayAction};
+use crate::{launcher, selftest, util, Picker};
+use hush_client::Client;
+use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode};
+use std::cell::RefCell;
+use std::sync::mpsc;
+use std::sync::Arc;
+use std::time::Duration;
+use windows_sys::Win32::Foundation::HWND;
+
+#[derive(Default, Debug)]
+pub struct Args {
+    pub selftest: bool,
+    pub capturable: bool,
+    pub no_tray: bool,
+    pub out: Option<std::path::PathBuf>,
+    pub show: Option<String>,
+    pub hold_secs: u64,
+}
+
+fn parse_args() -> Args {
+    let mut a = Args { hold_secs: 3, ..Default::default() };
+    let mut it = std::env::args().skip(1);
+    while let Some(x) = it.next() {
+        match x.as_str() {
+            "--selftest" => a.selftest = true,
+            "--capturable" => a.capturable = true,
+            "--no-tray" => a.no_tray = true,
+            "--out" => a.out = it.next().map(Into::into),
+            "--show" => a.show = it.next(),
+            "--hold" => a.hold_secs = it.next().and_then(|v| v.parse().ok()).unwrap_or(3),
+            "-h" | "--help" => {
+                println!(
+                    "hush-win [--no-tray] [--capturable] [--show clips|passwords --hold SECS] [--selftest --out DIR]\n\n\
+                     Hotkeys: Ctrl+Alt+V paste the newest clip from another device, Ctrl+Alt+Shift+V clips picker,\n\
+                     Ctrl+Alt+P credentials picker. HUSH_HOME selects the data directory."
+                );
+                std::process::exit(0);
+            }
+            other => eprintln!("hush-win: ignoring unknown argument {other}"),
+        }
+    }
+    a
+}
+
+thread_local! {
+    static TRAY: RefCell<Option<Tray>> = const { RefCell::new(None) };
+}
+
+fn native_hwnd(p: &Picker) -> Option<HWND> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let wh = p.window().window_handle();
+    match wh.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Win32(h) => Some(h.hwnd.get() as HWND),
+        _ => None,
+    }
+}
+
+pub fn main() {
+    let args = parse_args();
+    util::init_dpi();
+    // GitHub runners and many VMs have no GPU: draw in software, which works everywhere.
+    std::env::set_var("SLINT_BACKEND", "winit-software");
+
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio runtime");
+    let client = Client::default_for_user();
+    if let Err(e) = rt.block_on(launcher::ensure_daemon(&client)) {
+        eprintln!("hush-win: {e}");
+    }
+
+    let (tx, rx) = mpsc::channel();
+    let input = match InputThread::start(tx) {
+        Ok(i) => Arc::new(i),
+        Err(e) => {
+            eprintln!("hush-win: {e}");
+            std::process::exit(1);
+        }
+    };
+    for k in &input.failed {
+        eprintln!("hush-win: the hotkey {k} is already used by another program");
+    }
+
+    let picker = Picker::new().expect("create the picker window");
+    picker.window().set_position(PhysicalPosition::new(-32000, -32000));
+    picker.on_row_clicked(|i| app::on_ui(move |c| c.on_row_clicked(i.max(0) as usize)));
+
+    let controller = Controller::new(picker.clone_strong(), input.clone(), client.clone(), rt.handle().clone(), args.capturable);
+    let shared = controller.shared.clone();
+    *shared.notice.lock().unwrap() = None;
+    app::install(controller);
+
+    // Creating the native window activates it once; remember who had focus so it can be given back.
+    let previous = util::foreground() as usize;
+    picker.show().expect("show the picker window");
+
+    // Wait (inside the event loop) for the native window, then make it a never-activating tool window.
+    let ready = Timer::default();
+    {
+        let picker = picker.clone_strong();
+        let ready_timer = std::rc::Rc::new(RefCell::new(None::<Timer>));
+        let _ = ready_timer;
+        ready.start(TimerMode::Repeated, Duration::from_millis(40), move || {
+            if let Some(h) = native_hwnd(&picker) {
+                if app::with(|c| {
+                    if c.shared.hwnd.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+                        c.prepare_window(h, previous as HWND);
+                        true
+                    } else {
+                        false
+                    }
+                })
+                .unwrap_or(false)
+                {
+                    // done; the timer keeps firing but now does nothing
+                }
+            }
+        });
+    }
+
+    // Keys and hotkeys from the input thread are handed to the UI thread.
+    std::thread::spawn(move || {
+        while let Ok(ev) = rx.recv() {
+            app::on_ui(move |c| c.on_input(ev));
+        }
+    });
+
+    // Tray icon and its menu.
+    let tray_timers = (Timer::default(), Timer::default());
+    if !args.no_tray {
+        match Tray::new() {
+            Ok(t) => {
+                TRAY.with(|s| *s.borrow_mut() = Some(t));
+                let c2 = client.clone();
+                let handle = rt.handle().clone();
+                tray_timers.0.start(TimerMode::Repeated, Duration::from_millis(150), move || {
+                    for a in tray::poll_actions() {
+                        handle_tray_action(a, &c2, &handle);
+                    }
+                });
+                let c3 = client.clone();
+                let handle = rt.handle().clone();
+                let shared2 = shared.clone();
+                tray_timers.1.start(TimerMode::Repeated, Duration::from_secs(2), move || {
+                    let c = c3.clone();
+                    let sh = shared2.clone();
+                    handle.spawn(async move {
+                        let snap = snapshot(&c, &sh).await;
+                        let _ = slint::invoke_from_event_loop(move || {
+                            TRAY.with(|s| {
+                                if let Some(t) = s.borrow_mut().as_mut() {
+                                    t.refresh(&snap)
+                                }
+                            })
+                        });
+                    });
+                });
+            }
+            Err(e) => eprintln!("hush-win: no tray icon: {e}"),
+        }
+    }
+
+    // Debug aid: open a picker without a hotkey, hold it, quit.
+    if let Some(which) = args.show.clone() {
+        let hold = args.hold_secs;
+        std::thread::spawn(move || {
+            wait_ready(&shared_hwnd());
+            std::thread::sleep(Duration::from_millis(400));
+            app::on_ui(move |c| c.present(if which == "passwords" { hush_win_core::keys::Mode::Passwords } else { hush_win_core::keys::Mode::Clips }));
+            std::thread::sleep(Duration::from_secs(hold));
+            let _ = slint::invoke_from_event_loop(|| {
+                let _ = slint::quit_event_loop();
+            });
+        });
+    }
+
+    if args.selftest {
+        let out = args.out.clone().unwrap_or_else(|| std::path::PathBuf::from("selftest-out"));
+        let (sh, cl, inp) = (shared.clone(), client.clone(), input.clone());
+        std::thread::spawn(move || {
+            let code = selftest::run(sh, cl, inp, out);
+            std::process::exit(code);
+        });
+    }
+
+    slint::run_event_loop_until_quit().expect("event loop");
+    drop(rt);
+}
+
+fn shared_hwnd() -> Arc<app::Shared> {
+    app::with(|c| c.shared.clone()).expect("controller")
+}
+
+pub fn wait_ready(shared: &Arc<app::Shared>) {
+    for _ in 0..200 {
+        if shared.hwnd.load(std::sync::atomic::Ordering::SeqCst) != 0 {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+async fn snapshot(client: &Client, shared: &Arc<app::Shared>) -> Snapshot {
+    let status = client.status().await.ok();
+    let up = status.is_some();
+    Snapshot {
+        clips: if up { client.clips(5).await.unwrap_or_default() } else { vec![] },
+        peers: if up { client.peers().await.unwrap_or_default() } else { vec![] },
+        pending: if up { client.pending().await.unwrap_or_default() } else { vec![] },
+        notice: shared.notice.lock().unwrap().clone(),
+        now_ms: 0,
+        status,
+    }
+}
+
+fn handle_tray_action(a: TrayAction, client: &Client, rt: &tokio::runtime::Handle) {
+    let client = client.clone();
+    match a {
+        TrayAction::Quit => {
+            let _ = slint::quit_event_loop();
+        }
+        TrayAction::CopyClip(id) => {
+            rt.spawn(async move {
+                if let Ok(content) = client.clip_content(&id).await {
+                    let _ = tokio::task::spawn_blocking(move || crate::clipboard::write_clip(&content, false)).await;
+                }
+            });
+        }
+        TrayAction::Approve(code) => {
+            rt.spawn(async move {
+                let _ = client.approve(&code).await;
+            });
+        }
+        TrayAction::Deny(code) => {
+            rt.spawn(async move {
+                let _ = client.deny(&code).await;
+            });
+        }
+        TrayAction::TogglePause => {
+            rt.spawn(async move {
+                if let Ok(st) = client.status().await {
+                    let _ = client.set_paused(!st.paused).await;
+                }
+            });
+        }
+    }
+}

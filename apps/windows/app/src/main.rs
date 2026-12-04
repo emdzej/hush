@@ -8,4 +8,31 @@ fn main() {
 }
 
 #[cfg(windows)]
-fn main() {}
+mod app;
+#[cfg(windows)]
+mod capture;
+#[cfg(windows)]
+mod clipboard;
+#[cfg(windows)]
+mod input;
+#[cfg(windows)]
+mod launcher;
+#[cfg(windows)]
+mod selftest;
+#[cfg(windows)]
+mod tray;
+#[cfg(windows)]
+mod typing;
+#[cfg(windows)]
+mod util;
+
+#[cfg(windows)]
+slint::include_modules!();
+
+#[cfg(windows)]
+mod run;
+
+#[cfg(windows)]
+fn main() {
+    run::main();
+}

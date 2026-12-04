@@ -3,6 +3,7 @@
 //! tests here pin it down so the Win32 layer can stay thin.
 
 pub mod display;
+pub mod formats;
 pub mod geometry;
 pub mod keys;
 pub mod model;

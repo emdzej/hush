@@ -4,6 +4,7 @@ description = "Hush for Windows: tray, global hotkeys, and pickers that open at 
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+build = "build.rs"
 
 [[bin]]
 name = "hush-win"
@@ -17,7 +18,10 @@ hush-client = { path = "../../../crates/hush-client" }
 # workspace root still works (and runs the `core` tests).
 [target.'cfg(windows)'.dependencies]
 png = "0.18"
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+raw-window-handle = "0.6"
+slint = { version = "1.19", default-features = false, features = [
+  "std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "raw-window-handle-06",
+] }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros", "process"] }
 tray-icon = { version = "0.28", default-features = false }
 
@@ -25,20 +29,21 @@ tray-icon = { version = "0.28", default-features = false }
 version = "0.101"
 features = [
   "Win32_Foundation",
+  "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
   "Win32_Storage_FileSystem",
+  "Win32_Storage_Xps",
   "Win32_System_DataExchange",
   "Win32_System_LibraryLoader",
   "Win32_System_Memory",
   "Win32_System_Ole",
-  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
   "Win32_System_Threading",
-  "Win32_UI_Accessibility",
   "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ]
 
-[target.'cfg(windows)'.build-dependencies]
+[build-dependencies]
 slint-build = "1.19"
