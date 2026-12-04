@@ -1,6 +1,6 @@
 //! Messages exchanged between devices over an authenticated QUIC connection.
 
-use hush_core::identity::{DeviceCert, PublicKey, Revocation};
+use hush_core::identity::{DeviceCert, IdentityName, PublicKey, Revocation};
 use hush_core::oplog::SignedOp;
 use hush_store::{ClipId, ClipMeta};
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,9 @@ pub enum Req {
     /// A newly approved device's certificate, so connected peers trust it at once.
     PushCerts(Vec<DeviceCert>),
     PullRevocations,
+    /// The identity's signed name; the newest wins.
+    PullName,
+    PushName(IdentityName),
     PushRevocations(Vec<Revocation>),
     PullOps,
     PushOps(Vec<SignedOp>),
@@ -28,6 +31,7 @@ pub enum Resp {
     Err(String),
     Certs(Vec<DeviceCert>),
     Revocations(Vec<Revocation>),
+    Name(Option<IdentityName>),
     Ops(Vec<SignedOp>),
     Clips(Vec<ClipMeta>),
     Chunk { total: u64, data: Vec<u8> },
@@ -47,6 +51,7 @@ pub struct Grant {
     /// Every vault key epoch, oldest first: `(epoch, key)`.
     pub vault_keys: Vec<(u32, [u8; 32])>,
     pub certs: Vec<DeviceCert>,
+    pub name: Option<IdentityName>,
 }
 
 impl std::fmt::Debug for Grant {

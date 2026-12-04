@@ -70,6 +70,12 @@ impl Identity {
         r
     }
 
+    pub fn sign_name(&self, name: &str, at_ms: u64) -> IdentityName {
+        let mut n = IdentityName { identity: self.public(), name: clean_identity_name(name), at_ms, sig: Vec::new() };
+        n.sig = self.signing.sign(&n.signing_bytes()).to_bytes().to_vec();
+        n
+    }
+
     /// Certify a device. Called on an already-trusted device after the user approves a join.
     pub fn issue_cert(&self, device: PublicKey, name: &str, issued_at_ms: u64) -> DeviceCert {
         let mut cert = DeviceCert {
@@ -82,6 +88,49 @@ impl Identity {
         cert.sig = self.signing.sign(&cert.signing_bytes()).to_bytes().to_vec();
         cert
     }
+}
+
+/// The human name of an identity ("Michał", "Family"), signed by it so any trusted device
+/// may rename it and peers can tell a genuine rename from a forged one. Newest `at_ms` wins.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IdentityName {
+    pub identity: PublicKey,
+    pub name: String,
+    pub at_ms: u64,
+    pub sig: Vec<u8>,
+}
+
+/// Longest name kept (bytes); it travels in an mDNS TXT record.
+pub const MAX_IDENTITY_NAME: usize = 60;
+
+impl IdentityName {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = b"hush/identity-name/v1".to_vec();
+        ciborium::into_writer(&(&self.identity, &self.name, self.at_ms), &mut out).expect("serialising to a Vec cannot fail");
+        out
+    }
+
+    pub fn verify(&self, identity: &PublicKey) -> Result<()> {
+        if &self.identity != identity {
+            return Err(Error::WrongIdentity);
+        }
+        verify_sig(identity, &self.signing_bytes(), &self.sig)
+    }
+
+    /// Whether `self` should replace `current` (newer, ties broken by the name so every device agrees).
+    pub fn supersedes(&self, current: Option<&IdentityName>) -> bool {
+        current.map_or(true, |c| (self.at_ms, &self.name) > (c.at_ms, &c.name))
+    }
+}
+
+/// Trim and cut a name to `MAX_IDENTITY_NAME` bytes on a character boundary.
+pub fn clean_identity_name(name: &str) -> String {
+    let t = name.trim();
+    let mut end = t.len().min(MAX_IDENTITY_NAME);
+    while !t.is_char_boundary(end) {
+        end -= 1;
+    }
+    t[..end].to_owned()
 }
 
 /// Identity-signed statement that a device is no longer trusted.
@@ -175,6 +224,22 @@ mod tests {
     fn seed_roundtrip_keeps_identity() {
         let (id, _) = Identity::generate();
         assert_eq!(Identity::from_seed(&id.seed()).public(), id.public());
+    }
+
+    #[test]
+    fn identity_name_is_signed_and_newest_wins() {
+        let (id, _) = Identity::generate();
+        let (other, _) = Identity::generate();
+        let a = id.sign_name("  Michał  ", 10);
+        assert_eq!(a.name, "Michał");
+        a.verify(&id.public()).unwrap();
+        assert!(a.verify(&other.public()).is_err());
+        let mut forged = a.clone();
+        forged.name = "Mallory".into();
+        assert!(forged.verify(&id.public()).is_err());
+        let b = id.sign_name("Family", 11);
+        assert!(b.supersedes(Some(&a)) && !a.supersedes(Some(&b)) && a.supersedes(None));
+        assert!(clean_identity_name(&"ł".repeat(40)).len() <= MAX_IDENTITY_NAME);
     }
 
     #[test]

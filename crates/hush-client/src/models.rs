@@ -10,6 +10,8 @@ pub struct Status {
     pub device_key: String,
     pub initialized: bool,
     pub net_id: Option<String>,
+    #[serde(default)]
+    pub identity_name: Option<String>,
     pub listen: String,
     pub devices: usize,
     pub connected: usize,

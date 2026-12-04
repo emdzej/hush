@@ -45,6 +45,8 @@ pub struct StatusInfo {
     pub device_key: String,
     pub initialized: bool,
     pub net_id: Option<String>,
+    /// The identity's human name, if it has one.
+    pub identity_name: Option<String>,
     pub listen: String,
     pub devices: u32,
     pub connected: u32,
@@ -66,6 +68,8 @@ pub struct DeviceInfo {
 #[derive(uniffi::Record)]
 pub struct DiscoveredInfo {
     pub name: String,
+    /// The name of the identity this device belongs to, as it advertises it; empty if none.
+    pub identity_name: String,
     pub key: String,
     pub net: String,
     pub addrs: Vec<String>,
@@ -195,6 +199,7 @@ impl Hush {
             device_key: s.device_key,
             initialized: s.initialized,
             net_id: s.net_id,
+            identity_name: s.identity_name,
             listen: s.listen,
             devices: s.devices as u32,
             connected: s.connected as u32,
@@ -211,8 +216,22 @@ impl Hush {
         Ok(self.d.init()?)
     }
 
+    /// Create a new identity named `name` (shown to devices that join). Returns the recovery phrase.
+    pub fn init_named(&self, name: String) -> Res<String> {
+        Ok(self.d.init_named(&name)?)
+    }
+
     pub fn restore(&self, phrase: String) -> Res<()> {
         Ok(self.d.restore(&phrase)?)
+    }
+
+    pub fn restore_named(&self, phrase: String, name: String) -> Res<()> {
+        Ok(self.d.restore_named(&phrase, &name)?)
+    }
+
+    /// Rename the identity; every device picks it up.
+    pub fn set_identity_name(&self, name: String) -> Res<()> {
+        Ok(self.d.set_identity_name(&name)?)
     }
 
     pub fn discovered(&self) -> Vec<DiscoveredInfo> {
@@ -223,6 +242,7 @@ impl Hush {
             .map(|x| DiscoveredInfo {
                 ours: ours.as_deref() == Some(x.net.as_str()),
                 name: x.name,
+                identity_name: x.identity_name,
                 key: x.key,
                 net: x.net,
                 addrs: x.addrs.iter().map(|a| a.to_string()).collect(),
