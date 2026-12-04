@@ -46,7 +46,7 @@ jobs:
           tar czf "$d.tar.gz" "$d"
       - name: Install script
         run: |
-          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME" && unset XDG_CONFIG_HOME XDG_DATA_HOME
           tar xzf hush-linux-x86_64.tar.gz -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/hush-linux-x86_64/install.sh"
           "$HOME/.local/bin/hush" --version
