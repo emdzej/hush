@@ -564,9 +564,10 @@ fn clips_and_devices(r: &mut Report, env: &Env) {
     let _ = ui_call(move |m| m.t_send_file(f3));
     let seen = wait_until(15_000, || env.hush(D, &["clips"]).map(|t| t.contains("notes.txt")).unwrap_or(false));
     r.check("Send file reaches the other device, with its name", seen, "");
-    let _ = ui_call(|m| m.t_pin_clip_containing("pricing"));
-    let pinned = wait_ui(8_000, |s| s.clips.iter().any(|c| c.contains("pricing")));
-    r.check("a clip can be pinned", pinned.is_some() && env.rt.block_on(env.client(C).clips(50)).map(|v| v.iter().any(|c| c.pinned)).unwrap_or(false), "");
+    let found = ui_call(|m| m.t_pin_clip_containing("pricing")).unwrap_or(false);
+    // The pin goes to the daemon in the background: wait for it there, not just for the row.
+    let pinned = wait_until(8_000, || env.rt.block_on(env.client(C).clips(50)).map(|v| v.iter().any(|c| c.pinned)).unwrap_or(false));
+    r.check("a clip can be pinned", found && pinned, format!("row found: {found}"));
 
     // Pause / resume from the window.
     let _ = ui_call(|m| m.t_pause(true));
