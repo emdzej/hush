@@ -256,6 +256,9 @@ async fn join(r: &Run) {
         r.fail("entry fields are wrong");
     }
     r.ok("entry fields are filled from the vault");
+    // The seeded login has a one-time-code setup: the dialog shows the live code, grouped as "123 456".
+    r.until("one-time code is shown", 15, || find_any("entry-code").and_then(|w| w.downcast_ref::<gtk::Label>().map(|l| l.text().to_string())).map(|t| { let d: Vec<char> = t.chars().collect(); d.len() == 7 && d[3] == ' ' && d.iter().filter(|c| c.is_ascii_digit()).count() == 6 }).unwrap_or(false)).await;
+    if !r.text_of("entry-otp").is_empty() { r.ok("the one-time-code field is filled (masked)"); } else { r.fail("the one-time-code field is empty"); }
     let pwd = find_any("entry-password").unwrap();
     r.shot_dialog("13-entry", &pwd).await;
     if let Some(w) = pwd.root().and_then(|x| x.downcast::<gtk::Window>().ok()) {
@@ -269,6 +272,7 @@ async fn join(r: &Run) {
     r.set_text("entry-url", "https://gtk.example.org");
     r.set_text("entry-user", "demo-user");
     r.set_text("entry-password", "demo-pass-2");
+    r.set_text("entry-otp", "JBSWY3DPEHPK3PXP");
     r.click("entry-save");
     r.until("added entry is listed", 30, || any_label_contains("Added in GTK")).await;
     std::fs::write(r.dir.join("added-entry"), "Added in GTK").unwrap();

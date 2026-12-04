@@ -14,6 +14,12 @@ pub fn relative_time(now_ms: u64, then_ms: u64) -> String {
     }
 }
 
+/// "123456" as "123 456" (8 digits as 4 4), the way the other apps show a one-time code.
+pub fn group_code(c: &str) -> String {
+    let n = c.chars().count();
+    if (6..=8).contains(&n) { format!("{} {}", &c[..n / 2], &c[n / 2..]) } else { c.to_string() }
+}
+
 pub fn human_size(n: u64) -> String {
     match n {
         0..=1023 => format!("{n} B"),
@@ -118,7 +124,7 @@ mod tests {
         Clip { id: "a".into(), origin_name: "mac".into(), created_ms: 0, mime: "text/plain".into(), size: 2048, name: None, secret, snippet: snippet.map(Into::into), cached: true, pinned: false, online: true, origin: String::new() }
     }
     fn entry(t: &str, u: &str, n: &str) -> EntrySummary {
-        EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into() }
+        EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into(), has_otp: false }
     }
 
     #[test]
@@ -164,6 +170,13 @@ mod tests {
         assert!(!entry_matches_context(&bank, "Sign in to GitHub \u{2014} Mozilla Firefox"));
         assert!(entry_matches_context(&bank, "Online banking - bank.example"));
         assert!(!entry_matches_context(&gh, ""));
+    }
+
+    #[test]
+    fn codes_are_grouped() {
+        assert_eq!(group_code("123456"), "123 456");
+        assert_eq!(group_code("12345678"), "1234 5678");
+        assert_eq!(group_code("123"), "123");
     }
 
     #[test]

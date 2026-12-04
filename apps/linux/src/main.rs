@@ -257,7 +257,7 @@ impl App {
                     }
                 });
             }
-            ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) => {
+            ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) | ui::Action::TypeCode(id) => {
                 let (c, inj, kind) = (self.client.clone(), self.injector.clone(), a.clone());
                 glib::spawn_future_local(async move {
                     // The secret is requested now, used, and dropped inside the worker.
@@ -274,6 +274,14 @@ impl App {
                             }
                             ui::Action::TypeUsername(_) => {
                                 inj.play(&inject::steps_for_text(&e.username))?;
+                                None
+                            }
+                            ui::Action::TypeCode(_) => {
+                                // The code is computed by hushd now and typed; it never touches the clipboard.
+                                let mut c = c.vault_code(&id)?;
+                                let r = inj.play(&inject::steps_for_text(&c.code));
+                                wipe(&mut c.code);
+                                r?;
                                 None
                             }
                             _ => Some(e.password.clone()),

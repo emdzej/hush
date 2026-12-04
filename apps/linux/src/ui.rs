@@ -28,6 +28,8 @@ pub enum Action {
     TypeUserTabPassword(String),
     TypeUsername(String),
     CopyPassword(String),
+    /// Type the current one-time code of the login.
+    TypeCode(String),
 }
 
 pub trait Backend: 'static {
@@ -136,7 +138,7 @@ impl Picker {
         hint.add_css_class("hint");
         hint.set_label(match kind {
             Kind::Clips => tr("↵ paste   ⌃1–9 pick   ⌃P pin   esc close"),
-            Kind::Passwords => tr("↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃R reveal   ⌃C copy   esc close"),
+            Kind::Passwords => tr("↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃O code   ⌃R reveal   ⌃C copy   esc close"),
         });
         root.append(&hint);
         window.set_child(Some(&root));
@@ -164,7 +166,7 @@ impl Picker {
                     Kind::Passwords => {
                         let hits = model::filter_entries(&st.entries, &q, st.context.as_deref());
                         let ids: Vec<String> = hits.iter().map(|e| e.id.clone()).collect();
-                        let rows: Vec<(String, String)> = hits.iter().map(|e| (e.title.clone(), format!("{} · {}", e.username, model::host_of(&e.url)))).collect();
+                        let rows: Vec<(String, String)> = hits.iter().map(|e| (e.title.clone(), format!("{} · {}{}", e.username, model::host_of(&e.url), if e.has_otp { " · ◷" } else { "" }))).collect();
                         st.shown_entries = ids.iter().filter_map(|id| st.entries.iter().position(|e| &e.id == id)).collect();
                         for (n, (t, s)) in rows.iter().enumerate() {
                             list.append(&row(n, t, s, false));
@@ -234,6 +236,7 @@ impl Picker {
                             "tab" => Action::TypeUserTabPassword(id),
                             "user" => Action::TypeUsername(id),
                             "copy" => Action::CopyPassword(id),
+                            "code" => Action::TypeCode(id),
                             _ => Action::TypePassword(id),
                         }
                     }),
@@ -287,6 +290,11 @@ impl Picker {
                     }
                     k if ctrl && (k == gdk::Key::c || k == gdk::Key::C) && state.borrow().kind == Kind::Passwords => {
                         if let Some(a) = action_for(sel, "copy") { finish(a) }
+                        glib::Propagation::Stop
+                    }
+                    k if ctrl && (k == gdk::Key::o || k == gdk::Key::O) && state.borrow().kind == Kind::Passwords => {
+                        let has = { let st = state.borrow(); st.shown_entries.get(sel).map(|&i| st.entries[i].has_otp).unwrap_or(false) };
+                        if has { if let Some(a) = action_for(sel, "code") { finish(a) } } else { hint.set_label(tr("This login has no one-time code")); }
                         glib::Propagation::Stop
                     }
                     k if ctrl && (k == gdk::Key::r || k == gdk::Key::R) && state.borrow().kind == Kind::Passwords => {

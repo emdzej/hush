@@ -26,7 +26,7 @@ H() { local d=$1; shift; HUSH_HOME=$OUT/$d "$BIN/hush" "$@"; }
 # --- device A: the existing network, with neutral demo data
 start A "Device A" 4433
 H A init --name "CI Home" >/dev/null
-printf 'Title,URL,Username,Password,Notes,OTPAuth\nExample Mail,https://mail.example.org,demo@example.org,demo-pass-1,,\n' >"$OUT/seed.csv"
+printf 'Title,URL,Username,Password,Notes,OTPAuth\nExample Mail,https://mail.example.org,demo@example.org,demo-pass-1,,otpauth://totp/Example%%20Mail:demo@example.org?secret=JBSWY3DPEHPK3PXP&issuer=Example%%20Mail\n' >"$OUT/seed.csv"
 H A vault import "$OUT/seed.csv" >/dev/null; rm -f "$OUT/seed.csv"
 H A send "hello from A" >/dev/null
 
@@ -87,6 +87,7 @@ wait $APPPID; RC=$?
 
 # What the window did must be visible on the other devices.
 for i in $(seq 1 30); do H A vault list 2>/dev/null | grep -q "Added in GTK" && break; sleep 1; done
+H A vault code "Added in GTK" | grep -Eq '[0-9]{3} ?[0-9]{3}' && echo "ok   the one-time code of the entry added in the window works on device A" || bad "the entry added in the window has no working one-time code on device A"
 H A vault list | grep -q "Added in GTK" && echo "ok   the password added in the window reached device A" || bad "the password added in the window did not reach device A"
 H B2 devices | tee "$OUT/devices-b2.txt" | grep -q "Device C" && echo "ok   device C is a member as seen from B2" || bad "device C is not a member"
 

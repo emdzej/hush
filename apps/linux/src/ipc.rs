@@ -84,11 +84,13 @@ pub struct NewEntry {
     pub username: String,
     pub password: String,
     pub notes: String,
+    /// One-time-code setup as typed (otpauth:// link or bare key); hushd normalises it. Empty for none.
+    pub otp: String,
 }
 
 impl NewEntry {
     fn json(&self) -> Value {
-        json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes})
+        json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes, "otp": self.otp})
     }
 }
 
@@ -116,6 +118,8 @@ pub struct EntrySummary {
     pub title: String,
     pub url: String,
     pub username: String,
+    #[serde(default)]
+    pub has_otp: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -127,6 +131,18 @@ pub struct Entry {
     pub password: String,
     #[serde(default)]
     pub notes: String,
+    /// The stored otpauth:// URI, empty for none.
+    #[serde(default)]
+    pub otp: String,
+}
+
+/// The current one-time code of a login.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct OtpCode {
+    pub id: String,
+    pub code: String,
+    pub period: u64,
+    pub remaining: u64,
 }
 
 pub struct Content {
@@ -259,6 +275,9 @@ impl Client {
     }
 
     /// The password is requested only when the user chooses an entry, never to build the list.
+    pub fn vault_code(&self, id: &str) -> Result<OtpCode, String> {
+        self.typed(json!({"cmd": "vault_code", "query": id}))
+    }
     pub fn vault_get(&self, id: &str) -> Result<Entry, String> {
         self.typed(json!({"cmd": "vault_get", "query": id}))
     }
