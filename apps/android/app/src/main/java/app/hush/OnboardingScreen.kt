@@ -26,6 +26,15 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
     var phraseInput by remember { mutableStateOf("") }
     var wroteItDown by remember { mutableStateOf(false) }
     val status = snap.status
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val saver = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val p = model.recoveryPhrase.value
+        if (uri != null && p != null) {
+            runCatching { ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(Fmt.recoveryFile(p).toByteArray()) } }
+                .onSuccess { model.message.value = "Saved. Keep that file offline." }
+                .onFailure { model.failure.value = "Could not save the file" }
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val p = phrase
@@ -39,6 +48,7 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
                     Fmt.numberedWords(p).forEach { (n, w) -> Text("$n. $w", fontFamily = FontFamily.Monospace) }
                 }
             }
+            OutlinedButton(onClick = { saver.launch("Hush recovery phrase.txt") }, modifier = Modifier.testTag("savePhrase")) { Text("Save to file…") }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Checkbox(wroteItDown, { wroteItDown = it }); Text("I wrote it down")
             }

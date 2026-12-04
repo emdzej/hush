@@ -23,6 +23,11 @@ object Fmt {
     fun numberedWords(phrase: String): List<Pair<Int, String>> =
         phrase.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.mapIndexed { i, w -> (i + 1) to w }
 
+    /** The text of the "Save to file" recovery phrase export. */
+    fun recoveryFile(phrase: String): String =
+        "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n" +
+            numberedWords(phrase).joinToString("\n") { "${it.first}. ${it.second}" } + "\n"
+
     fun digits(s: String): String = s.filter { it.isDigit() }
 
     fun clipTitle(name: String?, snippet: String?, mime: String, size: Long): String = when {
