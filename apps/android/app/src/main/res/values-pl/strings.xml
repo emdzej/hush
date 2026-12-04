@@ -27,7 +27,7 @@
     <string name="dev_this">To urządzenie</string>
     <string name="dev_connected">Połączone</string>
     <string name="dev_offline">Offline</string>
-    <string name="dev_net_note">Inne urządzenia w tej sieci znajdą to samo. Przez VPN podaj im ten port i swój adres VPN.</string>
+    <string name="dev_net_note">Inne urządzenia w tej sieci znajdą to urządzenie same. Przez VPN podaj im ten port i swój adres VPN.</string>
     <string name="dev_remove_title">Usunąć %1$s?</string>
     <string name="dev_remove_body">Zachowa to, co już ma, ale nie zsynchronizuje nowych danych. Nowe hasła użyją nowego klucza.</string>
     <string name="dev_removed">Usunięto %1$s</string>
