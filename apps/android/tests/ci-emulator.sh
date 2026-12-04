@@ -58,7 +58,16 @@ mkdir -p "$OUT/screens"; adb pull /sdcard/Android/data/app.hush/files/screens/. 
 adb logcat -d > "$OUT/logcat.txt" || true
 grep -q "OK (1 test)" "$OUT/instrument.txt" || { echo "INSTRUMENTED TEST FAILED"; exit 1; }
 
+# Autofill: enable the service, fill a login form with the entry synced above.
+AF=ok
+adb shell am instrument -w -e class app.hush.AutofillTest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-autofill.txt" 2>&1 || true
+cat "$OUT/instrument-autofill.txt"
+grep -q "OK (1 test)" "$OUT/instrument-autofill.txt" || AF=failed
+adb pull /sdcard/Android/data/app.hush/files/screens/. "$OUT/screens/" || true
+adb logcat -d > "$OUT/logcat.txt" || true
+
 # The password the phone created must have reached the host.
 "$HUSH" vault list | tee "$OUT/host-vault.txt"
 grep -q "Phone Made" "$OUT/host-vault.txt" || { echo "phone-made entry did not sync to host"; exit 1; }
-echo "E2E OK"
+echo "E2E OK (autofill: $AF)"
+[ "$AF" = ok ] || { echo "AUTOFILL TEST FAILED"; exit 1; }
