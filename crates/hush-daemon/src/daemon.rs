@@ -4,7 +4,7 @@ use crate::error::{Error, Result};
 use crate::proto::{Grant, Req, Resp};
 use hush_core::crypto::SecretKey;
 use hush_core::hlc::Clock;
-use hush_core::identity::{DeviceCert, DeviceKey, Identity, PublicKey, Revocation};
+use hush_core::identity::{DeviceCert, DeviceKey, Identity, IdentityName, PublicKey, Revocation};
 use hush_core::oplog::{EntryId, LwwMap, Op, OpKind, SignedOp};
 use hush_keystore::KeyStore;
 use hush_net::frame::{read_msg, write_msg};
@@ -119,6 +119,8 @@ pub struct Inner {
 #[derive(Clone, Debug)]
 pub struct Discovered {
     pub name: String,
+    /// The identity's name as the device advertises it (unverified until joined); empty if none.
+    pub identity_name: String,
     pub key: String,
     pub net: String,
     pub addrs: Vec<SocketAddr>,
@@ -135,6 +137,8 @@ pub struct Status {
     pub device_key: String,
     pub initialized: bool,
     pub net_id: Option<String>,
+    /// The identity's human name, if one was given.
+    pub identity_name: Option<String>,
     pub listen: String,
     pub devices: usize,
     pub connected: usize,
@@ -254,6 +258,7 @@ impl Daemon {
             closed: std::sync::atomic::AtomicBool::new(false),
         });
         let d = Daemon { inner };
+        d.refresh_own_cert();
         d.spawn_accept();
         d.spawn_maintain();
         if d.inner.cfg.mdns {
@@ -307,6 +312,7 @@ impl Daemon {
             device_key: hex::encode(self.device_key()),
             initialized: self.initialized(),
             net_id: idp.map(|p| net_id(&p)),
+            identity_name: self.identity_name().map(|n| n.name).filter(|n| !n.is_empty()),
             listen: self.local_addr().map(|a| a.to_string()).unwrap_or_default(),
             devices: self.inner.trusted.read().unwrap().len(),
             connected: self.inner.conns.lock().unwrap().len(),
@@ -326,16 +332,26 @@ impl Daemon {
 
     /// Create a new identity on this device. Returns the 24-word recovery phrase, to be shown once.
     pub fn init(&self) -> Result<String> {
-        self.init_with(None)
+        self.init_with(None, "")
+    }
+
+    /// Create a new identity with a human name, shown to devices that join it.
+    pub fn init_named(&self, name: &str) -> Result<String> {
+        self.init_with(None, name)
     }
 
     /// Rebuild an identity from its recovery phrase on a fresh device (after losing every device).
     /// The vault starts empty: bring it back with `vault import-encrypted` from a backup export.
     pub fn restore(&self, phrase: &str) -> Result<()> {
-        self.init_with(Some(phrase)).map(|_| ())
+        self.init_with(Some(phrase), "").map(|_| ())
     }
 
-    fn init_with(&self, restore: Option<&str>) -> Result<String> {
+    /// Restore, naming the identity again (the name is not part of the phrase).
+    pub fn restore_named(&self, phrase: &str, name: &str) -> Result<()> {
+        self.init_with(Some(phrase), name).map(|_| ())
+    }
+
+    fn init_with(&self, restore: Option<&str>, name: &str) -> Result<String> {
         if self.initialized() {
             return Err(Error::msg("this device already belongs to an identity"));
         }
@@ -354,8 +370,42 @@ impl Daemon {
         }
         self.inner.trusted.write().unwrap().insert(cert.device);
         *self.inner.identity_pub.write().unwrap() = Some(idp);
+        if !name.trim().is_empty() {
+            let n = identity.sign_name(name, now_ms());
+            self.inner.store.lock().unwrap().meta_set("identity-name", &serde_json::to_vec(&n).expect("a name serialises"))?;
+        }
         *self.inner.identity.write().unwrap() = Some(identity);
         Ok(phrase.to_string())
+    }
+
+    /// The identity's signed name, if it has one.
+    pub fn identity_name(&self) -> Option<IdentityName> {
+        let v = self.inner.store.lock().unwrap().meta_get("identity-name").ok()??;
+        serde_json::from_slice(&v).ok()
+    }
+
+    /// Rename the identity. Any trusted device may; the change reaches the others on sync.
+    pub fn set_identity_name(&self, name: &str) -> Result<()> {
+        let n = {
+            let id = self.inner.identity.read().unwrap();
+            let id = id.as_ref().ok_or_else(|| Error::msg("not initialized"))?;
+            // Strictly newer than what we hold, even if the clock is behind.
+            let at = now_ms().max(self.identity_name().map_or(0, |c| c.at_ms + 1));
+            id.sign_name(name, at)
+        };
+        self.absorb_name(n.clone());
+        self.broadcast(Req::PushName(n));
+        Ok(())
+    }
+
+    fn absorb_name(&self, n: IdentityName) {
+        let Some(idp) = *self.inner.identity_pub.read().unwrap() else { return };
+        if n.verify(&idp).is_err() || !n.supersedes(self.identity_name().as_ref()) {
+            return;
+        }
+        if let Ok(v) = serde_json::to_vec(&n) {
+            let _ = self.inner.store.lock().unwrap().meta_set("identity-name", &v);
+        }
     }
 
     pub fn devices(&self) -> Result<Vec<DeviceCert>> {
@@ -453,6 +503,9 @@ impl Daemon {
         }
         *self.inner.identity.write().unwrap() = Some(Identity::from_seed(&grant.identity_seed));
         *self.inner.identity_pub.write().unwrap() = Some(grant.identity_pub);
+        if let Some(n) = grant.name.clone() {
+            self.absorb_name(n);
+        }
         self.add_peer(addr);
         peer.conn.close(0u32.into(), b"joined");
         Ok(())
@@ -486,11 +539,16 @@ impl Daemon {
             self.inner.trusted.write().unwrap().insert(cert.device);
             let vault_keys: Vec<(u32, [u8; 32])> =
                 self.inner.vault_keys.read().unwrap().iter().map(|(e, k)| (*e, *k.as_bytes())).collect();
+            // Read these before building the grant: a store guard in the literal would live to the
+            // end of the statement and `identity_name` needs the same lock.
+            let name = self.identity_name();
+            let certs = self.inner.store.lock().unwrap().certs()?;
             Grant {
                 identity_pub: idp,
                 identity_seed: *id.seed(),
                 vault_keys,
-                certs: self.inner.store.lock().unwrap().certs()?,
+                certs,
+                name,
             }
         };
         let _ = p.reply.send(Some(grant));
@@ -541,6 +599,27 @@ impl Daemon {
 
     pub fn discovered(&self) -> Vec<Discovered> {
         self.inner.discovered.lock().unwrap().values().cloned().collect()
+    }
+
+    /// Record a device seen on the network, by our own mDNS browser or by the platform's (Bonjour on
+    /// iOS). Devices in our network are also remembered as peers so they get dialled. Our own
+    /// advertisement is ignored.
+    pub fn note_discovered(&self, rec: Discovered) {
+        if rec.key == hex::encode(self.device_key()) {
+            return;
+        }
+        let ours = self.status().net_id.is_some_and(|n| n == rec.net);
+        let peer = ours.then(|| hex::decode(&rec.key).ok().and_then(|v| PublicKey::try_from(v).ok())).flatten();
+        let (name, addrs) = (rec.name.clone(), rec.addrs.clone());
+        self.inner.discovered.lock().unwrap().insert(rec.key.clone(), rec);
+        if let Some(k) = peer {
+            self.note_peer(k, name, addrs);
+        }
+    }
+
+    /// A device stopped advertising.
+    pub fn forget_discovered(&self, key: &str) {
+        self.inner.discovered.lock().unwrap().remove(key);
     }
 
     // ---- vault -----------------------------------------------------------
@@ -948,6 +1027,9 @@ impl Daemon {
         if let Resp::Revocations(rs) = request(conn, &Req::PullRevocations).await? {
             self.absorb_revocations(rs);
         }
+        if let Resp::Name(Some(n)) = request(conn, &Req::PullName).await? {
+            self.absorb_name(n);
+        }
         if let Resp::Ops(ops) = request(conn, &Req::PullOps).await? {
             self.absorb_ops(ops);
         }
@@ -971,9 +1053,33 @@ impl Daemon {
         Ok(())
     }
 
+    /// If this device was renamed (the OS computer name changed), certify the new name so the
+    /// other devices list it correctly. Any trusted device holds the identity key, so it can.
+    fn refresh_own_cert(&self) {
+        let me = self.device_key();
+        let name = self.inner.cfg.device_name.clone();
+        let Ok(certs) = self.devices() else { return };
+        let Some(mine) = certs.iter().find(|c| c.device == me) else { return };
+        if mine.name == name {
+            return;
+        }
+        let cert = {
+            let id = self.inner.identity.read().unwrap();
+            let Some(id) = id.as_ref() else { return };
+            id.issue_cert(me, &name, now_ms().max(mine.issued_at_ms + 1))
+        };
+        let _ = self.inner.store.lock().unwrap().put_cert(&cert);
+    }
+
     fn absorb_certs(&self, certs: Vec<DeviceCert>) {
         let Some(idp) = *self.inner.identity_pub.read().unwrap() else { return };
+        let held: HashMap<PublicKey, u64> =
+            self.devices().unwrap_or_default().into_iter().map(|c| (c.device, c.issued_at_ms)).collect();
         for c in certs {
+            // A device may be re-certified under a new name; keep the newest certificate.
+            if held.get(&c.device).is_some_and(|&t| t >= c.issued_at_ms) {
+                continue;
+            }
             if c.verify(&idp).is_ok() && !self.inner.revoked.read().unwrap().contains(&c.device) {
                 let _ = self.inner.store.lock().unwrap().put_cert(&c);
                 self.inner.trusted.write().unwrap().insert(c.device);
@@ -1044,6 +1150,11 @@ impl Daemon {
                 Resp::Ok
             }
             Req::PullOps => Resp::Ops(self.inner.store.lock().unwrap().load_ops().unwrap_or_default()),
+            Req::PullName => Resp::Name(self.identity_name()),
+            Req::PushName(n) => {
+                self.absorb_name(n);
+                Resp::Ok
+            }
             Req::PullRevocations => Resp::Revocations(self.inner.store.lock().unwrap().revocations().unwrap_or_default()),
             Req::PushRevocations(rs) => {
                 self.absorb_revocations(rs);

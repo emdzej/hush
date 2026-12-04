@@ -16,10 +16,11 @@ A decentralised clipboard manager and password manager with equal standing, for 
 ## Non-goals (v1)
 - Public-internet relay or NAT traversal beyond what a tailnet/VPN provides.
 - Multi-user / team sharing. Several identities may coexist on one network, but they never see each other's data.
-- TOTP, passkeys, attachments in the vault (login entries only; TOTP is the first follow-up).
+- TOTP, passkeys, attachments in the vault (login entries only; TOTP is the first follow-up, see Later).
 
 ## Identity and trust
 - An **identity** is a root keypair created on the first (bootstrap) device. Each device has its own device key and a certificate signed by the identity.
+- The identity has a human name, signed by it and renameable from any trusted device; joining devices list identities by that name. Each device is named after its OS computer name and re-certifies itself when that changes.
 - Joining: the new device requests to join; any already-trusted device approves after both sides confirm a short code. The bootstrap device need not be online afterwards.
 - Approving, removing devices, exporting, and revealing the recovery key always require re-authentication.
 - Removing a device rotates the vault key and re-wraps it for the remaining devices. A removed device keeps what it already synced.
@@ -73,7 +74,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
 5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit), Linux (X11, in CI) and Windows (in CI).**
 6. Desktop UIs: macOS **done** (`apps/macos`); Linux (`apps/linux`, GTK4) **done and verified in CI on X11**, Wayland parts compile-only; Windows (`apps/windows`, Slint) **done and verified on a Windows runner in CI** (56 checks).
-7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); extensions not yet exercised in other apps; no device run. Android not started.
+7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); keyboard extension verified inside Safari (Simulator); AutoFill extension built but never run (needs a real device); no device run. Android not started.
 
 ### Known gaps
 - No Android app yet. Native key stores exist for macOS, iOS and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the owner-only file store.
@@ -84,7 +85,13 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - Clip announcements rely on the authenticated connection and are not individually signed or relayed.
 - No settings UI or configurable hotkeys; content moves through memory (100 MB cap), not streamed to disk.
 
+## Next
+- **iOS Share extension:** share text, links, images and files from any app to your other devices (iOS cannot watch the clipboard in the background, so this is the natural "send").
+- **Import by Credential Exchange (iOS/macOS 26):** Hush is offered under Apple Passwords' "Export Data to Another App" and imports logins (and one-time-code secrets) without a CSV file on disk.
+- **macOS extensions:** an Xcode-built app bundle with an AutoFill credential provider (Safari and app password fields, and the Passwords export) and a Share extension.
+
 ## Later
+- **One-time codes (TOTP, RFC 6238)** bound to a login. You store the setup secret on the vault entry by scanning the QR code, pasting the `otpauth://` URI or importing it. The code generator is then tied to that entry's website, so it syncs with the login and is offered next to it: the credentials picker and the AutoFill provider fill the code for the same site, and the macOS picker can paste it after the password. The secret is a vault field (signed op log, encrypted like the password). Codes are computed on the device and never go through clip history. Import `otpauth` fields from Apple Passwords where present. First follow-up after v1.
 - **Sharing between identities** on the same network (e.g. send a clip or a login to another person's identity). Details TBD: it needs an explicit, per-item, consented hand-off that never weakens the rule that identities do not see each other's data.
 
 ## Open

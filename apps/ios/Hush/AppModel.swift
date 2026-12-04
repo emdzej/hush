@@ -10,6 +10,7 @@ struct Snapshot {
     var discovered: [DiscoveredInfo] = []
     var clips: [ClipInfo] = []
     var entries: [EntrySummary] = []
+    var advertisement: Advertisement?
 }
 
 /// Owns the Rust engine and mirrors its state for SwiftUI. Every engine call can block (network, disk),
@@ -31,6 +32,8 @@ final class AppModel: ObservableObject {
     private var poller: Task<Void, Never>?
     private let queue = DispatchQueue(label: "app.hush.engine", qos: .userInitiated)
     private var lastIdentitySync = ""
+    /// Bonjour browse and advertise; the engine's own mDNS is off on iOS (see BonjourDiscovery).
+    private var bonjour: BonjourDiscovery?
 
     // MARK: lifecycle
 
@@ -41,8 +44,9 @@ final class AppModel: ObservableObject {
         let name = UIDevice.current.name
         Task {
             do {
-                let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: true) }
+                let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: false) }
                 hush = h
+                startBonjour()
                 poll()
             } catch { failure = describe(error) }
         }
@@ -53,8 +57,24 @@ final class AppModel: ObservableObject {
     func stop() {
         poller?.cancel()
         poller = nil
+        bonjour?.stop()
+        bonjour = nil
         hush?.shutdown()
         hush = nil
+    }
+
+    private func startBonjour() {
+        let b = BonjourDiscovery(
+            onFound: { [weak self] f in
+                Task { @MainActor in
+                    _ = try? await self?.engine { $0.noteDiscovered(name: f.txt.name, key: f.txt.key, net: f.txt.net, identityName: f.txt.identityName, addrs: f.addrs) }
+                }
+            },
+            onLost: { [weak self] key in
+                Task { @MainActor in _ = try? await self?.engine { $0.forgetDiscovered(key: key) } }
+            })
+        bonjour = b
+        b.start()
     }
 
     private func poll() {
@@ -94,7 +114,12 @@ final class AppModel: ObservableObject {
         let snap: Snapshot? = try? await run {
             let st = h.status()
             var s = Snapshot(status: st)
+            s.advertisement = h.advertisement()
             s.discovered = h.discovered()
+            #if DEBUG
+            // Screenshot runs: `-demoOnly "<device name>"` hides every other device on the network.
+            if let only = UserDefaults.standard.string(forKey: "demoOnly") { s.discovered = s.discovered.filter { $0.name == only } }
+            #endif
             if st.initialized {
                 s.devices = (try? h.devices()) ?? []
                 s.pending = h.pending()
@@ -104,6 +129,8 @@ final class AppModel: ObservableObject {
             return s
         }
         guard let s = snap else { return }
+        // Advertise once the port is known; re-advertises when the net id changes after joining.
+        if let ad = s.advertisement { bonjour?.advertise(ad) }
         status = s.status
         devices = s.devices
         pending = s.pending
@@ -146,13 +173,19 @@ final class AppModel: ObservableObject {
 
     // MARK: identity and joining
 
-    func createIdentity() async {
-        await attempt { recoveryPhrase = try await engine { try $0.`init`() } }
+    /// `name` is what devices joining this identity see ("Michał", "Family").
+    func createIdentity(name: String) async {
+        await attempt { recoveryPhrase = try await engine { try $0.initNamed(name: name) } }
         await refresh()
     }
 
-    func restore(phrase: String) async {
-        await attempt { try await engine { try $0.restore(phrase: phrase) } }
+    func renameIdentity(_ name: String) async {
+        await attempt { try await engine { try $0.setIdentityName(name: name) } }
+        await refresh()
+    }
+
+    func restore(phrase: String, name: String) async {
+        await attempt { try await engine { try $0.restoreNamed(phrase: phrase, name: name) } }
         await refresh()
     }
 

@@ -31,6 +31,59 @@ pub struct Status {
     pub pending_joins: usize,
     #[serde(default)]
     pub paused: bool,
+    /// Set while this device waits for another device to approve its join.
+    #[serde(default)]
+    pub joining_code: Option<String>,
+    #[serde(default)]
+    pub listen: String,
+    #[serde(default)]
+    pub revoked: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Device {
+    pub name: String,
+    pub key: String,
+    #[serde(rename = "this")]
+    pub is_this: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Peer {
+    pub key: String,
+    pub connected: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Discovered {
+    pub name: String,
+    pub key: String,
+    #[serde(default)]
+    pub net: String,
+    pub addrs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Pending {
+    pub code: String,
+    pub name: String,
+    pub key: String,
+}
+
+/// A vault entry as sent to hushd. The password is never printed by `Debug`.
+#[derive(Clone)]
+pub struct NewEntry {
+    pub title: String,
+    pub url: String,
+    pub username: String,
+    pub password: String,
+    pub notes: String,
+}
+
+impl NewEntry {
+    fn json(&self) -> Value {
+        json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes})
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -66,6 +119,8 @@ pub struct Entry {
     pub url: String,
     pub username: String,
     pub password: String,
+    #[serde(default)]
+    pub notes: String,
 }
 
 pub struct Content {
@@ -137,6 +192,63 @@ impl Client {
     pub fn vault_list(&self) -> Result<Vec<EntrySummary>, String> {
         self.typed(json!({"cmd": "vault_list"}))
     }
+    pub fn init(&self) -> Result<String, String> {
+        self.call(json!({"cmd": "init"}))?["phrase"].as_str().map(String::from).ok_or_else(|| "hushd did not return a recovery phrase".into())
+    }
+    pub fn restore(&self, phrase: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "restore", "phrase": phrase})).map(|_| ())
+    }
+    pub fn devices(&self) -> Result<Vec<Device>, String> {
+        self.typed(json!({"cmd": "devices"}))
+    }
+    pub fn peers(&self) -> Result<Vec<Peer>, String> {
+        self.typed(json!({"cmd": "peers"}))
+    }
+    pub fn device_remove(&self, key: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "device_remove", "target": key})).map(|_| ())
+    }
+    pub fn discovered(&self) -> Result<Vec<Discovered>, String> {
+        self.typed(json!({"cmd": "discovered"}))
+    }
+    /// Returns the code to compare with the other device's screen.
+    pub fn join(&self, target: &str) -> Result<String, String> {
+        self.call(json!({"cmd": "join", "target": target}))?["code"].as_str().map(String::from).ok_or_else(|| "no code returned".into())
+    }
+    pub fn pending(&self) -> Result<Vec<Pending>, String> {
+        self.typed(json!({"cmd": "pending"}))
+    }
+    pub fn approve(&self, code: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "approve", "code": code})).map(|_| ())
+    }
+    pub fn deny(&self, code: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "deny", "code": code})).map(|_| ())
+    }
+    pub fn clip_send(&self, data: &[u8], mime: &str, name: Option<&str>) -> Result<(), String> {
+        let data = base64::engine::general_purpose::STANDARD.encode(data);
+        self.call(json!({"cmd": "clip_send", "data": data, "mime": mime, "name": name, "concealed": false})).map(|_| ())
+    }
+    pub fn vault_add(&self, e: &NewEntry) -> Result<(), String> {
+        self.call(json!({"cmd": "vault_add", "entry": e.json()})).map(|_| ())
+    }
+    pub fn vault_update(&self, id: &str, e: &NewEntry) -> Result<(), String> {
+        self.call(json!({"cmd": "vault_update", "query": id, "entry": e.json()})).map(|_| ())
+    }
+    pub fn vault_rm(&self, id: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "vault_rm", "query": id})).map(|_| ())
+    }
+    pub fn import_csv(&self, data: &[u8]) -> Result<u64, String> {
+        let d = base64::engine::general_purpose::STANDARD.encode(data);
+        Ok(self.call(json!({"cmd": "vault_import_csv", "data": d}))?["imported"].as_u64().unwrap_or(0))
+    }
+    pub fn export_encrypted(&self, passphrase: &str) -> Result<Vec<u8>, String> {
+        let v = self.call(json!({"cmd": "vault_export", "passphrase": passphrase}))?;
+        base64::engine::general_purpose::STANDARD.decode(v["data"].as_str().unwrap_or("")).map_err(|e| e.to_string())
+    }
+    pub fn import_encrypted(&self, data: &[u8], passphrase: &str) -> Result<u64, String> {
+        let d = base64::engine::general_purpose::STANDARD.encode(data);
+        Ok(self.call(json!({"cmd": "vault_import_encrypted", "data": d, "passphrase": passphrase}))?["imported"].as_u64().unwrap_or(0))
+    }
+
     /// The password is requested only when the user chooses an entry, never to build the list.
     pub fn vault_get(&self, id: &str) -> Result<Entry, String> {
         self.typed(json!({"cmd": "vault_get", "query": id}))

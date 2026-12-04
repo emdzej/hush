@@ -32,21 +32,24 @@ pub fn spawn(d: Daemon) {
     {
         let (mdns, d, me) = (mdns.clone(), d.clone(), me.clone());
         tokio::spawn(async move {
-            let mut registered: Option<(String, String)> = None; // (fullname, net)
+            let mut registered: Option<(String, String)> = None; // (fullname, net + identity name)
             loop {
-                let net = d.status().net_id.unwrap_or_default();
-                if registered.as_ref().map(|r| &r.1) != Some(&net) {
+                let st = d.status();
+                let net = st.net_id.unwrap_or_default();
+                let idn = st.identity_name.unwrap_or_default();
+                let advertised = format!("{net}/{idn}");
+                if registered.as_ref().map(|r| &r.1) != Some(&advertised) {
                     if let Some((full, _)) = registered.take() {
                         let _ = mdns.unregister(&full);
                     }
                     if let Ok(port) = d.local_addr().map(|a| a.port()) {
-                        let props = [("key", me.as_str()), ("net", net.as_str()), ("name", d.inner.cfg.device_name.as_str())];
+                        let props = [("key", me.as_str()), ("net", net.as_str()), ("name", d.inner.cfg.device_name.as_str()), ("idn", idn.as_str())];
                         let host = format!("hush-{}.local.", &me[..8]);
                         let info = ServiceInfo::new(SERVICE, &me[..16], &host, "", port, &props[..]).map(|i| i.enable_addr_auto());
                         if let Ok(info) = info {
                             let full = info.get_fullname().to_owned();
                             if mdns.register(info).is_ok() {
-                                registered = Some((full, net));
+                                registered = Some((full, advertised.clone()));
                             }
                         }
                     }
@@ -78,22 +81,14 @@ pub fn spawn(d: Daemon) {
                     let addrs: Vec<SocketAddr> =
                         info.get_addresses().iter().filter(|a| usable(a)).map(|a| SocketAddr::new(*a, port)).collect();
                     by_full.insert(info.get_fullname().to_owned(), key.to_owned());
-                    let rec = Discovered { name: name.to_owned(), key: key.to_owned(), net: net.to_owned(), addrs: addrs.clone() };
+                    let identity_name = p.get_property_val_str("idn").unwrap_or_default().to_owned();
+                    let rec = Discovered { name: name.to_owned(), identity_name, key: key.to_owned(), net: net.to_owned(), addrs };
                     let d = d.clone();
-                    let (key, name, net) = (key.to_owned(), name.to_owned(), net.to_owned());
-                    handle.spawn(async move {
-                        d.inner.discovered.lock().unwrap().insert(key.clone(), rec);
-                        let ours = d.status().net_id.map(|n| n == net).unwrap_or(false);
-                        if ours {
-                            if let Some(k) = hex::decode(&key).ok().and_then(|v| <[u8; 32]>::try_from(v).ok()) {
-                                d.note_peer(k, name, addrs);
-                            }
-                        }
-                    });
+                    handle.spawn(async move { d.note_discovered(rec) });
                 }
                 ServiceEvent::ServiceRemoved(_, full) => {
                     if let Some(key) = by_full.remove(&full) {
-                        d.inner.discovered.lock().unwrap().remove(&key);
+                        d.forget_discovered(&key);
                     }
                 }
                 _ => {}

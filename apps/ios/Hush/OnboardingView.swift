@@ -1,8 +1,10 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct OnboardingView: View {
     @EnvironmentObject var model: AppModel
     @State private var address = ""
+    @State private var identityName = ""
     @State private var restoring = false
     @State private var phraseInput = ""
     @State private var wroteItDown = false
@@ -21,14 +23,12 @@ struct OnboardingView: View {
                 }
                 .padding()
             }
-            .background(Brand.background)
+            .background { ZStack { Brand.background; MeshWatermark(tint: Brand.accent) }.ignoresSafeArea() }
             .navigationTitle(model.recoveryPhrase == nil ? "Welcome" : "Recovery phrase")
         }
     }
 
     @ViewBuilder private var welcome: some View {
-        Image("AppIconPreview").resizable().scaledToFit().frame(width: 84).clipShape(RoundedRectangle(cornerRadius: 19))
-            .accessibilityHidden(true)
         Text("Copy here. Paste there. Tell no one.").font(.title2.bold())
         Text("Your clipboard and passwords, shared between your own devices. No server, no account.")
             .foregroundStyle(Brand.secondaryText)
@@ -37,7 +37,12 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("This is my first device").font(.headline)
                 Text("Create a new identity. You will get a 24-word recovery phrase.").font(.subheadline).foregroundStyle(Brand.secondaryText)
-                Button("Create identity") { Task { await model.createIdentity() } }.buttonStyle(.borderedProminent)
+                TextField("Identity name, e.g. your name", text: $identityName)
+                    .textFieldStyle(.roundedBorder).textContentType(.name)
+                Text("Your other devices see this name when they join.").font(.caption).foregroundStyle(Brand.secondaryText)
+                Button("Create identity") { Task { await model.createIdentity(name: identityName) } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(identityName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
 
@@ -53,14 +58,21 @@ struct OnboardingView: View {
                     Button {
                         Task { await model.join(addresses: d.addrs) }
                     } label: {
-                        HStack { Image(systemName: "laptopcomputer"); Text(d.name); Spacer(); Image(systemName: "chevron.right").font(.caption) }
+                        HStack {
+                            Image(systemName: "laptopcomputer")
+                            VStack(alignment: .leading) {
+                                Text(d.identityName.isEmpty ? "Unnamed identity" : d.identityName).font(.body.weight(.semibold))
+                                Text("via \(d.name)").font(.caption).foregroundStyle(Brand.secondaryText)
+                            }
+                            Spacer(); Image(systemName: "chevron.right").font(.caption)
+                        }
                     }
                     .buttonStyle(.bordered)
                 }
                 Divider()
                 Text("Or enter an address").font(.subheadline).foregroundStyle(Brand.secondaryText)
                 HStack {
-                    TextField("100.64.0.7:4433", text: $address)
+                    TextField("host:port", text: $address)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.numbersAndPunctuation)
                         .textFieldStyle(.roundedBorder)
                     Button("Join") { Task { await model.join(addresses: [address.trimmingCharacters(in: .whitespaces)]) } }
@@ -75,7 +87,8 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Enter your 24-word recovery phrase").font(.subheadline)
                     TextEditor(text: $phraseInput).frame(height: 90).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Restore identity") { Task { await model.restore(phrase: phraseInput); phraseInput = "" } }
+                    TextField("Identity name", text: $identityName).textFieldStyle(.roundedBorder)
+                    Button("Restore identity") { Task { await model.restore(phrase: phraseInput, name: identityName); phraseInput = "" } }
                         .buttonStyle(.borderedProminent).disabled(phraseInput.split(separator: " ").count < 24)
                     Text("Then import an encrypted backup from Settings to bring your passwords back.")
                         .font(.caption).foregroundStyle(Brand.secondaryText)
@@ -89,8 +102,9 @@ struct RecoveryPhrase: View {
     let phrase: String
     @Binding var confirmed: Bool
     let done: () -> Void
+    @State private var saving = false
     var body: some View {
-        Text("Write these 24 words down and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.")
+        Text("Write these 24 words down or save them to a file, and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.")
             .foregroundStyle(Brand.secondaryText)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), spacing: 10) {
             ForEach(Fmt.numberedWords(phrase), id: \.0) { n, w in
@@ -98,7 +112,10 @@ struct RecoveryPhrase: View {
             }
         }
         .padding().background(Brand.card, in: RoundedRectangle(cornerRadius: 14))
-        Toggle("I have written it down", isOn: $confirmed)
+        Button("Save to file…") { saving = true }
+            .fileExporter(isPresented: $saving, document: PhraseFile(text: Fmt.recoveryFile(phrase)),
+                          contentType: .plainText, defaultFilename: "Hush recovery phrase") { _ in }
+        Toggle("I have written it down or saved it", isOn: $confirmed)
         Button("Continue", action: done).buttonStyle(.borderedProminent).disabled(!confirmed)
     }
 }
@@ -113,5 +130,16 @@ struct JoiningCode: View {
             ProgressView("Waiting for approval…")
         }
         .frame(maxWidth: .infinity).padding(.top, 40)
+    }
+}
+
+/// The recovery phrase as a plain-text document, for the system save sheet.
+struct PhraseFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    let text: String
+    init(text: String) { self.text = text }
+    init(configuration: ReadConfiguration) throws { text = "" }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }

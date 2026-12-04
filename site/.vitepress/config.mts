@@ -7,7 +7,9 @@ const taglinePl = 'Kopiuj tu. Wklej tam. Ani słowa.'
 const sidebar = (p: string, t: Record<string, string>): DefaultTheme.SidebarItem[] => [
   { text: t.how, link: `${p}/guide/` },
   { text: t.start, link: `${p}/guide/getting-started` },
+  { text: t.tour, link: `${p}/guide/tour` },
   { text: t.apps, link: `${p}/guide/apps` },
+  { text: t.shots, link: `${p}/guide/screenshots` },
   { text: t.identity, link: `${p}/guide/identity` },
   { text: t.clipboard, link: `${p}/guide/clipboard` },
   { text: t.passwords, link: `${p}/guide/passwords` },
@@ -50,7 +52,7 @@ export default defineConfig({
         ],
         sidebar: {
           '/guide/': sidebar('', {
-            how: 'How it works', start: 'Getting started', apps: 'Apps', identity: 'Identity and devices', clipboard: 'Clipboard',
+            how: 'How it works', start: 'Getting started', tour: 'A tour of Hush', apps: 'Apps', shots: 'Screenshots', identity: 'Identity and devices', clipboard: 'Clipboard',
             passwords: 'Passwords', security: 'Security',
           }),
         },
@@ -68,7 +70,7 @@ export default defineConfig({
         ],
         sidebar: {
           '/pl/guide/': sidebar('/pl', {
-            how: 'Jak to działa', start: 'Pierwsze kroki', apps: 'Aplikacje', identity: 'Tożsamość i urządzenia', clipboard: 'Schowek',
+            how: 'Jak to działa', start: 'Pierwsze kroki', tour: 'Wycieczka po Hush', apps: 'Aplikacje', shots: 'Zrzuty ekranu', identity: 'Tożsamość i urządzenia', clipboard: 'Schowek',
             passwords: 'Hasła', security: 'Bezpieczeństwo',
           }),
         },

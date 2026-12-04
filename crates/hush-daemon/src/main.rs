@@ -62,7 +62,7 @@ async fn main() {
 
     let mut cfg = Config::new(&data_dir, keystore);
     cfg.profile = profile;
-    cfg.device_name = arg(&args, "--name").unwrap_or_else(|| std::env::var("HOSTNAME").or_else(|_| std::env::var("HOST")).unwrap_or_else(|_| "device".into()));
+    cfg.device_name = arg(&args, "--name").unwrap_or_else(system_device_name);
     cfg.listen = arg(&args, "--listen").map(|a| a.parse().expect("--listen expects ADDR:PORT")).unwrap_or_else(|| "0.0.0.0:4433".parse().unwrap());
     cfg.mdns = !args.iter().any(|a| a == "--no-mdns");
     cfg.clipboard = !args.iter().any(|a| a == "--no-clipboard");
@@ -82,4 +82,21 @@ async fn main() {
         r = ipc::serve(d, &sock) => { if let Err(e) = r { eprintln!("hushd: control socket: {e}"); std::process::exit(1); } }
         _ = tokio::signal::ctrl_c() => { let _ = std::fs::remove_file(&sock); }
     }
+}
+
+/// The name the user gave this machine ("Michał's MacBook Pro"), falling back to the host name.
+fn system_device_name() -> String {
+    let run = |cmd: &str, args: &[&str]| {
+        std::process::Command::new(cmd).args(args).output().ok().filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).filter(|s| !s.is_empty())
+    };
+    let pick = if cfg!(target_os = "macos") {
+        run("/usr/sbin/scutil", &["--get", "ComputerName"])
+    } else if cfg!(windows) {
+        std::env::var("COMPUTERNAME").ok()
+    } else {
+        // systemd's "pretty" name if set, else the host name.
+        run("hostnamectl", &["--pretty"]).or_else(|| std::fs::read_to_string("/etc/hostname").ok().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()))
+    };
+    pick.or_else(|| std::env::var("HOSTNAME").ok()).or_else(|| std::env::var("HOST").ok()).unwrap_or_else(|| "device".into())
 }

@@ -9,6 +9,9 @@ hero:
       text: Jak to działa
       link: /pl/guide/
     - theme: alt
+      text: Zobacz wycieczkę
+      link: /pl/guide/tour
+    - theme: alt
       text: GitHub
       link: https://github.com/emdzej/hush
 features:

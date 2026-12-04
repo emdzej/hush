@@ -334,7 +334,7 @@ struct PopupView: View {
                     }
                 }
             }
-            .onChange(of: model.selected) { i in withAnimation(.none) { proxy.scrollTo(i) } }
+            .onChange(of: model.selected) { _, i in withAnimation(.none) { proxy.scrollTo(i) } }
         }
     }
 
@@ -467,7 +467,7 @@ struct SearchField: NSViewRepresentable {
     final class FocusingField: NSTextField {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            DispatchQueue.main.async { [weak self] in self.map { $0.window?.makeFirstResponder($0) } }
+            DispatchQueue.main.async { [weak self] in if let f = self { f.window?.makeFirstResponder(f) } }
         }
     }
 }

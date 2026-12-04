@@ -9,6 +9,9 @@ hero:
       text: How it works
       link: /guide/
     - theme: alt
+      text: Take the tour
+      link: /guide/tour
+    - theme: alt
       text: GitHub
       link: https://github.com/emdzej/hush
 features:

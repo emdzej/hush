@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Palette from the icon and site: navy, indigo, cream and one amber accent. Light and dark.
+/// Brand accent only. Backgrounds, cards and text use the system styles, so the app looks like iOS.
 enum Brand {
     static let navy = Color(hex: 0x070b1f)
     static let navySoft = Color(hex: 0x0d1330)
@@ -11,9 +11,9 @@ enum Brand {
 
     /// Links, buttons and highlights: indigo on light, amber on dark.
     static let accent = Color.dynamic(light: 0x3a3fa0, dark: 0xf6a935)
-    static let background = Color.dynamic(light: 0xfaf7f2, dark: 0x070b1f)
-    static let card = Color.dynamic(light: 0xffffff, dark: 0x0d1330)
-    static let secondaryText = Color.dynamic(light: 0x4a4f8a, dark: 0xb8bde6)
+    static let background = Color(.systemGroupedBackground)
+    static let card = Color(.secondarySystemGroupedBackground)
+    static let secondaryText = Color.secondary
 }
 
 extension Color {
@@ -33,7 +33,6 @@ struct Card<Content: View>: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Brand.card, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Brand.deepIndigo.opacity(0.25)))
     }
 }
 

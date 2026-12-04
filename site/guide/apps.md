@@ -56,7 +56,13 @@ A SwiftUI app with the Rust engine embedded, a keyboard extension for clips and 
 
 **What has been verified:** the app builds and runs in the iOS Simulator, discovered a Mac by mDNS, joined it with matching codes after approval, synced passwords and fetched an image clip on demand over the encrypted connection. The database is encrypted and lives in the shared App Group container.
 
-**What has not:** the keyboard and AutoFill extensions are built and embedded, but have only been exercised through their read path, not enabled and used inside other apps. Taps such as copy, add, import and export are written but were driven in the simulator with debug launch arguments rather than by hand. There has been no run on a real device or on iPad. Sharing the vault with the extensions needs a development team in Xcode.
+**The Hush keyboard works inside another app.** In the Simulator, with the keyboard added in Settings and chosen in Safari, the clips from the Mac appeared as chips and tapping one inserted exactly that text into a web page's text field. It works without "Allow Full Access", stays at about 28 MB (the limit on devices is around 48 MB) and opens no network connections: it only reads the shared database.
+
+<div class="shots phones">
+<figure><img src="/screens/ios-keyboard.png" alt="The Hush keyboard in Safari with recent clips as chips and the chosen text inserted" /><figcaption>The Hush keyboard in Safari: tap a chip to insert it. (The first line of each chip renders slightly blurred, a known cosmetic bug.)</figcaption></figure>
+</div>
+
+**What has not:** the **AutoFill provider has never run**. The Simulator never offered Hush as an AutoFill source, so the fill path, the Face ID check and the suggestion bar are untested; whether that is a Simulator limit or something left to fix needs a real device. Testing did find one real bug: the AutoFill permission was on the app and not on the extension, so iOS could never have listed Hush as a provider. That is fixed. Taps such as copy, add, import and export were driven in the simulator with debug launch arguments rather than by hand. There has been no run on a real device or on iPad. Sharing the vault with the extensions needs a development team in Xcode.
 
 ## Linux
 
