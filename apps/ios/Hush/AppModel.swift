@@ -10,6 +10,7 @@ struct Snapshot {
     var discovered: [DiscoveredInfo] = []
     var clips: [ClipInfo] = []
     var entries: [EntrySummary] = []
+    var advertisement: Advertisement?
 }
 
 /// Owns the Rust engine and mirrors its state for SwiftUI. Every engine call can block (network, disk),
@@ -31,6 +32,8 @@ final class AppModel: ObservableObject {
     private var poller: Task<Void, Never>?
     private let queue = DispatchQueue(label: "app.hush.engine", qos: .userInitiated)
     private var lastIdentitySync = ""
+    /// Bonjour browse and advertise; the engine's own mDNS is off on iOS (see BonjourDiscovery).
+    private var bonjour: BonjourDiscovery?
 
     // MARK: lifecycle
 
@@ -41,8 +44,9 @@ final class AppModel: ObservableObject {
         let name = UIDevice.current.name
         Task {
             do {
-                let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: true) }
+                let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: false) }
                 hush = h
+                startBonjour()
                 poll()
             } catch { failure = describe(error) }
         }
@@ -53,8 +57,24 @@ final class AppModel: ObservableObject {
     func stop() {
         poller?.cancel()
         poller = nil
+        bonjour?.stop()
+        bonjour = nil
         hush?.shutdown()
         hush = nil
+    }
+
+    private func startBonjour() {
+        let b = BonjourDiscovery(
+            onFound: { [weak self] f in
+                Task { @MainActor in
+                    _ = try? await self?.engine { $0.noteDiscovered(name: f.txt.name, key: f.txt.key, net: f.txt.net, identityName: f.txt.identityName, addrs: f.addrs) }
+                }
+            },
+            onLost: { [weak self] key in
+                Task { @MainActor in _ = try? await self?.engine { $0.forgetDiscovered(key: key) } }
+            })
+        bonjour = b
+        b.start()
     }
 
     private func poll() {
@@ -94,6 +114,7 @@ final class AppModel: ObservableObject {
         let snap: Snapshot? = try? await run {
             let st = h.status()
             var s = Snapshot(status: st)
+            s.advertisement = h.advertisement()
             s.discovered = h.discovered()
             if st.initialized {
                 s.devices = (try? h.devices()) ?? []
@@ -104,6 +125,8 @@ final class AppModel: ObservableObject {
             return s
         }
         guard let s = snap else { return }
+        // Advertise once the port is known; re-advertises when the net id changes after joining.
+        if let ad = s.advertisement { bonjour?.advertise(ad) }
         status = s.status
         devices = s.devices
         pending = s.pending

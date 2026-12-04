@@ -156,6 +156,7 @@ targets:
     sources:
       - path: HushTests
       - path: Shared/Formatting.swift
+      - path: Hush/BonjourRecord.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.tests

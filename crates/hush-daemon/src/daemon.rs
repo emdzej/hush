@@ -600,6 +600,27 @@ impl Daemon {
         self.inner.discovered.lock().unwrap().values().cloned().collect()
     }
 
+    /// Record a device seen on the network, by our own mDNS browser or by the platform's (Bonjour on
+    /// iOS). Devices in our network are also remembered as peers so they get dialled. Our own
+    /// advertisement is ignored.
+    pub fn note_discovered(&self, rec: Discovered) {
+        if rec.key == hex::encode(self.device_key()) {
+            return;
+        }
+        let ours = self.status().net_id.is_some_and(|n| n == rec.net);
+        let peer = ours.then(|| hex::decode(&rec.key).ok().and_then(|v| PublicKey::try_from(v).ok())).flatten();
+        let (name, addrs) = (rec.name.clone(), rec.addrs.clone());
+        self.inner.discovered.lock().unwrap().insert(rec.key.clone(), rec);
+        if let Some(k) = peer {
+            self.note_peer(k, name, addrs);
+        }
+    }
+
+    /// A device stopped advertising.
+    pub fn forget_discovered(&self, key: &str) {
+        self.inner.discovered.lock().unwrap().remove(key);
+    }
+
     // ---- vault -----------------------------------------------------------
 
     /// The key new entries are sealed with (newest epoch).
