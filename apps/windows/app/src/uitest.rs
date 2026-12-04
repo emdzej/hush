@@ -171,6 +171,17 @@ fn shot(r: &mut Report, name: &str) {
                 let content = capture::has_content(&px);
                 let saved = capture::save_png(h, &r.out.join(format!("{name}.png"))).is_ok();
                 r.check(&format!("screenshot {name}"), content && saved, format!("{w}x{ht}, non-blank: {content}"));
+                // The same rectangle as it is on the screen, to tell rendering from a PrintWindow artefact.
+                if let Ok((sw, sh, spx)) = capture::screen_rgba(h) {
+                    let _ = capture::write_png(&r.out.join(format!("{name}-screen.png")), sw, sh, &spx);
+                }
+                if let Some(((sw, sh), scale, (cw, ch))) = ui_call(|m| m.t_sizes()) {
+                    r.check(
+                        &format!("{name}: Slint's window size matches the client area"),
+                        sw as i32 == cw && sh as i32 == ch,
+                        format!("slint {sw}x{sh} @ {scale}, client {cw}x{ch}"),
+                    );
+                }
             }
             Err(e) => {
                 r.check(&format!("screenshot {name}"), false, e);

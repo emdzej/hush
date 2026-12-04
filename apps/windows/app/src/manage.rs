@@ -1321,6 +1321,16 @@ impl Manage {
         }
     }
 
+    /// (Slint's window size in physical px, its scale factor, the native client area in px).
+    pub fn t_sizes(&self) -> ((u32, u32), f32, (i32, i32)) {
+        let s = self.win.window().size();
+        let mut rc: windows_sys::Win32::Foundation::RECT = unsafe { std::mem::zeroed() };
+        if let Some(h) = self.hwnd() {
+            unsafe { GetClientRect(h, &mut rc) };
+        }
+        ((s.width, s.height), self.win.window().scale_factor(), (rc.right - rc.left, rc.bottom - rc.top))
+    }
+
     /// What the window currently shows. Passwords appear only masked (or revealed, when asked for).
     pub fn t_state(&self) -> UiState {
         let w = &self.win;
