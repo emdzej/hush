@@ -1,0 +1,51 @@
+import AppKit
+import AuthenticationServices
+import HushKit
+
+/// Hush's side of the system password features: AutoFill suggestions and Apple Passwords' export.
+@MainActor
+enum SystemPasswords {
+    private static var lastSync = ""
+
+    /// Tell macOS which logins Hush can fill (user names and sites only, never passwords), so Safari and other apps
+    /// can suggest them. Runs when the list changes; a no-op until Hush is turned on in AutoFill settings.
+    static func syncIdentities(_ entries: [EntrySummary]) {
+        let key = entries.map { $0.id + $0.url + $0.username }.joined(separator: "|")
+        guard key != lastSync else { return }
+        lastSync = key
+        let store = ASCredentialIdentityStore.shared
+        store.getState { state in
+            guard state.isEnabled else { return }
+            let ids = entries.compactMap { e -> ASPasswordCredentialIdentity? in
+                let host = ContextFilter.host(e.url)
+                guard !host.isEmpty, !e.username.isEmpty else { return nil }
+                return ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: host, type: .domain),
+                                                    user: e.username, recordIdentifier: e.id)
+            }
+            store.replaceCredentialIdentities(ids) { _, _ in }
+        }
+    }
+
+    /// Apple Passwords' "Export Data to Another App" opened Hush with a one-time token: fetch the logins and add them.
+    static func importFromPasswords(_ activity: NSUserActivity, model: AppModel) async {
+        guard let token = activity.userInfo?["ASCredentialImportToken"] as? UUID else { return }
+        guard #available(macOS 26.0, *) else { model.show("Importing from Passwords needs macOS 26.", error: true); return }
+        guard model.status?.initialized == true else {
+            model.show("Create or join an identity first, then export from Passwords again.", error: true); return
+        }
+        do {
+            let export = try await ASCredentialImportManager().importCredentials(token: token)
+            let (logins, skipped) = CredentialExchange.logins(from: export)
+            for l in logins {
+                _ = try await model.client.vaultAdd(EntryInput(title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes))
+            }
+            var text = "Imported \(logins.count) login\(logins.count == 1 ? "" : "s") from \(export.exporterDisplayName)"
+            if skipped > 0 { text += "; skipped \(skipped) item\(skipped == 1 ? "" : "s") Hush does not store (such as passkeys or cards)" }
+            model.section = .passwords
+            model.show(text)
+            await model.refresh()
+        } catch {
+            model.show("Import from Passwords failed: \(error.localizedDescription)", error: true)
+        }
+    }
+}

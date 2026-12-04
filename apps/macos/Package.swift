@@ -4,7 +4,11 @@ import PackageDescription
 let package = Package(
     name: "HushMac",
     platforms: [.macOS(.v14)],
-    products: [.executable(name: "HushMac", targets: ["HushMac"])],
+    products: [
+        .executable(name: "HushMac", targets: ["HushMac"]),
+        // Linked by the Xcode project (apps/macos/project.yml): the app bundle and its extensions.
+        .library(name: "HushKit", targets: ["HushKit"]),
+    ],
     targets: [
         // Everything that can be tested without a window server: models, IPC client, geometry, filtering.
         .target(name: "HushKit"),
