@@ -82,3 +82,4 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - Windows UI: Slint (chosen) vs WinUI 3, revisit after the popup spike.
 - Names: `hush`/`hushd` on GitHub, crates.io, Homebrew; domain.
 - Mockup feedback (popup density, Enter behaviour in picker, groups/tags, main window for editing) still to be settled.
+- TLS crypto provider: `ring` (pure Rust, easy on mobile) has no post-quantum key exchange; `aws-lc-rs` does but needs a C toolchain on every platform. Vault data is long-lived, so decide before 1.0.

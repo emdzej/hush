@@ -653,10 +653,13 @@ dependencies = [
 name = "hush-net"
 version = "0.1.0"
 dependencies = [
+ "ciborium",
  "hush-core",
  "quinn",
  "rcgen",
  "rustls",
+ "serde",
+ "thiserror",
  "tokio",
  "x509-parser",
 ]
