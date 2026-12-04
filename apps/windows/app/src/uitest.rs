@@ -785,9 +785,17 @@ fn pickers_with_the_window_open(r: &mut Report, env: &Env) {
     r.check("...the keyboard hook is installed", hooked, "");
     pause(300);
     r.check("...and the picker did not take focus from it", util::foreground() == main, fg_desc());
+    r.info("keys before Esc", crate::input::diag());
     typing::tap_as_user(VK_ESCAPE);
     let closed = wait_until(4_000, || !visible());
-    let detail = format!("visible {}, hook {}, query {:?}, {}", visible(), crate::input::hook_installed(), sh.query.lock().unwrap(), fg_desc());
+    let detail = format!(
+        "visible {}, hook {}, query {:?}, {}; {}",
+        visible(),
+        crate::input::hook_installed(),
+        sh.query.lock().unwrap(),
+        fg_desc(),
+        crate::input::diag()
+    );
     r.check("Esc closes the picker", closed, detail);
     if !closed {
         // Diagnostic only: does a second Esc close it (a timing race), or is Esc not reaching the hook at all?
