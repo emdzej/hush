@@ -43,6 +43,9 @@ pub struct ClipMeta {
     /// File name, for file clips.
     #[serde(default)]
     pub name: Option<String>,
+    /// Sent as a secret: no preview, short lifetime.
+    #[serde(default)]
+    pub secret: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,6 +100,9 @@ impl Store {
         // A wrong key surfaces on first read.
         db.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0))
             .map_err(|_| Error::BadKey)?;
+        // WAL and a busy timeout let a second process (an iOS extension) read while the app writes.
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
         db.execute_batch(SCHEMA)?;
         Ok(Self { db })
     }
@@ -285,6 +291,7 @@ mod tests {
             hash: Sha256::digest(content).into(),
             snippet: None,
             name: None,
+            secret: false,
         }
     }
 

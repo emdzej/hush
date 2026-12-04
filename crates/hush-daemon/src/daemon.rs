@@ -142,6 +142,8 @@ pub struct Status {
     pub pending_joins: usize,
     /// This device has been removed from its network by another device.
     pub revoked: bool,
+    /// Local copies are not being recorded.
+    pub paused: bool,
     pub key_epoch: Option<u32>,
 }
 
@@ -162,6 +164,7 @@ pub struct ClipSummary {
     pub mime: String,
     pub size: u64,
     pub name: Option<String>,
+    pub secret: bool,
     pub snippet: Option<String>,
     pub cached: bool,
     pub pinned: bool,
@@ -276,6 +279,15 @@ impl Daemon {
         self.inner.closed.load(std::sync::atomic::Ordering::Relaxed)
     }
 
+    /// While paused, local copies are not recorded or announced.
+    pub fn set_paused(&self, paused: bool) {
+        self.inner.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn paused(&self) -> bool {
+        self.inner.paused.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn local_addr(&self) -> Result<SocketAddr> {
         Ok(self.inner.node.local_addr()?)
     }
@@ -301,6 +313,7 @@ impl Daemon {
             joining_code: self.inner.joining.lock().unwrap().clone(),
             pending_joins: self.inner.pending.lock().unwrap().len(),
             revoked: self.inner.revoked.read().unwrap().contains(&self.device_key()),
+            paused: self.inner.paused.load(std::sync::atomic::Ordering::Relaxed),
             key_epoch: self.inner.vault_keys.read().unwrap().keys().next_back().copied(),
         }
     }
@@ -745,6 +758,7 @@ impl Daemon {
             hash: Sha256::digest(content).into(),
             snippet,
             name,
+            secret: concealed,
         };
         {
             let s = self.inner.store.lock().unwrap();
@@ -772,6 +786,7 @@ impl Daemon {
                     mime: meta.mime,
                     size: meta.size,
                     name: meta.name,
+                    secret: meta.secret,
                     snippet: meta.snippet,
                     cached,
                     pinned,

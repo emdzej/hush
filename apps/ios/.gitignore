@@ -1,0 +1,6 @@
+Hush.xcodeproj/
+Generated/
+HushFFI.xcframework/
+build/
+DerivedData/
+*.xcuserstate

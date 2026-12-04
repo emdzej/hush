@@ -1,0 +1,55 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct BackupFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+    var data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+
+struct SettingsView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var askExport = false
+    @State private var passphrase = ""
+    @State private var exportDoc: BackupFile?
+    @State private var exporting = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Network") {
+                    LabeledContent("Devices", value: "\(model.status?.devices ?? 0)")
+                    LabeledContent("Connected", value: "\(model.status?.connected ?? 0)")
+                    if let n = model.status?.netId { LabeledContent("Network id", value: n) }
+                    if let e = model.status?.keyEpoch { LabeledContent("Key epoch", value: "\(e)") }
+                }
+                Section {
+                    Toggle("Pause sending", isOn: Binding(get: { model.status?.paused ?? false }, set: { v in Task { await model.setPaused(v) } }))
+                } footer: { Text("iOS does not let apps watch the clipboard in the background, so Hush only sends when you tap the send button. Use the Hush keyboard to paste clips from your other devices.") }
+                Section("Backup") {
+                    Button("Export passwords (encrypted)…") { askExport = true }
+                } footer: { Text("A backup plus your 24-word recovery phrase restores everything if you lose every device.") }
+                Section("AutoFill and keyboard") {
+                    Text("Settings → General → AutoFill & Passwords → turn on Hush.\nSettings → General → Keyboard → Keyboards → add Hush Clips.")
+                        .font(.footnote).foregroundStyle(Brand.secondaryText)
+                }
+                Section("About") {
+                    LabeledContent("Device", value: model.status?.deviceName ?? "")
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                }
+            }
+            .navigationTitle("Settings")
+            .alert("Passphrase for the backup", isPresented: $askExport) {
+                SecureField("Passphrase", text: $passphrase)
+                Button("Export") {
+                    let p = passphrase; passphrase = ""
+                    Task { if let d = await model.exportEncrypted(passphrase: p) { exportDoc = BackupFile(data: d); exporting = true } }
+                }
+                Button("Cancel", role: .cancel) { passphrase = "" }
+            } message: { Text("You will need it to import the backup. It cannot be recovered.") }
+            .fileExporter(isPresented: $exporting, document: exportDoc, contentType: .data, defaultFilename: "hush-backup.hush") { _ in exportDoc = nil }
+        }
+    }
+}

@@ -1,0 +1,247 @@
+import SwiftUI
+import UIKit
+
+extension DeviceInfo: Identifiable { var id: String { key } }
+extension PendingInfo: Identifiable { var id: String { code } }
+extension DiscoveredInfo: Identifiable { var id: String { key } }
+extension ClipInfo: Identifiable {}
+extension EntrySummary: Identifiable {}
+
+/// Everything the UI shows, fetched together so a screen never mixes two moments in time.
+struct Snapshot {
+    var status: StatusInfo
+    var devices: [DeviceInfo] = []
+    var pending: [PendingInfo] = []
+    var discovered: [DiscoveredInfo] = []
+    var clips: [ClipInfo] = []
+    var entries: [EntrySummary] = []
+}
+
+/// Owns the Rust engine and mirrors its state for SwiftUI. Every engine call can block (network, disk),
+/// so they all run on one background queue and never on the main thread.
+@MainActor
+final class AppModel: ObservableObject {
+    @Published private(set) var status: StatusInfo?
+    @Published private(set) var devices: [DeviceInfo] = []
+    @Published private(set) var pending: [PendingInfo] = []
+    @Published private(set) var discovered: [DiscoveredInfo] = []
+    @Published private(set) var clips: [ClipInfo] = []
+    @Published private(set) var entries: [EntrySummary] = []
+    /// Shown once after creating an identity, then dropped from memory.
+    @Published var recoveryPhrase: String?
+    @Published var message: String?
+    @Published var failure: String?
+
+    private var hush: Hush?
+    private var poller: Task<Void, Never>?
+    private let queue = DispatchQueue(label: "app.hush.engine", qos: .userInitiated)
+    private var lastIdentitySync = ""
+
+    // MARK: lifecycle
+
+    func start() {
+        guard hush == nil else { return }
+        let dir = HushShared.dataDir.path
+        let group = HushShared.keychainGroup
+        let name = UIDevice.current.name
+        Task {
+            do {
+                let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: true) }
+                hush = h
+                poll()
+            } catch { failure = describe(error) }
+        }
+    }
+
+    /// Stop networking and release the database. Called when the app goes to the background: iOS kills
+    /// apps that are suspended while holding a lock on a database in a shared container.
+    func stop() {
+        poller?.cancel()
+        poller = nil
+        hush?.shutdown()
+        hush = nil
+    }
+
+    private func poll() {
+        poller?.cancel()
+        poller = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                try? await Task.sleep(for: .seconds(1.5))
+            }
+        }
+    }
+
+    // MARK: engine access
+
+    private func run<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { cont in
+            queue.async { cont.resume(with: Result { try work() }) }
+        }
+    }
+
+    private func engine<T: Sendable>(_ work: @escaping @Sendable (Hush) throws -> T) async throws -> T {
+        guard let h = hush else { throw HushError.Failed(message: "The engine is not running") }
+        return try await run { try work(h) }
+    }
+
+    func describe(_ e: Error) -> String {
+        if case let HushError.Failed(message) = e { return message }
+        return e.localizedDescription
+    }
+
+    private func attempt(_ work: () async throws -> Void) async {
+        do { try await work() } catch { failure = describe(error) }
+    }
+
+    func refresh() async {
+        guard let h = hush else { return }
+        let snap: Snapshot? = try? await run {
+            let st = h.status()
+            var s = Snapshot(status: st)
+            s.discovered = h.discovered()
+            if st.initialized {
+                s.devices = (try? h.devices()) ?? []
+                s.pending = h.pending()
+                s.clips = (try? h.clipList(limit: 100)) ?? []
+                s.entries = (try? h.vaultList()) ?? []
+            }
+            return s
+        }
+        guard let s = snap else { return }
+        status = s.status
+        devices = s.devices
+        pending = s.pending
+        discovered = s.discovered
+        clips = s.clips
+        if entries.map(\.id) != s.entries.map(\.id) || entries.map(\.title) != s.entries.map(\.title) { entries = s.entries }
+        syncAutoFillIdentities()
+    }
+
+    // MARK: identity and joining
+
+    func createIdentity() async {
+        await attempt { recoveryPhrase = try await engine { try $0.`init`() } }
+        await refresh()
+    }
+
+    func restore(phrase: String) async {
+        await attempt { try await engine { try $0.restore(phrase: phrase) } }
+        await refresh()
+    }
+
+    /// Returns the code to compare with the other device's screen.
+    func join(addresses: [String]) async {
+        await attempt { _ = try await engine { try $0.joinStart(addrs: addresses) } }
+        await refresh()
+    }
+
+    func approve(_ p: PendingInfo) async {
+        await attempt { try await engine { try $0.approve(code: p.code) } }
+        await refresh()
+    }
+
+    func deny(_ p: PendingInfo) async {
+        await attempt { try await engine { try $0.deny(code: p.code) } }
+        await refresh()
+    }
+
+    func remove(_ d: DeviceInfo) async {
+        await attempt { try await engine { try $0.removeDevice(key: d.key) } ; message = "\(d.name) removed" }
+        await refresh()
+    }
+
+    // MARK: clips
+
+    /// Fetch (if needed) and put the clip on the pasteboard, or hand back a file to share.
+    func copy(_ c: ClipInfo) async -> URL? {
+        do {
+            let data = try await engine { try Data($0.clipContent(id: c.id)) }
+            if c.mime.hasPrefix("text/"), let s = String(data: data, encoding: .utf8) {
+                UIPasteboard.general.string = s
+                message = "Copied"
+            } else if c.mime.hasPrefix("image/"), let img = UIImage(data: data) {
+                UIPasteboard.general.image = img
+                message = "Image copied"
+            } else {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent(c.name ?? "clip-\(c.id.prefix(6))")
+                try data.write(to: url)
+                return url
+            }
+        } catch { failure = describe(error) }
+        return nil
+    }
+
+    func image(for c: ClipInfo) async -> UIImage? {
+        guard c.cached else { return nil }
+        return try? await engine { UIImage(data: Data(try $0.clipContent(id: c.id))) }
+    }
+
+    func sendPasteboard() async {
+        let pb = UIPasteboard.general
+        await attempt {
+            if pb.hasImages, let png = pb.image?.pngData() {
+                _ = try await engine { try $0.clipSend(data: [UInt8](png), mime: "image/png", name: "Image.png", concealed: false) }
+            } else if let s = pb.string, !s.isEmpty {
+                _ = try await engine { try $0.clipSend(data: [UInt8](s.utf8), mime: "text/plain", name: nil, concealed: false) }
+            } else {
+                throw HushError.Failed(message: "The pasteboard is empty")
+            }
+            message = "Sent to your other devices"
+        }
+        await refresh()
+    }
+
+    func pin(_ c: ClipInfo) async {
+        await attempt { try await engine { try $0.clipPin(id: c.id, pinned: !c.pinned) } }
+        await refresh()
+    }
+
+    // MARK: passwords
+
+    func detail(_ id: String) async -> EntryDetail? {
+        do { return try await engine { try $0.vaultGet(id: id) } } catch { failure = describe(error); return nil }
+    }
+
+    func save(id: String?, title: String, url: String, username: String, password: String, notes: String) async {
+        await attempt { _ = try await engine { try $0.vaultPut(id: id, title: title, url: url, username: username, password: password, notes: notes) } }
+        await refresh()
+    }
+
+    func delete(_ e: EntrySummary) async {
+        await attempt { try await engine { try $0.vaultDelete(id: e.id) } }
+        await refresh()
+    }
+
+    func importCSV(_ data: Data) async {
+        await attempt {
+            let n = try await engine { try $0.importCsv(data: [UInt8](data)) }
+            message = "Imported \(n) passwords. Delete the CSV file now: it holds them in plain text."
+        }
+        await refresh()
+    }
+
+    func exportEncrypted(passphrase: String) async -> Data? {
+        do { return try await engine { Data(try $0.exportEncrypted(passphrase: passphrase)) } } catch { failure = describe(error); return nil }
+    }
+
+    func setPaused(_ p: Bool) async {
+        await attempt { try await engine { $0.setPaused(paused: p) } }
+        await refresh()
+    }
+
+    /// Copy a secret that clears itself: expires from the pasteboard after 30 s and never goes to other devices.
+    func copySecret(_ s: String) {
+        UIPasteboard.general.setItems([["public.utf8-plain-text": s]], options: [.expirationDate: Date().addingTimeInterval(30), .localOnly: true])
+        message = "Copied. Clears in 30 seconds."
+    }
+
+    // MARK: system AutoFill suggestions
+
+    private func syncAutoFillIdentities() {
+        let key = entries.map { $0.id + $0.url + $0.username }.joined(separator: "|")
+        guard key != lastIdentitySync else { return }
+        lastIdentitySync = key
+        IdentitySync.replace(with: entries)
+    }
+}

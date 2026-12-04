@@ -1,0 +1,42 @@
+import Foundation
+import Security
+
+/// Where the app and its extensions agree to keep their state.
+enum HushShared {
+    static let appGroup = "group.app.hush"
+
+    /// App Group container (shared with the extensions), falling back to Application Support when the
+    /// App Group entitlement is unavailable (unsigned builds); extensions then cannot see the data.
+    static var dataDir: URL {
+        let fm = FileManager.default
+        let base = fm.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+            ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("Hush", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// The shared Keychain access group, or nil if this build cannot use one. With the entitlement
+    /// `$(AppIdentifierPrefix)app.hush.shared` listed first, the process's *default* group is that group,
+    /// so we add a throwaway item and read back which group it landed in.
+    static let keychainGroup: String? = {
+        let base: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "app.hush.probe",
+            kSecAttrAccount as String: "probe",
+        ]
+        SecItemDelete(base as CFDictionary)
+        var add = base
+        add[kSecValueData as String] = Data([0])
+        add[kSecReturnAttributes as String] = true
+        var result: CFTypeRef?
+        let status = SecItemAdd(add as CFDictionary, &result)
+        defer { SecItemDelete(base as CFDictionary) }
+        guard status == errSecSuccess,
+              let attrs = result as? [String: Any],
+              let group = attrs[kSecAttrAccessGroup as String] as? String,
+              group.hasSuffix("app.hush.shared")
+        else { return nil }
+        return group
+    }()
+}

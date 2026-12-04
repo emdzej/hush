@@ -9,7 +9,9 @@
 //!   TODO: Windows `ExcludeClipboardContentFromMonitorProcessing`, Android sensitive-content flag.
 
 use crate::daemon::Daemon;
+#[allow(unused_imports)]
 use std::sync::atomic::Ordering;
+#[allow(unused_imports)]
 use std::time::Duration;
 
 pub fn mime_for_name(name: &str) -> &'static str {
@@ -175,7 +177,7 @@ pub fn set_content(mime: &str, bytes: &[u8]) -> Result<(), String> {
     mac::write(mime, bytes)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
 mod other {
     use sha2::{Digest, Sha256};
     use std::sync::Mutex;
@@ -186,7 +188,7 @@ mod other {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
 pub fn spawn(d: Daemon) {
     use other::*;
     let handle = tokio::runtime::Handle::current();
@@ -220,7 +222,7 @@ pub fn spawn(d: Daemon) {
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
 pub fn set_content(mime: &str, bytes: &[u8]) -> Result<(), String> {
     if !mime.starts_with("text/") {
         return Err(format!("cannot put {mime} on the clipboard on this platform yet; save it with `hush paste -o FILE`"));
@@ -229,6 +231,16 @@ pub fn set_content(mime: &str, bytes: &[u8]) -> Result<(), String> {
     let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     *other::LAST.lock().unwrap() = Some(other::hash(&text));
     cb.set_text(text).map_err(|e| e.to_string())
+}
+
+/// iOS and Android have no background clipboard access: the app reads and writes the pasteboard itself,
+/// on the user's action, and talks to the engine through its API.
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub fn spawn(_d: Daemon) {}
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub fn set_content(_mime: &str, _bytes: &[u8]) -> Result<(), String> {
+    Err("the app writes to the pasteboard itself on this platform".into())
 }
 
 #[cfg(test)]

@@ -1,0 +1,50 @@
+import SwiftUI
+
+struct RootView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Group {
+            if let s = model.status {
+                if s.initialized { MainTabs() } else { OnboardingView() }
+            } else {
+                ProgressView("Starting…").frame(maxWidth: .infinity, maxHeight: .infinity).background(Brand.background)
+            }
+        }
+        .alert("Hush", isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(model.failure ?? "") }
+        .overlay(alignment: .bottom) { Toast() }
+    }
+}
+
+struct Toast: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        if let m = model.message {
+            Text(m)
+                .font(.footnote.weight(.medium))
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(.thinMaterial, in: Capsule())
+                .padding(.bottom, 70)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: m) {
+                    try? await Task.sleep(for: .seconds(2.5))
+                    withAnimation { if model.message == m { model.message = nil } }
+                }
+        }
+    }
+}
+
+struct MainTabs: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        TabView {
+            ClipsView().tabItem { Label("Clips", systemImage: "doc.on.clipboard") }
+            PasswordsView().tabItem { Label("Passwords", systemImage: "key") }
+            DevicesView().tabItem { Label("Devices", systemImage: "laptopcomputer.and.iphone") }
+                .badge(model.pending.count)
+            SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+    }
+}

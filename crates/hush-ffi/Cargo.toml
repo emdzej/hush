@@ -1,0 +1,29 @@
+[package]
+name = "hush-ffi"
+description = "UniFFI bindings over the Hush engine, for the iOS (and later Android) apps"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lib]
+name = "hush_ffi"
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+ciborium.workspace = true
+hex = "0.4"
+hush-core = { path = "../hush-core" }
+hush-daemon = { path = "../hush-daemon" }
+hush-keystore = { path = "../hush-keystore" }
+hush-store = { path = "../hush-store" }
+hush-vault = { path = "../hush-vault" }
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "time", "net", "sync"] }
+uniffi = { version = "0.29", features = ["cli"] }
+
+[dev-dependencies]
+tempfile = "3"

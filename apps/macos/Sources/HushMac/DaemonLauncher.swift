@@ -1,0 +1,44 @@
+import Foundation
+import HushKit
+
+/// Makes sure hushd is there. The app is a thin client; the daemon does the work and keeps running without it.
+enum DaemonLauncher {
+    static func locate() -> URL? {
+        let fm = FileManager.default
+        var dirs: [URL] = []
+        if let exe = Bundle.main.executableURL { dirs.append(exe.deletingLastPathComponent()) }
+        if let res = Bundle.main.resourceURL { dirs.append(res) }
+        for p in (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":") { dirs.append(URL(fileURLWithPath: String(p))) }
+        dirs += ["/opt/homebrew/bin", "/usr/local/bin", NSString("~/.cargo/bin").expandingTildeInPath].map { URL(fileURLWithPath: $0) }
+        return dirs.map { $0.appendingPathComponent("hushd") }.first { fm.isExecutableFile(atPath: $0.path) }
+    }
+
+    @discardableResult
+    static func start() -> Bool {
+        guard let exe = locate() else { return false }
+        let dir = HushPaths.dataDir()
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let p = Process()
+        p.executableURL = exe
+        p.arguments = ["--data-dir", dir] + (ProcessInfo.processInfo.environment["HUSHMAC_HUSHD_ARGS"]?.split(separator: " ").map(String.init) ?? [])
+        let log = FileHandle(forWritingAtPath: dir + "/hushd.log") ?? {
+            FileManager.default.createFile(atPath: dir + "/hushd.log", contents: nil)
+            return FileHandle(forWritingAtPath: dir + "/hushd.log")
+        }()
+        p.standardOutput = log
+        p.standardError = log
+        do { try p.run() } catch { return false }
+        return true
+    }
+
+    /// Wait for the control socket to answer, starting hushd once if it is absent.
+    static func ensureRunning(_ client: HushClient) async -> Bool {
+        if (try? await client.status()) != nil { return true }
+        guard start() else { return false }
+        for _ in 0..<40 {
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            if (try? await client.status()) != nil { return true }
+        }
+        return false
+    }
+}
