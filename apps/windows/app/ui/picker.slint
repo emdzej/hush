@@ -2,6 +2,8 @@
 // Every row is data from the Rust side; this file only draws it. Keys never reach this window (it never
 // takes focus); a low-level keyboard hook feeds them to the Rust side, which updates these properties.
 
+import { Palette } from "std-widgets.slint";
+
 export struct RowData {
     number: string,
     badge: string,
@@ -30,13 +32,15 @@ export component Picker inherits Window {
     title: "Hush picker";
     width: 520px;
     height: 378px;
-    background: root.dark ? #0d1330 : #f2f2f2;
+    // Default Windows look: the platform (Fluent) palette, which follows the system's light/dark setting.
+    // `dark` is kept for the Rust side that still sets it, but no longer changes any colour.
+    background: Palette.background;
 
-    property <color> text-color: root.dark ? #f1ece3 : #1c1c1e;
-    property <color> sub-color: root.dark ? #9aa0cc : #6b6b73;
-    property <color> line-color: root.dark ? #1d2450 : #d6d6d9;
-    property <color> sel-color: root.dark ? #2b3a7a : #c7d6f3;
-    property <color> accent: root.dark ? #f6a935 : #2b2f6b;
+    property <color> text-color: Palette.foreground;
+    property <color> sub-color: Palette.foreground.with-alpha(0.68);
+    property <color> line-color: Palette.border;
+    property <color> sel-color: Palette.accent-background.with-alpha(0.25);
+    property <color> accent: Palette.accent-background;
 
     VerticalLayout {
         // Header: search box, optional context chip, retention hint.

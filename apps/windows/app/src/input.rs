@@ -110,6 +110,9 @@ unsafe fn install() {
         return;
     }
     let h = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), GetModuleHandleW(std::ptr::null()), 0);
+    if !h.is_null() {
+        INSTALLS.fetch_add(1, Ordering::Relaxed);
+    }
     HOOK.store(h as usize, Ordering::SeqCst);
     *SWALLOWED.lock().unwrap() = [false; 256];
 }
@@ -190,37 +193,124 @@ fn translate(vk: u32, scan: u32, m: Mods) -> Key {
     Key::Other
 }
 
+/// Diagnostics for the tests: key-downs the hook saw, how many it swallowed, and the last one (vk << 8 | mods).
+pub static SEEN: AtomicUsize = AtomicUsize::new(0);
+pub static SWALLOWED_N: AtomicUsize = AtomicUsize::new(0);
+pub static LAST: AtomicUsize = AtomicUsize::new(0);
+/// Key events the controller received on the UI thread.
+pub static HANDLED: AtomicUsize = AtomicUsize::new(0);
+/// Every call of the hook procedure (key-ups too), and every install.
+pub static CALLS: AtomicUsize = AtomicUsize::new(0);
+pub static INSTALLS: AtomicUsize = AtomicUsize::new(0);
+
+pub fn diag() -> String {
+    let last = LAST.load(Ordering::Relaxed);
+    format!(
+        "hook installed {}x, called {}x, thread hook called {}x, saw {} key-downs, swallowed {}",
+        INSTALLS.load(Ordering::Relaxed),
+        CALLS.load(Ordering::Relaxed),
+        THREAD_CALLS.load(Ordering::Relaxed),
+        SEEN.load(Ordering::Relaxed),
+        SWALLOWED_N.load(Ordering::Relaxed),
+    ) + &format!(
+        ", controller handled {}, last vk 0x{:02x} mods c{}a{}s{}w{}",
+        HANDLED.load(Ordering::Relaxed),
+        last >> 8,
+        last & 1,
+        last >> 1 & 1,
+        last >> 2 & 1,
+        last >> 3 & 1
+    )
+}
+
 unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let k = &*(lparam as *const KBDLLHOOKSTRUCT);
+        CALLS.fetch_add(1, Ordering::Relaxed);
+        if wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN {
+            SEEN.fetch_add(1, Ordering::Relaxed);
+        }
         // Our own injected input (Ctrl+V, typed passwords) must pass straight through.
         if k.dwExtraInfo != MAGIC {
             let w = wparam as u32;
             let is_down = w == WM_KEYDOWN || w == WM_SYSKEYDOWN;
             let is_up = w == WM_KEYUP || w == WM_SYSKEYUP;
-            let vk = k.vkCode;
-            if (vk as usize) < 256 && !is_modifier(vk) {
-                if is_down {
-                    let mods = current_mods();
-                    // Our own hotkeys keep working while a popup is open (to switch pickers or close it).
-                    if mods.ctrl && mods.alt && HOTKEYS.iter().any(|h| h.4 == vk) {
-                        return CallNextHookEx(HOOK.load(Ordering::SeqCst) as _, code, wparam, lparam);
-                    }
-                    let key = translate(vk, k.scanCode, mods);
-                    if keys::swallow(key, mods, false) {
-                        SWALLOWED.lock().unwrap()[vk as usize] = true;
-                        emit(InputEvent::Key(key, mods));
-                        return 1;
-                    }
-                } else if is_up {
-                    let mut s = SWALLOWED.lock().unwrap();
-                    if s[vk as usize] {
-                        s[vk as usize] = false;
-                        return 1;
-                    }
-                }
+            if (is_down && key_down(k.vkCode, k.scanCode)) || (is_up && key_up(k.vkCode)) {
+                return 1;
             }
         }
     }
     CallNextHookEx(HOOK.load(Ordering::SeqCst) as _, code, wparam, lparam)
+}
+
+/// A key went down while a popup is open: true when the popup takes it (and the app behind must not see it).
+fn key_down(vk: u32, scan: u32) -> bool {
+    if vk as usize >= 256 || is_modifier(vk) {
+        return false;
+    }
+    let mods = current_mods();
+    // Our own hotkeys keep working while a popup is open (to switch pickers or close it).
+    if mods.ctrl && mods.alt && HOTKEYS.iter().any(|h| h.4 == vk) {
+        return false;
+    }
+    let key = translate(vk, scan, mods);
+    let m = (mods.ctrl as usize) | (mods.alt as usize) << 1 | (mods.shift as usize) << 2 | (mods.win as usize) << 3;
+    LAST.store((vk as usize) << 8 | m, Ordering::Relaxed);
+    if keys::swallow(key, mods, false) {
+        SWALLOWED_N.fetch_add(1, Ordering::Relaxed);
+        SWALLOWED.lock().unwrap()[vk as usize] = true;
+        emit(InputEvent::Key(key, mods));
+        return true;
+    }
+    false
+}
+
+/// The key-up of a key whose key-down the popup took is taken too.
+fn key_up(vk: u32) -> bool {
+    if vk as usize >= 256 {
+        return false;
+    }
+    let mut s = SWALLOWED.lock().unwrap();
+    std::mem::replace(&mut s[vk as usize], false)
+}
+
+// ---- the same, for keys going to our own windows ----------------------------------------------------
+//
+// On the CI runner the low-level hook above was never called while one of this app's own windows (the Hush
+// window) was in front: SendInput accepted the keys, the hook was installed (and reinstalled), and it saw
+// nothing, so Esc could not close a picker opened over the Hush window. The cause is not known. A thread
+// keyboard hook on the UI thread sees exactly the keys that reach our own windows, so the popup gets them
+// either way; a key the low-level hook takes never reaches our queue, so nothing is handled twice.
+
+static THREAD_HOOK: AtomicUsize = AtomicUsize::new(0);
+pub static THREAD_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+/// Install (on the UI thread) while a popup is visible.
+pub fn install_thread_hook() {
+    if THREAD_HOOK.load(Ordering::SeqCst) != 0 {
+        return;
+    }
+    let h = unsafe { SetWindowsHookExW(WH_KEYBOARD, Some(thread_hook_proc), null_mut(), GetCurrentThreadId()) };
+    THREAD_HOOK.store(h as usize, Ordering::SeqCst);
+}
+
+pub fn uninstall_thread_hook() {
+    let h = THREAD_HOOK.swap(0, Ordering::SeqCst);
+    if h != 0 {
+        unsafe { UnhookWindowsHookEx(h as _) };
+    }
+}
+
+unsafe extern "system" fn thread_hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    // HC_ACTION only: HC_NOREMOVE is a peek, and the same key comes again when it is really taken.
+    if code == HC_ACTION as i32 && GetMessageExtraInfo() as usize != MAGIC {
+        THREAD_CALLS.fetch_add(1, Ordering::Relaxed);
+        let vk = wparam as u32;
+        let scan = ((lparam as usize >> 16) & 0xff) as u32;
+        let up = (lparam as usize >> 31) & 1 == 1;
+        if (!up && key_down(vk, scan)) || (up && key_up(vk)) {
+            return 1;
+        }
+    }
+    CallNextHookEx(THREAD_HOOK.load(Ordering::SeqCst) as _, code, wparam, lparam)
 }

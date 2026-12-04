@@ -10,6 +10,10 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrayAction {
+    /// Open the management window.
+    OpenWindow,
+    /// Open it on the Devices page (join requests).
+    OpenDevices,
     CopyClip(String),
     Approve(String),
     Deny(String),
@@ -33,9 +37,13 @@ pub static TRAY_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 pub struct Tray {
     icon: TrayIcon,
     signature: String,
+    plain: Icon,
+    /// The same icon with a dot: something needs the user's attention (a device asking to join).
+    badged: Icon,
 }
 
-fn icon_from_png(png_bytes: &[u8]) -> Result<Icon, String> {
+/// The icon as RGBA pixels, with its size.
+fn decode_icon(png_bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
     let mut dec = png::Decoder::new(std::io::Cursor::new(png_bytes));
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut r = dec.read_info().map_err(|e| e.to_string())?;
@@ -46,7 +54,7 @@ fn icon_from_png(png_bytes: &[u8]) -> Result<Icon, String> {
         png::ColorType::Rgb => buf[..info.buffer_size()].chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect(),
         _ => return Err("unsupported icon format".into()),
     };
-    Icon::from_rgba(rgba, info.width, info.height).map_err(|e| e.to_string())
+    Ok((rgba, info.width, info.height))
 }
 
 fn signature(s: &Snapshot) -> String {
@@ -69,9 +77,11 @@ fn signature(s: &Snapshot) -> String {
 
 impl Tray {
     pub fn new() -> Result<Self, String> {
-        let icon = icon_from_png(include_bytes!("../assets/icon.png"))?;
-        let icon = TrayIconBuilder::new().with_tooltip("Hush").with_icon(icon).build().map_err(|e| e.to_string())?;
-        let mut t = Tray { icon, signature: String::new() };
+        let (rgba, w, h) = decode_icon(include_bytes!("../assets/icon.png"))?;
+        let plain = Icon::from_rgba(rgba.clone(), w, h).map_err(|e| e.to_string())?;
+        let badged = Icon::from_rgba(hush_win_core::badge::with_dot(&rgba, w, h), w, h).map_err(|e| e.to_string())?;
+        let icon = TrayIconBuilder::new().with_tooltip("Hush").with_icon(plain.clone()).build().map_err(|e| e.to_string())?;
+        let mut t = Tray { icon, signature: String::new(), plain, badged };
         t.refresh(&Snapshot::default());
         t.signature.clear(); // force the first real snapshot to rebuild
         TRAY_OK.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -89,12 +99,14 @@ impl Tray {
             let _ = m.append(&MenuItem::with_id(id.to_owned(), text, enabled, None));
         };
 
+        add(&menu, "Open Hush", "open", true);
+        let _ = menu.append(&PredefinedMenuItem::separator());
         match &s.status {
             Some(st) if st.initialized => {
-                add(&menu, &format!("Hush: {} ({} of {} devices connected)", st.device_name, st.connected + 1, st.devices.max(1)), "hdr", false);
+                add(&menu, &format!("{} ({} of {} devices connected)", st.device_name, st.connected + 1, st.devices.max(1)), "hdr", false);
             }
-            Some(_) => add(&menu, "Hush: no identity yet (run `hush init` or `hush join`)", "hdr", false),
-            None => add(&menu, "Hush: the background service is not running", "hdr", false),
+            Some(_) => add(&menu, "No identity yet: open Hush to set one up", "hdr", false),
+            None => add(&menu, "The background service is not running", "hdr", false),
         }
         if let Some(n) = &s.notice {
             add(&menu, &format!("Notice: {n}"), "notice", false);
@@ -102,6 +114,7 @@ impl Tray {
         let _ = menu.append(&PredefinedMenuItem::separator());
 
         if !s.pending.is_empty() {
+            add(&menu, "Review join requests…", "devices", true);
             for p in &s.pending {
                 add(&menu, &format!("Approve {} (code {})", p.name, p.code), &format!("approve:{}", p.code), true);
                 add(&menu, &format!("Deny {}", p.name), &format!("deny:{}", p.code), true);
@@ -132,12 +145,18 @@ impl Tray {
         add(&menu, "Quit Hush", "quit", true);
 
         self.icon.set_menu(Some(Box::new(menu)));
-        let tip = match &s.status {
-            Some(st) if st.initialized => format!("Hush: {} connected", st.connected),
-            Some(_) => "Hush: no identity".to_owned(),
-            None => "Hush: service not running".to_owned(),
+        let tip = if !s.pending.is_empty() {
+            format!("Hush: {} device{} want{} to join", s.pending.len(), if s.pending.len() == 1 { "" } else { "s" }, if s.pending.len() == 1 { "s" } else { "" })
+        } else {
+            match &s.status {
+                Some(st) if st.initialized => format!("Hush: {} connected", st.connected),
+                Some(_) => "Hush: no identity".to_owned(),
+                None => "Hush: service not running".to_owned(),
+            }
         };
         let _ = self.icon.set_tooltip(Some(tip));
+        // A dot on the icon while a device waits for approval.
+        let _ = self.icon.set_icon(Some(if s.pending.is_empty() { self.plain.clone() } else { self.badged.clone() }));
     }
 }
 
@@ -146,7 +165,11 @@ pub fn poll_actions() -> Vec<TrayAction> {
     let mut out = Vec::new();
     while let Ok(ev) = MenuEvent::receiver().try_recv() {
         let id = ev.id.0.as_str();
-        if let Some(c) = id.strip_prefix("clip:") {
+        if id == "open" {
+            out.push(TrayAction::OpenWindow);
+        } else if id == "devices" {
+            out.push(TrayAction::OpenDevices);
+        } else if let Some(c) = id.strip_prefix("clip:") {
             out.push(TrayAction::CopyClip(c.to_owned()));
         } else if let Some(c) = id.strip_prefix("approve:") {
             out.push(TrayAction::Approve(c.to_owned()));
