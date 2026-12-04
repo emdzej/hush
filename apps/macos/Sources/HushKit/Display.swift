@@ -4,11 +4,11 @@ public enum Display {
     public static func age(createdMs: UInt64, nowMs: UInt64) -> String {
         let s = nowMs > createdMs ? (nowMs - createdMs) / 1000 : 0
         switch s {
-        case 0..<5: return "just now"
-        case 5..<60: return "\(s)s ago"
-        case 60..<3600: return "\(s / 60) min ago"
-        case 3600..<86_400: return "\(s / 3600) h ago"
-        default: return "\(s / 86_400) d ago"
+        case 0..<5: return String(localized: "just now")
+        case 5..<60: return String(localized: "\(s)s ago")
+        case 60..<3600: return String(localized: "\(s / 60) min ago")
+        case 3600..<86_400: return String(localized: "\(s / 3600) h ago")
+        default: return String(localized: "\(s / 86_400) d ago")
         }
     }
 
@@ -34,9 +34,9 @@ public enum Display {
         if let s = c.snippet, !s.isEmpty { return s.replacingOccurrences(of: "\n", with: " ") }
         if let n = c.name, !n.isEmpty { return "\(n), \(size(c.size))" }
         switch kind(mime: c.mime) {
-        case .text: return "Text, \(size(c.size))"
-        case .image: return "Image, \(size(c.size))"
-        case .file: return "File, \(size(c.size))"
+        case .text: return String(localized: "Text, \(size(c.size))")
+        case .image: return String(localized: "Image, \(size(c.size))")
+        case .file: return String(localized: "File, \(size(c.size))")
         }
     }
 
@@ -49,13 +49,13 @@ public enum Display {
     }
 
     public static func subtitle(_ c: ClipSummary, nowMs: UInt64) -> String {
-        var s = "\(c.originName.isEmpty ? "unknown device" : c.originName) · \(age(createdMs: c.createdMs, nowMs: nowMs))"
+        var s = "\(c.originName.isEmpty ? String(localized: "unknown device") : c.originName) · \(age(createdMs: c.createdMs, nowMs: nowMs))"
         switch state(c) {
         case .ready: break
-        case .onDemand: s += " · on demand"
-        case .deviceOffline: s += " · device offline"
+        case .onDemand: s += " · " + String(localized: "on demand")
+        case .deviceOffline: s += " · " + String(localized: "device offline")
         }
-        if c.pinned { s += " · pinned" }
+        if c.pinned { s += " · " + String(localized: "pinned") }
         return s
     }
 

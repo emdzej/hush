@@ -7,7 +7,7 @@ Hush to natywna aplikacja na każdą platformę. Każda ma okno do konfiguracji 
 Aplikacja w pasku menu (SwiftUI i AppKit) z oknem zarządzania, globalnymi skrótami i oknem wyboru, które otwiera się **przy kursorze tekstu** w aplikacji, w której piszesz.
 
 <div class="shots">
-<figure><img src="/screens/mac-window-passwords.png" alt="Okno Hush w macOS, strona Passwords" /><figcaption><b>Okno.</b> Clips, Passwords, Devices i Settings; otwierasz je z paska menu.</figcaption></figure>
+<figure><img src="/screens/mac-window-passwords.png" alt="Okno Hush w macOS, strona Hasła" /><figcaption><b>Okno.</b> Schowek, Hasła, Urządzenia i Ustawienia; otwierasz je z paska menu.</figcaption></figure>
 <figure><img src="/screens/mac-window-passwords-dark.png" alt="Ta sama strona w trybie ciemnym" /><figcaption>Dopasowuje się do wyglądu systemu.</figcaption></figure>
 </div>
 
@@ -54,11 +54,11 @@ Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i 
 Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze schowkiem, dostawca AutoFill dla haseł i rozszerzenie udostępniania. iOS nie ma globalnych skrótów i nie pozwala aplikacjom obserwować schowka w tle, więc na iOS wysyłasz przyciskiem albo arkuszem udostępniania, a wklejasz klawiaturą Hush.
 
 <div class="shots phones">
-<figure><img src="/screens/ios-first-run.png" alt="Ekran powitalny Hush: utwórz tożsamość lub dołącz do wykrytego urządzenia" /><figcaption>Pierwsze uruchomienie: utwórz tożsamość albo dołącz do urządzenia znalezionego w sieci.</figcaption></figure>
-<figure><img src="/screens/ios-join-code.png" alt="Sześciocyfrowy kod widoczny podczas oczekiwania na zatwierdzenie" /><figcaption>Ten sam kod pojawia się na urządzeniu, które Cię zatwierdza.</figcaption></figure>
-<figure><img src="/screens/ios-clips.png" alt="Lista elementów schowka z obrazem" /><figcaption>Elementy z Twoich pozostałych urządzeń; treść jest pobierana po otwarciu.</figcaption></figure>
-<figure><img src="/screens/ios-password-detail.png" alt="Wpis z ukrytym hasłem" /><figcaption>Hasła są ukryte; skopiowane znikają ze schowka po 30 sekundach.</figcaption></figure>
-<figure><img src="/screens/ios-devices.png" alt="Lista urządzeń z połączonym MacBookiem Pro" /><figcaption>Twoje urządzenia i stan połączenia.</figcaption></figure>
+<figure><img src="/screens/pl/ios-first-run.png" alt="Ekran powitalny Hush: utwórz tożsamość lub dołącz do wykrytego urządzenia" /><figcaption>Pierwsze uruchomienie: utwórz tożsamość albo dołącz do urządzenia znalezionego w sieci.</figcaption></figure>
+<figure><img src="/screens/pl/ios-join-code.png" alt="Sześciocyfrowy kod widoczny podczas oczekiwania na zatwierdzenie" /><figcaption>Ten sam kod pojawia się na urządzeniu, które Cię zatwierdza.</figcaption></figure>
+<figure><img src="/screens/pl/ios-clips.png" alt="Lista elementów schowka z obrazem" /><figcaption>Elementy z Twoich pozostałych urządzeń; treść jest pobierana po otwarciu.</figcaption></figure>
+<figure><img src="/screens/pl/ios-password-detail.png" alt="Wpis z ukrytym hasłem" /><figcaption>Hasła są ukryte; skopiowane znikają ze schowka po 30 sekundach.</figcaption></figure>
+<figure><img src="/screens/pl/ios-devices.png" alt="Lista urządzeń z połączonym MacBookiem Pro" /><figcaption>Twoje urządzenia i stan połączenia.</figcaption></figure>
 </div>
 
 **Co sprawdzono:** aplikacja buduje się i działa w symulatorze iOS, znalazła Maca przez mDNS, dołączyła do niego z zgodnymi kodami po zatwierdzeniu, zsynchronizowała hasła i pobrała obraz na żądanie zaszyfrowanym połączeniem. Baza jest zaszyfrowana i leży we współdzielonym kontenerze App Group.

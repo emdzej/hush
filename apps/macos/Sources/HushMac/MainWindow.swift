@@ -59,10 +59,10 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         guard model.recoveryPhrase != nil else { return true }
         // The identity exists but the words have not been confirmed: they are shown only once, so closing would lose them.
         let a = NSAlert()
-        a.messageText = "Save your recovery phrase first"
-        a.informativeText = "The 24 words are shown only once. If you close this window before saving or writing them down, you can never see them again."
-        a.addButton(withTitle: "Keep the window open")
-        a.addButton(withTitle: "Close anyway")
+        a.messageText = String(localized: "Save your recovery phrase first")
+        a.informativeText = String(localized: "The 24 words are shown only once. If you close this window before saving or writing them down, you can never see them again.")
+        a.addButton(withTitle: String(localized: "Keep the window open"))
+        a.addButton(withTitle: String(localized: "Close anyway"))
         a.beginSheetModal(for: sender) { r in if r == .alertSecondButtonReturn { self.model.confirmPhrase(); sender.close() } }
         return false
     }
@@ -98,12 +98,12 @@ enum MainMenu {
             i.keyEquivalentModifierMask = mods
             return i
         }
-        submenu("Hush", [mi("Hide Hush", #selector(NSApplication.hide(_:)), "h"), .separator(),
-                         mi("Quit Hush", #selector(NSApplication.terminate(_:)), "q")])
-        submenu("Edit", [mi("Undo", Selector(("undo:")), "z"), mi("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
-                         mi("Cut", #selector(NSText.cut(_:)), "x"), mi("Copy", #selector(NSText.copy(_:)), "c"),
-                         mi("Paste", #selector(NSText.paste(_:)), "v"), mi("Select All", #selector(NSText.selectAll(_:)), "a")])
-        submenu("Window", [mi("Close", #selector(NSWindow.performClose(_:)), "w"), mi("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")])
+        submenu("Hush", [mi(String(localized: "Hide Hush"), #selector(NSApplication.hide(_:)), "h"), .separator(),
+                         mi(String(localized: "Quit Hush"), #selector(NSApplication.terminate(_:)), "q")])
+        submenu(String(localized: "menu.edit", defaultValue: "Edit"), [mi(String(localized: "Undo"), Selector(("undo:")), "z"), mi(String(localized: "Redo"), Selector(("redo:")), "z", [.command, .shift]), .separator(),
+                         mi(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"), mi(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
+                         mi(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"), mi(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a")])
+        submenu(String(localized: "Window"), [mi(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"), mi(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m")])
         NSApp.mainMenu = main
     }
 }
@@ -125,8 +125,8 @@ final class JoinNotifier: NSObject, UNUserNotificationCenterDelegate {
         if !asked { asked = true; center.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
         for p in fresh {
             let c = UNMutableNotificationContent()
-            c.title = "“\(p.name)” wants to join your Hush network"
-            c.body = "Open Hush and approve it only if its code is \(p.code)."
+            c.title = String(localized: "“\(p.name)” wants to join your Hush network")
+            c.body = String(localized: "Open Hush and approve it only if its code is \(p.code).")
             center.add(UNNotificationRequest(identifier: "join-\(p.code)", content: c, trigger: nil))
         }
     }

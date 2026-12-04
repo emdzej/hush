@@ -146,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let b = item.button else { return }
         b.image = MeshMark.templateImage()
         b.title = pending.isEmpty ? "" : " \(pending.count)"
-        b.toolTip = reachable ? "Hush" : "Hush: hushd is not running"
+        b.toolTip = reachable ? "Hush" : String(localized: "Hush: hushd is not running")
         b.appearsDisabled = !reachable
     }
 
@@ -167,56 +167,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         func header(_ t: String) { let i = NSMenuItem(title: t, action: nil, keyEquivalent: ""); i.isEnabled = false; m.addItem(i) }
 
         if !reachable {
-            header("hushd is not running")
-            add("Start hushd", #selector(startDaemon))
+            header(String(localized: "hushd is not running"))
+            add(String(localized: "Start hushd"), #selector(startDaemon))
         } else if let s = status {
-            header("\(s.deviceName)" + (s.initialized ? "" : " · no identity yet"))
-            if !s.initialized { add("Set up Hush…", #selector(openMainAction)) }
+            header(s.initialized ? s.deviceName : String(localized: "\(s.deviceName) · no identity yet"))
+            if !s.initialized { add(String(localized: "Set up Hush…"), #selector(openMainAction)) }
         }
 
         if !pending.isEmpty {
             m.addItem(.separator())
-            header("Waiting for your approval")
+            header(String(localized: "Waiting for your approval"))
             for p in pending {
-                add("Approve \(p.name)  \(p.code)", #selector(approve(_:)), obj: p.code)
-                add("Deny \(p.name)", #selector(deny(_:)), obj: p.code)
+                add(String(localized: "Approve \(p.name)  \(p.code)"), #selector(approve(_:)), obj: p.code)
+                add(String(localized: "Deny \(p.name)"), #selector(deny(_:)), obj: p.code)
             }
-            add("Review in Hush…", #selector(openDevicesAction))
+            add(String(localized: "Review in Hush…"), #selector(openDevicesAction))
         }
 
         m.addItem(.separator())
-        header("Recent clips")
-        if recent.isEmpty { header("  none") }
+        header(String(localized: "Recent clips"))
+        if recent.isEmpty { header("  " + String(localized: "none")) }
         for c in recent {
             let t = String(Display.title(c).prefix(48))
             add("  " + t, #selector(copyRecent(_:)), enabled: Display.state(c) != .deviceOffline, obj: c.id)
         }
-        add("Open Hush…", #selector(openMainAction), key: ",", mods: [.command])
+        add(String(localized: "Open Hush…"), #selector(openMainAction), key: ",", mods: [.command])
         m.addItem(.separator())
-        add("Clips…", #selector(openClips), key: "v", mods: [.command, .option, .shift])
-        add("Passwords…", #selector(openPasswords), key: "p", mods: [.command, .option])
-        add("Paste newest from another device", #selector(pasteNewestAction), key: "v", mods: [.command, .option])
+        add(String(localized: "Clips…"), #selector(openClips), key: "v", mods: [.command, .option, .shift])
+        add(String(localized: "Passwords…"), #selector(openPasswords), key: "p", mods: [.command, .option])
+        add(String(localized: "Paste newest from another device"), #selector(pasteNewestAction), key: "v", mods: [.command, .option])
 
         if !peers.isEmpty {
             m.addItem(.separator())
-            header("Devices")
-            for p in peers { header("  \(p.connected ? "●" : "○")  \(p.name)  \(p.connected ? "" : "offline")") }
+            header(String(localized: "Devices"))
+            for p in peers { header("  \(p.connected ? "●" : "○")  \(p.name)" + (p.connected ? "" : "  " + String(localized: "offline"))) }
         }
 
         m.addItem(.separator())
-        add(paused ? "Resume capturing copies" : "Pause capturing copies", #selector(togglePause), enabled: reachable)
+        add(paused ? String(localized: "Resume capturing copies") : String(localized: "Pause capturing copies"), #selector(togglePause), enabled: reachable)
         if !AX.trusted {
-            add("⚠︎ Allow Accessibility (caret placement, paste, typing)…", #selector(openAX))
+            add(String(localized: "⚠︎ Allow Accessibility (caret placement, paste, typing)…"), #selector(openAX))
         }
         if let bad = hotkeysOK.filter({ !$0.value }).keys.sorted().first {
-            header("Hotkey “\(bad)” is taken by another app")
+            header(String(localized: "Hotkey “\(bad)” is taken by another app"))
         }
         if let n = notice {
             header(n)
-            add("Dismiss", #selector(dismissNotice))
+            add(String(localized: "Dismiss"), #selector(dismissNotice))
         }
         m.addItem(.separator())
-        add("Quit Hush", #selector(quit), key: "q", mods: [.command])
+        add(String(localized: "Quit Hush"), #selector(quit), key: "q", mods: [.command])
     }
 
     @objc func startDaemon() { Task { reachable = await DaemonLauncher.ensureRunning(client); await refresh() } }

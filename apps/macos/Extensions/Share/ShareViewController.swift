@@ -47,12 +47,12 @@ final class MacShareModel: ObservableObject {
     func load(_ items: [NSExtensionItem]) async {
         defer { loading = false }
         for item in items { for p in item.attachments ?? [] { if let t = await Self.load(p) { things.append(t) } } }
-        if things.isEmpty { error = "Nothing Hush can send here." }
-        if let big = things.first(where: { $0.data.count > Self.maxBytes }) { error = "\(big.name ?? "This item") is larger than 100 MB." }
+        if things.isEmpty { error = String(localized: "Nothing Hush can send here.") }
+        if let big = things.first(where: { $0.data.count > Self.maxBytes }) { error = String(localized: "\(big.name ?? "This item") is larger than 100 MB.") }
     }
 
     func send() {
-        guard let path = HushPaths.groupSocketPath() else { error = "Open Hush once to set it up."; return }
+        guard let path = HushPaths.groupSocketPath() else { error = String(localized: "Open Hush once to set it up."); return }
         let client = HushClient(socketPath: path)
         sending = true
         Task {
@@ -62,7 +62,7 @@ final class MacShareModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 finish()
             } catch {
-                self.error = "Hush is not running. Open Hush, then share again."
+                self.error = String(localized: "Hush is not running. Open Hush, then share again.")
                 sending = false
             }
         }

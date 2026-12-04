@@ -98,10 +98,10 @@ struct PhraseView: View {
     private var words: [String] { RecoveryPhrase.words(phrase) }
 
     private func save() {
-        guard let url = Files.save(suggested: "Hush recovery phrase.txt", message: "Save your recovery phrase as a text file") else { return }
+        guard let url = Files.save(suggested: String(localized: "Hush recovery phrase.txt"), message: String(localized: "Save your recovery phrase as a text file")) else { return }
         do {
             try Files.writePrivate(Data(RecoveryPhrase.exportText(phrase).utf8), to: url)
-            model.show("Saved \(url.lastPathComponent). Keep it offline.")
+            model.show(String(localized: "Saved \(url.lastPathComponent). Keep it offline."))
         } catch { model.show(error.localizedDescription, error: true) }
     }
 
@@ -178,7 +178,7 @@ struct JoinView: View {
                             HStack {
                                 Image(systemName: "laptopcomputer")
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(d.identityName.isEmpty ? "Unnamed identity" : d.identityName).fontWeight(.semibold)
+                                    Text(d.identityName.isEmpty ? String(localized: "Unnamed identity") : d.identityName).fontWeight(.semibold)
                                     Text("via \(d.name)").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -261,7 +261,7 @@ struct WaitingView: View {
                 case .joined: return                    // RootView switches to the main window
                 case .waiting: break
                 case .ended:
-                    step = .failed("The other device did not approve this device, or the request timed out. Check the address and try again.")
+                    step = .failed(String(localized: "The other device did not approve this device, or the request timed out. Check the address and try again."))
                     return
                 }
             }

@@ -13,7 +13,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
         let services = serviceIdentifiers.map(\.identifier)
-        guard let client else { return show(Message(text: "Open Hush once to set it up.", cancel: cancel)) }
+        guard let client else { return show(Message(text: String(localized: "Open Hush once to set it up."), cancel: cancel)) }
         Task { @MainActor in
             do {
                 let all = try await client.vaultList()
@@ -22,7 +22,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                                     pick: { [weak self] id in self?.authenticate { ok in if ok { self?.choose(id) } } },
                                     cancel: { [weak self] in self?.cancel() }))
             } catch {
-                show(Message(text: "Hush is not running. Open Hush, then try again.", cancel: { [weak self] in self?.cancel() }))
+                show(Message(text: String(localized: "Hush is not running. Open Hush, then try again."), cancel: { [weak self] in self?.cancel() }))
             }
         }
     }
@@ -32,7 +32,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     override func prepareInterfaceToProvideCredential(for credentialIdentity: ASPasswordCredentialIdentity) {
-        show(Message(text: "Unlocking…", cancel: { [weak self] in self?.cancel() }))
+        show(Message(text: String(localized: "Unlocking…"), cancel: { [weak self] in self?.cancel() }))
         authenticate { [weak self] ok in
             guard let self else { return }
             guard ok, let id = credentialIdentity.recordIdentifier else { return self.cancel() }
@@ -109,7 +109,7 @@ private struct CredentialList: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 MeshMark(ink: .secondary.opacity(0.6), lit: .accentColor).frame(height: 18)
-                Text(site.isEmpty ? "Hush passwords" : "Logins for \(site)").font(.headline)
+                Text(site.isEmpty ? String(localized: "Hush passwords") : String(localized: "Logins for \(site)")).font(.headline)
                 Spacer()
             }
             TextField("Search", text: $query).textFieldStyle(.roundedBorder)

@@ -7,6 +7,8 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+  # English source strings, Polish translation: App/Localizable.xcstrings (see apps/l10n).
+  developmentLanguage: en
 packages:
   HushPackage:
     path: .
@@ -83,6 +85,7 @@ targets:
     platform: macOS
     sources:
       - path: Extensions/AutoFill
+      - path: App/Localizable.xcstrings
     dependencies:
       - package: HushPackage
         product: HushKit
@@ -115,6 +118,7 @@ targets:
     platform: macOS
     sources:
       - path: Extensions/Share
+      - path: App/Localizable.xcstrings
     dependencies:
       - package: HushPackage
         product: HushKit

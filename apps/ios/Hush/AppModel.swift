@@ -97,7 +97,7 @@ final class AppModel: ObservableObject {
     }
 
     private func engine<T: Sendable>(_ work: @escaping @Sendable (Hush) throws -> T) async throws -> T {
-        guard let h = hush else { throw HushError.Failed(message: "The engine is not running") }
+        guard let h = hush else { throw HushError.Failed(message: String(localized: "The engine is not running")) }
         return try await run { try work(h) }
     }
 
@@ -192,14 +192,14 @@ final class AppModel: ObservableObject {
                 _ = try h.clipSend(data: data, mime: item.meta.mime, name: item.meta.name, concealed: item.meta.concealed)
             }
         }) ?? 0
-        if n > 0 { message = n == 1 ? "Sent 1 shared item to your devices" : "Sent \(n) shared items to your devices" }
+        if n > 0 { message = String(localized: "Sent \(n) shared items to your devices") }
     }
 
     /// Apple Passwords' "Export Data to Another App": fetch the logins with the one-time token and add them.
     func importFromPasswords(token: UUID) async {
-        guard #available(iOS 26.0, *) else { failure = "Importing from Passwords needs iOS 26."; return }
+        guard #available(iOS 26.0, *) else { failure = String(localized: "Importing from Passwords needs iOS 26."); return }
         guard status?.initialized == true else {
-            failure = "Create or join an identity first, then export from Passwords again."; return
+            failure = String(localized: "Create or join an identity first, then export from Passwords again."); return
         }
         do {
             let export = try await ASCredentialImportManager().importCredentials(token: token)
@@ -208,11 +208,11 @@ final class AppModel: ObservableObject {
                 for l in logins { _ = try h.vaultPut(id: nil, title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes) }
                 return logins.count
             }
-            var text = "Imported \(n) login\(n == 1 ? "" : "s") from \(export.exporterDisplayName)"
-            if skipped > 0 { text += "; skipped \(skipped) item\(skipped == 1 ? "" : "s") Hush does not store (such as passkeys or cards)" }
+            var text = String(localized: "Imported \(n) logins from \(export.exporterDisplayName)")
+            if skipped > 0 { text += " " + String(localized: "Skipped \(skipped) items Hush does not store, such as passkeys or cards.") }
             message = text
         } catch {
-            failure = "Import from Passwords failed: \(describe(error))"
+            failure = String(localized: "Import from Passwords failed: \(describe(error))")
         }
         await refresh()
     }
@@ -244,7 +244,7 @@ final class AppModel: ObservableObject {
     }
 
     func remove(_ d: DeviceInfo) async {
-        await attempt { try await engine { try $0.removeDevice(key: d.key) } ; message = "\(d.name) removed" }
+        await attempt { try await engine { try $0.removeDevice(key: d.key) } ; message = String(localized: "\(d.name) removed") }
         await refresh()
     }
 
@@ -256,10 +256,10 @@ final class AppModel: ObservableObject {
             let data = try await engine { try $0.clipContent(id: c.id) }
             if c.mime.hasPrefix("text/"), let s = String(data: data, encoding: .utf8) {
                 UIPasteboard.general.string = s
-                message = "Copied"
+                message = String(localized: "Copied")
             } else if c.mime.hasPrefix("image/"), let img = UIImage(data: data) {
                 UIPasteboard.general.image = img
-                message = "Image copied"
+                message = String(localized: "Image copied")
             } else {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent(c.name ?? "clip-\(c.id.prefix(6))")
                 try data.write(to: url)
@@ -282,9 +282,9 @@ final class AppModel: ObservableObject {
             } else if let s = pb.string, !s.isEmpty {
                 _ = try await engine { try $0.clipSend(data: Data(s.utf8), mime: "text/plain", name: nil, concealed: false) }
             } else {
-                throw HushError.Failed(message: "The pasteboard is empty")
+                throw HushError.Failed(message: String(localized: "The pasteboard is empty"))
             }
-            message = "Sent to your other devices"
+            message = String(localized: "Sent to your other devices")
         }
         await refresh()
     }
@@ -313,7 +313,7 @@ final class AppModel: ObservableObject {
     func importCSV(_ data: Data) async {
         await attempt {
             let n = try await engine { try $0.importCsv(data: data) }
-            message = "Imported \(n) passwords. Delete the CSV file now: it holds them in plain text."
+            message = String(localized: "Imported \(n) passwords. Delete the CSV file now: it holds them in plain text.")
         }
         await refresh()
     }
@@ -330,7 +330,7 @@ final class AppModel: ObservableObject {
     /// Copy a secret that clears itself: expires from the pasteboard after 30 s and never goes to other devices.
     func copySecret(_ s: String) {
         UIPasteboard.general.setItems([["public.utf8-plain-text": s]], options: [.expirationDate: Date().addingTimeInterval(30), .localOnly: true])
-        message = "Copied. Clears in 30 seconds."
+        message = String(localized: "Copied. Clears in 30 seconds.")
     }
 
     // MARK: system AutoFill suggestions
