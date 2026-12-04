@@ -71,12 +71,12 @@ A decentralised clipboard manager and password manager with equal standing, for 
 2. Transport and discovery: QUIC mutual auth, mDNS, join/approval flow, CLI `peers|join|approve`. **Done.**
 3. Clips: capture, announce/fetch, retention, CLI `send|paste|clips|secret`. **Done (text only).**
 4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
-5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit); not yet Windows.**
-6. Desktop UIs: macOS **done** (`apps/macos`); Linux (`apps/linux`, GTK4) **done and verified in CI on X11**, Wayland parts compile-only; Windows in progress.
+5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit), Linux (X11, in CI) and Windows (in CI).**
+6. Desktop UIs: macOS **done** (`apps/macos`); Linux (`apps/linux`, GTK4) **done and verified in CI on X11**, Wayland parts compile-only; Windows (`apps/windows`, Slint) **done and verified on a Windows runner in CI** (56 checks).
 7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); extensions not yet exercised in other apps; no device run. Android not started.
 
 ### Known gaps
-- No Windows or Android app yet (Windows is in progress). Native key stores exist for macOS, iOS and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the file store.
+- No Android app yet. Native key stores exist for macOS, iOS and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the owner-only file store.
 - The Linux app is verified in CI on X11 only (Xvfb + openbox). The Wayland portal input and shortcuts, caret placement on Wayland, and GNOME are compile-only; see apps/linux/README.md.
 - "Concealed" clipboard flags are honoured on macOS only; elsewhere use `hush pause`. Copied files are read on macOS only.
 - A removed device keeps what it had synced and the identity signing key (every trusted device holds it so any can approve a join). Removal revokes it and rotates the vault key; it does not rotate the identity.
