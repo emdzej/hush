@@ -110,3 +110,7 @@
 .shots img { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 10px 34px rgba(8, 12, 40, 0.28); border: 1px solid var(--vp-c-divider); }
 .shots figcaption { margin-top: 10px; font-size: 13px; color: var(--vp-c-text-2); line-height: 1.5; }
 .vp-doc .shots img { margin: 0; }
+
+/* Phone screenshots: narrower, side by side */
+.shots.phones { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.shots.phones img { border-radius: 22px; }

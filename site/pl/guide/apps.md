@@ -44,7 +44,19 @@ Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i 
 
 ## iOS i iPadOS
 
-Aplikacja, rozszerzenie klawiatury ze schowkiem i dostawca AutoFill dla haseł są napisane i korzystają z silnika w Ruście przez wygenerowany interfejs Swift. **Nie zostały jeszcze zbudowane ani uruchomione.** iOS nie ma globalnych skrótów, więc punktami integracji są klawiatura i AutoFill.
+Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze schowkiem i dostawca AutoFill dla haseł. iOS nie ma globalnych skrótów i nie pozwala aplikacjom obserwować schowka w tle, więc na iOS wysyłasz przyciskiem, a wklejasz klawiaturą Hush.
+
+<div class="shots phones">
+<figure><img src="/screens/ios-first-run.png" alt="Ekran powitalny Hush: utwórz tożsamość lub dołącz do wykrytego urządzenia" /><figcaption>Pierwsze uruchomienie: utwórz tożsamość albo dołącz do urządzenia znalezionego w sieci.</figcaption></figure>
+<figure><img src="/screens/ios-join-code.png" alt="Sześciocyfrowy kod widoczny podczas oczekiwania na zatwierdzenie" /><figcaption>Ten sam kod pojawia się na urządzeniu, które Cię zatwierdza.</figcaption></figure>
+<figure><img src="/screens/ios-clips.png" alt="Lista elementów schowka z obrazem" /><figcaption>Elementy z Twoich pozostałych urządzeń; treść jest pobierana po otwarciu.</figcaption></figure>
+<figure><img src="/screens/ios-password-detail.png" alt="Wpis z ukrytym hasłem" /><figcaption>Hasła są ukryte; skopiowane znikają ze schowka po 30 sekundach.</figcaption></figure>
+<figure><img src="/screens/ios-devices.png" alt="Lista urządzeń z połączonym MacBookiem Pro" /><figcaption>Twoje urządzenia i stan połączenia.</figcaption></figure>
+</div>
+
+**Co sprawdzono:** aplikacja buduje się i działa w symulatorze iOS, znalazła Maca przez mDNS, dołączyła do niego z zgodnymi kodami po zatwierdzeniu, zsynchronizowała hasła i pobrała obraz na żądanie zaszyfrowanym połączeniem. Baza jest zaszyfrowana i leży we współdzielonym kontenerze App Group.
+
+**Czego nie sprawdzono:** rozszerzenia klawiatury i AutoFill są zbudowane i osadzone, ale przetestowano tylko ich ścieżkę odczytu, nie włączano ich ani nie używano w innych aplikacjach. Dotknięcia takie jak kopiowanie, dodawanie, import i eksport są napisane, ale w symulatorze sterowano nimi argumentami uruchomienia, a nie ręcznie. Nie uruchamiano na prawdziwym urządzeniu ani na iPadzie. Współdzielenie sejfu z rozszerzeniami wymaga zespołu deweloperskiego w Xcode.
 
 ## Windows, Linux i Android
 

@@ -34,6 +34,10 @@ targets:
         embed: true
     entitlements:
       path: Hush/Hush.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.hush]
+        keychain-access-groups: ["$(AppIdentifierPrefix)app.hush.shared"]
+        com.apple.developer.authentication-services.autofill-credential-provider: true
     info:
       path: Hush/Info.plist
       properties:
@@ -62,6 +66,9 @@ targets:
         embed: false
     entitlements:
       path: KeyboardExtension/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.hush]
+        keychain-access-groups: ["$(AppIdentifierPrefix)app.hush.shared"]
     info:
       path: KeyboardExtension/Info.plist
       properties:
@@ -92,6 +99,9 @@ targets:
         embed: false
     entitlements:
       path: AutoFillExtension/AutoFill.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.hush]
+        keychain-access-groups: ["$(AppIdentifierPrefix)app.hush.shared"]
     info:
       path: AutoFillExtension/Info.plist
       properties:

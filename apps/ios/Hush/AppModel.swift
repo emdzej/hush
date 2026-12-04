@@ -1,11 +1,6 @@
 import SwiftUI
 import UIKit
 
-extension DeviceInfo: Identifiable { var id: String { key } }
-extension PendingInfo: Identifiable { var id: String { code } }
-extension DiscoveredInfo: Identifiable { var id: String { key } }
-extension ClipInfo: Identifiable {}
-extension EntrySummary: Identifiable {}
 
 /// Everything the UI shows, fetched together so a screen never mixes two moments in time.
 struct Snapshot {
@@ -116,7 +111,38 @@ final class AppModel: ObservableObject {
         clips = s.clips
         if entries.map(\.id) != s.entries.map(\.id) || entries.map(\.title) != s.entries.map(\.title) { entries = s.entries }
         syncAutoFillIdentities()
+        #if DEBUG
+        await demoJoinIfRequested()
+        await demoFetchIfRequested()
+        if UserDefaults.standard.bool(forKey: "demoReader"), !demoReported, status?.initialized == true {
+            demoReported = true
+            FileHandle.standardError.write(Data(("READER-CHECK\n" + ReaderCheck.report() + "\n").utf8))
+        }
+        #endif
     }
+
+    #if DEBUG
+    /// Debug builds only: `-demoJoin "<device name>"` joins that discovered device, so the simulator can be
+    /// driven from a script without UI automation.
+    private var demoFetched = Set<String>()
+    /// Debug builds only: `-demoFetch YES` fetches every uncached clip, exactly as tapping it would.
+    private func demoFetchIfRequested() async {
+        guard UserDefaults.standard.bool(forKey: "demoFetch") else { return }
+        for c in clips where !c.cached && c.online && !demoFetched.contains(c.id) {
+            demoFetched.insert(c.id)
+            _ = try? await engine { try $0.clipContent(id: c.id) }
+        }
+    }
+    private var demoReported = false
+    private var demoJoined = false
+    private func demoJoinIfRequested() async {
+        guard !demoJoined, let want = UserDefaults.standard.string(forKey: "demoJoin"),
+              status?.initialized == false, status?.joiningCode == nil,
+              let d = discovered.first(where: { $0.name == want && !$0.net.isEmpty }) else { return }
+        demoJoined = true
+        await join(addresses: d.addrs)
+    }
+    #endif
 
     // MARK: identity and joining
 
@@ -156,7 +182,7 @@ final class AppModel: ObservableObject {
     /// Fetch (if needed) and put the clip on the pasteboard, or hand back a file to share.
     func copy(_ c: ClipInfo) async -> URL? {
         do {
-            let data = try await engine { try Data($0.clipContent(id: c.id)) }
+            let data = try await engine { try $0.clipContent(id: c.id) }
             if c.mime.hasPrefix("text/"), let s = String(data: data, encoding: .utf8) {
                 UIPasteboard.general.string = s
                 message = "Copied"
@@ -174,16 +200,16 @@ final class AppModel: ObservableObject {
 
     func image(for c: ClipInfo) async -> UIImage? {
         guard c.cached else { return nil }
-        return try? await engine { UIImage(data: Data(try $0.clipContent(id: c.id))) }
+        return try? await engine { UIImage(data: try $0.clipContent(id: c.id)) }
     }
 
     func sendPasteboard() async {
         let pb = UIPasteboard.general
         await attempt {
             if pb.hasImages, let png = pb.image?.pngData() {
-                _ = try await engine { try $0.clipSend(data: [UInt8](png), mime: "image/png", name: "Image.png", concealed: false) }
+                _ = try await engine { try $0.clipSend(data: png, mime: "image/png", name: "Image.png", concealed: false) }
             } else if let s = pb.string, !s.isEmpty {
-                _ = try await engine { try $0.clipSend(data: [UInt8](s.utf8), mime: "text/plain", name: nil, concealed: false) }
+                _ = try await engine { try $0.clipSend(data: Data(s.utf8), mime: "text/plain", name: nil, concealed: false) }
             } else {
                 throw HushError.Failed(message: "The pasteboard is empty")
             }
@@ -215,14 +241,14 @@ final class AppModel: ObservableObject {
 
     func importCSV(_ data: Data) async {
         await attempt {
-            let n = try await engine { try $0.importCsv(data: [UInt8](data)) }
+            let n = try await engine { try $0.importCsv(data: data) }
             message = "Imported \(n) passwords. Delete the CSV file now: it holds them in plain text."
         }
         await refresh()
     }
 
     func exportEncrypted(passphrase: String) async -> Data? {
-        do { return try await engine { Data(try $0.exportEncrypted(passphrase: passphrase)) } } catch { failure = describe(error); return nil }
+        do { return try await engine { try $0.exportEncrypted(passphrase: passphrase) } } catch { failure = describe(error); return nil }
     }
 
     func setPaused(_ p: Bool) async {

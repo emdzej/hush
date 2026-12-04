@@ -44,7 +44,19 @@ Grant **Accessibility** in System Settings > Privacy & Security. Without it the 
 
 ## iOS and iPadOS
 
-The app, a keyboard extension for clips and an AutoFill provider for passwords are written and share the Rust engine through a generated Swift interface. They have **not been built or run yet**. iOS has no global shortcuts, so the keyboard and AutoFill provider are the integration points.
+A SwiftUI app with the Rust engine embedded, a keyboard extension for clips and an AutoFill provider for passwords. iOS has no global shortcuts and does not let apps watch the clipboard in the background, so on iOS you send with a button and paste with the Hush keyboard.
+
+<div class="shots phones">
+<figure><img src="/screens/ios-first-run.png" alt="Hush welcome screen: create an identity or join a discovered device" /><figcaption>First run: create an identity or join a device found on the network.</figcaption></figure>
+<figure><img src="/screens/ios-join-code.png" alt="The six-digit code shown while waiting for approval" /><figcaption>The same code appears on the device that approves you.</figcaption></figure>
+<figure><img src="/screens/ios-clips.png" alt="Clips list with an inline image" /><figcaption>Clips from your other devices; content is fetched when you open it.</figcaption></figure>
+<figure><img src="/screens/ios-password-detail.png" alt="A login with a masked password" /><figcaption>Passwords are masked; copies clear after 30 seconds.</figcaption></figure>
+<figure><img src="/screens/ios-devices.png" alt="Device list showing a connected MacBook Pro" /><figcaption>Your devices and their connection state.</figcaption></figure>
+</div>
+
+**What has been verified:** the app builds and runs in the iOS Simulator, discovered a Mac by mDNS, joined it with matching codes after approval, synced passwords and fetched an image clip on demand over the encrypted connection. The database is encrypted and lives in the shared App Group container.
+
+**What has not:** the keyboard and AutoFill extensions are built and embedded, but have only been exercised through their read path, not enabled and used inside other apps. Taps such as copy, add, import and export are written but were driven in the simulator with debug launch arguments rather than by hand. There has been no run on a real device or on iPad. Sharing the vault with the extensions needs a development team in Xcode.
 
 ## Windows, Linux and Android
 

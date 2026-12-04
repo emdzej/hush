@@ -38,13 +38,18 @@ struct Toast: View {
 
 struct MainTabs: View {
     @EnvironmentObject var model: AppModel
+    #if DEBUG
+    @State private var tab = UserDefaults.standard.integer(forKey: "demoTab")   // debug builds: -demoTab 0..3
+    #else
+    @State private var tab = 0
+    #endif
     var body: some View {
-        TabView {
-            ClipsView().tabItem { Label("Clips", systemImage: "doc.on.clipboard") }
-            PasswordsView().tabItem { Label("Passwords", systemImage: "key") }
+        TabView(selection: $tab) {
+            ClipsView().tabItem { Label("Clips", systemImage: "doc.on.clipboard") }.tag(0)
+            PasswordsView().tabItem { Label("Passwords", systemImage: "key") }.tag(1)
             DevicesView().tabItem { Label("Devices", systemImage: "laptopcomputer.and.iphone") }
-                .badge(model.pending.count)
-            SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }
+                .badge(model.pending.count).tag(2)
+            SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
         }
     }
 }

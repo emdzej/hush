@@ -21,7 +21,7 @@ Also in this repository:
 
 - **macOS app** (`apps/macos`): menu-bar app with global hotkeys, pickers at the text caret, pasting clips and *typing* passwords (never via the clipboard). See the screenshots at <https://hush.emdzej.pl/guide/apps>.
 - **Device removal** with vault-key rotation, **recovery** from the 24-word phrase plus an encrypted backup, **images and files** (chunked, up to 100 MB), macOS "concealed clipboard" filtering.
-- **iOS** sources (`apps/ios`, `crates/hush-ffi`): written, **not yet built or run**.
+- **iOS app** (`apps/ios`, `crates/hush-ffi`): builds and runs in the iOS Simulator, joined a real Mac with matching codes, synced passwords and fetched clips. The keyboard and AutoFill extensions are built and embedded but not yet used inside other apps; no real-device or iPad run yet.
 
 Not done yet (see [BRIEF.md](BRIEF.md)): Linux, Windows and Android apps (Linux is in progress on another machine), a native Linux/Windows key store, a settings UI and configurable hotkeys, concealed-flag detection outside macOS, peer-address gossip, and the post-quantum decision.
 

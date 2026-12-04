@@ -15,6 +15,9 @@ struct SettingsView: View {
     @State private var passphrase = ""
     @State private var exportDoc: BackupFile?
     @State private var exporting = false
+    #if DEBUG
+    private var readerReport: String { ReaderCheck.report() }
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -28,13 +31,19 @@ struct SettingsView: View {
                 Section {
                     Toggle("Pause sending", isOn: Binding(get: { model.status?.paused ?? false }, set: { v in Task { await model.setPaused(v) } }))
                 } footer: { Text("iOS does not let apps watch the clipboard in the background, so Hush only sends when you tap the send button. Use the Hush keyboard to paste clips from your other devices.") }
-                Section("Backup") {
+                Section {
                     Button("Export passwords (encrypted)…") { askExport = true }
-                } footer: { Text("A backup plus your 24-word recovery phrase restores everything if you lose every device.") }
+                } header: { Text("Backup") } footer: { Text("A backup plus your 24-word recovery phrase restores everything if you lose every device.") }
                 Section("AutoFill and keyboard") {
                     Text("Settings → General → AutoFill & Passwords → turn on Hush.\nSettings → General → Keyboard → Keyboards → add Hush Clips.")
                         .font(.footnote).foregroundStyle(Brand.secondaryText)
                 }
+                #if DEBUG
+                Section("Debug: extension reader") {
+                    // What the keyboard and AutoFill extensions do: open the shared database read-only, no network.
+                    Text(readerReport).font(.footnote.monospaced())
+                }
+                #endif
                 Section("About") {
                     LabeledContent("Device", value: model.status?.deviceName ?? "")
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")

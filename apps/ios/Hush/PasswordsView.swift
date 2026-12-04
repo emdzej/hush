@@ -6,6 +6,7 @@ struct PasswordsView: View {
     @State private var query = ""
     @State private var adding = false
     @State private var importing = false
+    @State private var path: [EntrySummary] = []
 
     private var shown: [EntrySummary] {
         query.isEmpty ? model.entries : model.entries.filter {
@@ -14,7 +15,7 @@ struct PasswordsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if model.entries.isEmpty {
                     ContentUnavailableView("No passwords yet", systemImage: "key",
@@ -31,6 +32,11 @@ struct PasswordsView: View {
                 }
             }
             .searchable(text: $query, prompt: "Search passwords")
+            #if DEBUG
+            .task(id: model.entries.count) {   // debug builds: -demoOpenFirst YES
+                if UserDefaults.standard.bool(forKey: "demoOpenFirst"), path.isEmpty, let f = model.entries.first { path = [f] }
+            }
+            #endif
             .navigationTitle("Passwords")
             .navigationDestination(for: EntrySummary.self) { EntryDetailView(summary: $0) }
             .toolbar {
@@ -48,11 +54,6 @@ struct PasswordsView: View {
             }
         }
     }
-}
-
-extension EntrySummary: Hashable {
-    public static func == (a: EntrySummary, b: EntrySummary) -> Bool { a.id == b.id }
-    public func hash(into h: inout Hasher) { h.combine(id) }
 }
 
 struct EntryDetailView: View {

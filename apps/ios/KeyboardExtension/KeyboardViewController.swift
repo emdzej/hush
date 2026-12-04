@@ -4,7 +4,7 @@ import UIKit
 ///
 /// Deliberately minimal and read-only: no networking (keyboards have a ~48 MB limit and must stay light),
 /// no Full Access needed. It shows clips whose content is already on this iPhone; the Hush app fetches
-/// content when you tap a clip there (or automatically for small text if you turn that on in Settings).
+/// content when you tap a clip there.
 final class KeyboardViewController: UIInputViewController {
     private var reader: HushReader?
     private let chips = UIStackView()
