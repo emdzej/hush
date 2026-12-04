@@ -202,7 +202,8 @@ async fn create(r: &Run) {
     if mode != 0o600 {
         r.fail(&format!("phrase file mode is {mode:o}, expected 600"));
     }
-    if !text.starts_with("Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. ") || text.lines().count() != 3 + 24 {
+    let head = format!("{}\n{}\n\n1. ", crate::i18n::tr("Hush recovery phrase"), crate::i18n::tr("Anyone with these words can rebuild your identity. Keep this file offline."));
+    if !text.starts_with(&head) || text.lines().count() != 3 + 24 {
         r.fail("phrase file content is not in the agreed format");
     }
     r.ok("phrase file has the agreed format and mode 0600");
