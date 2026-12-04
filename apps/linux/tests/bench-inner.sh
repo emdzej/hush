@@ -30,6 +30,5 @@ timeout 90 "$APP" --selftest --snapshot-dir "$OUT" 2>&1 | grep -v "Gtk-WARNING\|
 RC=${PIPESTATUS[0]}
 kill $HUSHD 2>/dev/null
 echo "bench: exit=$RC out=$OUT"
-# kwin_wayland can keep running after its client exits; end the session explicitly.
-kill -TERM "$PPID" 2>/dev/null
+# NOTE: do not signal $PPID here. Doing so is the prime suspect in two real-session logouts on 2026-12-04.
 exit $RC
