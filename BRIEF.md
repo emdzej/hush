@@ -16,7 +16,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 ## Non-goals (v1)
 - Public-internet relay or NAT traversal beyond what a tailnet/VPN provides.
 - Multi-user / team sharing. Several identities may coexist on one network, but they never see each other's data.
-- TOTP, passkeys, attachments in the vault (login entries only; TOTP is the first follow-up).
+- TOTP, passkeys, attachments in the vault (login entries only; TOTP is the first follow-up, see Later).
 
 ## Identity and trust
 - An **identity** is a root keypair created on the first (bootstrap) device. Each device has its own device key and a certificate signed by the identity.
@@ -85,6 +85,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - No settings UI or configurable hotkeys; content moves through memory (100 MB cap), not streamed to disk.
 
 ## Later
+- **One-time codes (TOTP, RFC 6238)** bound to a login. You store the setup secret on the vault entry by scanning the QR code, pasting the `otpauth://` URI or importing it. The code generator is then tied to that entry's website, so it syncs with the login and is offered next to it: the credentials picker and the AutoFill provider fill the code for the same site, and the macOS picker can paste it after the password. The secret is a vault field (signed op log, encrypted like the password). Codes are computed on the device and never go through clip history. Import `otpauth` fields from Apple Passwords where present. First follow-up after v1.
 - **Sharing between identities** on the same network (e.g. send a clip or a login to another person's identity). Details TBD: it needs an explicit, per-item, consented hand-off that never weakens the rule that identities do not see each other's data.
 
 ## Open
