@@ -31,7 +31,7 @@ import uniffi.hush_ffi.ClipInfo
 fun ClipsScreen(model: AppModel, snap: Snapshot) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    Scaffold(topBar = {
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
         TopAppBar(title = { Text("Clips") }, actions = {
             IconButton(onClick = model::sendClipboard, modifier = Modifier.testTag("sendClipboard")) { Icon(Icons.Default.Send, "Send clipboard") }
         })

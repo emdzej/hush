@@ -30,7 +30,7 @@ fun PasswordsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
         DetailScreen(model, openId, activity) { openId = null; editing = false }
         return
     }
-    Scaffold(
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, 
         topBar = { TopAppBar(title = { Text("Passwords") }) },
         floatingActionButton = { FloatingActionButton(onClick = { editing = true }, Modifier.testTag("addPassword")) { Icon(Icons.Default.Add, "Add") } },
     ) { pad ->
@@ -74,7 +74,7 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
         if (id != null) model.detail(id)?.let { d = it; title = it.title; url = it.url; user = it.username; pw = it.password; notes = it.notes }
     }
     androidx.activity.compose.BackHandler(onBack = close)
-    Scaffold(topBar = {
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
         TopAppBar(
             title = { Text(if (id == null) "New password" else title.ifEmpty { "Password" }) },
             navigationIcon = { IconButton(onClick = close) { Icon(Icons.Default.ArrowBack, "Back") } },

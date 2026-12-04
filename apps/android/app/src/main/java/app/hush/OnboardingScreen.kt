@@ -23,6 +23,8 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
     val phrase by model.recoveryPhrase.collectAsState()
     var address by remember { mutableStateOf("") }
     var restoring by remember { mutableStateOf(false) }
+    var identityName by remember { mutableStateOf("") }
+    var restoreName by remember { mutableStateOf("") }
     var phraseInput by remember { mutableStateOf("") }
     var wroteItDown by remember { mutableStateOf(false) }
     val status = snap.status
@@ -66,13 +68,23 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
                 Text("This is my first device", style = MaterialTheme.typography.titleMedium)
                 Text("Create a new identity. You will get a 24-word recovery phrase.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = model::createIdentity, modifier = Modifier.testTag("createIdentity")) { Text("Create identity") }
+                OutlinedTextField(identityName, { identityName = it }, label = { Text("Identity name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("identityName"))
+                Text("Your other devices see this name when they join.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { model.createIdentity(identityName) }, enabled = identityName.isNotBlank(), modifier = Modifier.testTag("createIdentity")) { Text("Create identity") }
             }
             Card {
                 Text("Join my other devices", style = MaterialTheme.typography.titleMedium)
                 val found = snap.discovered.filter { it.net.isNotEmpty() }
                 if (found.isEmpty()) Text("Looking on your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                found.forEach { d -> OutlinedButton(onClick = { model.join(d.addrs) }, modifier = Modifier.fillMaxWidth()) { Text(d.name) } }
+                found.forEach { d ->
+                    OutlinedButton(onClick = { model.join(d.addrs) }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(d.identityName.ifBlank { "Unnamed identity" }, fontWeight = FontWeight.Bold)
+                            Text("via ${d.name}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Text("Or enter an address", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -85,8 +97,9 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
             if (restoring) Card {
                 Text("Enter your 24-word recovery phrase")
                 OutlinedTextField(phraseInput, { phraseInput = it }, modifier = Modifier.fillMaxWidth().height(110.dp))
+                OutlinedTextField(restoreName, { restoreName = it }, label = { Text("Identity name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { model.restore(phraseInput); phraseInput = "" }, enabled = phraseInput.trim().split(Regex("\\s+")).size >= 24) { Text("Restore identity") }
+                Button(onClick = { model.restore(phraseInput, restoreName); phraseInput = "" }, enabled = phraseInput.trim().split(Regex("\\s+")).size >= 24) { Text("Restore identity") }
                 Text("Then import an encrypted backup from Settings to bring your passwords back.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

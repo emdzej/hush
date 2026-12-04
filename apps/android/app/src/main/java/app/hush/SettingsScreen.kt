@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
     val scope = rememberCoroutineScope()
     val st = snap.status
     var askExport by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var pendingExport by remember { mutableStateOf<ByteArray?>(null) }
 
@@ -36,8 +38,15 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
         if (uri != null && bytes != null) scope.launch(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { pad ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = { TopAppBar(title = { Text("Settings") }) }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Card {
+                Text("Identity", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(st?.identityName?.takeIf { it.isNotBlank() } ?: "Unnamed identity", modifier = Modifier.testTag("identityNameShown"))
+                OutlinedTextField(newName, { newName = it }, label = { Text("New name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newIdentityName"))
+                OutlinedButton(onClick = { model.renameIdentity(newName); newName = "" }, enabled = newName.isNotBlank(), modifier = Modifier.testTag("renameIdentity")) { Text("Rename") }
+                Text("Your other devices see this name when they join.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Card {
                 Text("Network", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Text("This device: ${st?.deviceName.orEmpty()}")
