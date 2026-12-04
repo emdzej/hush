@@ -20,6 +20,9 @@ pub enum Step {
     /// Hold `modifier`, tap `key`, release.
     Combo(u32, u32),
     Pause(u64),
+    /// Press and keep down until the matching `Release`.
+    Hold(u32),
+    Release(u32),
 }
 
 pub fn keysym_for_char(c: char) -> u32 {
@@ -34,6 +37,14 @@ pub fn keysym_for_char(c: char) -> u32 {
 
 pub fn steps_for_text(text: &str) -> Vec<Step> {
     text.chars().map(keysym_for_char).filter(|&k| k != 0).map(Step::Tap).collect()
+}
+
+/// Hold every modifier, tap `key`, release them (e.g. Ctrl+Alt+P).
+pub fn steps_for_chord(mods: &[u32], key: u32) -> Vec<Step> {
+    let mut v: Vec<Step> = mods.iter().map(|&m| Step::Hold(m)).collect();
+    v.push(Step::Tap(key));
+    v.extend(mods.iter().rev().map(|&m| Step::Release(m)));
+    v
 }
 
 pub fn steps_for_paste() -> Vec<Step> {
@@ -175,9 +186,19 @@ impl Injector for X11 {
                     use x11rb::connection::Connection;
                     self.conn.sync().map_err(|e| e.to_string())?;
                 }
+                Step::Hold(m) => {
+                    let (mk, _) = self.lookup(*m).ok_or("modifier key not found")?;
+                    self.fake(true, mk)?;
+                }
+                Step::Release(m) => {
+                    let (mk, _) = self.lookup(*m).ok_or("modifier key not found")?;
+                    self.fake(false, mk)?;
+                }
                 Step::Pause(ms) => std::thread::sleep(std::time::Duration::from_millis(*ms)),
             }
         }
+        use x11rb::connection::Connection as _;
+        let _ = self.conn.flush();
         Ok(())
     }
 }
@@ -284,6 +305,8 @@ impl PortalSession {
                     self.key(*m, false).await?;
                     gap().await;
                 }
+                Step::Hold(k) => self.key(*k, true).await?,
+                Step::Release(k) => self.key(*k, false).await?,
                 Step::Pause(ms) => tokio::time::sleep(std::time::Duration::from_millis(*ms)).await,
             }
         }
