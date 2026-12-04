@@ -116,6 +116,10 @@ final class AppModel: ObservableObject {
             var s = Snapshot(status: st)
             s.advertisement = h.advertisement()
             s.discovered = h.discovered()
+            #if DEBUG
+            // Screenshot runs: `-demoOnly "<device name>"` hides every other device on the network.
+            if let only = UserDefaults.standard.string(forKey: "demoOnly") { s.discovered = s.discovered.filter { $0.name == only } }
+            #endif
             if st.initialized {
                 s.devices = (try? h.devices()) ?? []
                 s.pending = h.pending()

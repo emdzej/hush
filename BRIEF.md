@@ -20,6 +20,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 
 ## Identity and trust
 - An **identity** is a root keypair created on the first (bootstrap) device. Each device has its own device key and a certificate signed by the identity.
+- The identity has a human name, signed by it and renameable from any trusted device; joining devices list identities by that name. Each device is named after its OS computer name and re-certifies itself when that changes.
 - Joining: the new device requests to join; any already-trusted device approves after both sides confirm a short code. The bootstrap device need not be online afterwards.
 - Approving, removing devices, exporting, and revealing the recovery key always require re-authentication.
 - Removing a device rotates the vault key and re-wraps it for the remaining devices. A removed device keeps what it already synced.
@@ -83,6 +84,11 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
 - Clip announcements rely on the authenticated connection and are not individually signed or relayed.
 - No settings UI or configurable hotkeys; content moves through memory (100 MB cap), not streamed to disk.
+
+## Next
+- **iOS Share extension:** share text, links, images and files from any app to your other devices (iOS cannot watch the clipboard in the background, so this is the natural "send").
+- **Import by Credential Exchange (iOS/macOS 26):** Hush is offered under Apple Passwords' "Export Data to Another App" and imports logins (and one-time-code secrets) without a CSV file on disk.
+- **macOS extensions:** an Xcode-built app bundle with an AutoFill credential provider (Safari and app password fields, and the Passwords export) and a Share extension.
 
 ## Later
 - **One-time codes (TOTP, RFC 6238)** bound to a login. You store the setup secret on the vault entry by scanning the QR code, pasting the `otpauth://` URI or importing it. The code generator is then tied to that entry's website, so it syncs with the login and is offered next to it: the credentials picker and the AutoFill provider fill the code for the same site, and the macOS picker can paste it after the password. The secret is a vault field (signed op log, encrypted like the password). Codes are computed on the device and never go through clip history. Import `otpauth` fields from Apple Passwords where present. First follow-up after v1.
