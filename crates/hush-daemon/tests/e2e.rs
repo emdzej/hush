@@ -1,0 +1,182 @@
+//! Whole-system tests: several daemons in one process talking over real QUIC on loopback.
+
+use hush_daemon::{Config, Daemon};
+use hush_keystore::MemoryKeyStore;
+use hush_vault::Entry;
+use std::future::Future;
+use std::sync::Arc;
+use std::time::Duration;
+
+async fn start(dir: &std::path::Path, name: &str, ks: Arc<MemoryKeyStore>) -> Daemon {
+    let mut cfg = Config::new(dir, ks);
+    cfg.listen = "127.0.0.1:0".parse().unwrap();
+    cfg.device_name = name.into();
+    cfg.mdns = false;
+    cfg.clipboard = false;
+    cfg.maintain_every = Duration::from_millis(150);
+    Daemon::start(cfg).await.unwrap()
+}
+
+async fn new_device(name: &str) -> (Daemon, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let d = start(dir.path(), name, Arc::new(MemoryKeyStore::new())).await;
+    (d, dir)
+}
+
+/// Poll until `f` yields Some, or fail after 10 s.
+async fn eventually<T, F: Future<Output = Option<T>>>(what: &str, mut f: impl FnMut() -> F) -> T {
+    for _ in 0..100 {
+        if let Some(v) = f().await {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("timed out waiting for: {what}");
+}
+
+fn entry(title: &str, pw: &str) -> Entry {
+    Entry { title: title.into(), url: format!("https://{title}.test"), username: "me".into(), password: pw.into(), notes: String::new() }
+}
+
+/// Create an identity on `a` and bring `b` into it, checking the codes match.
+async fn pair(a: &Daemon, b: &Daemon) {
+    if !a.initialized() {
+        a.init().unwrap();
+    }
+    let code_b = b.join_start(a.local_addr().unwrap()).await.unwrap();
+    let pending = eventually("pending join on A", || async { a.pending().first().cloned() }).await;
+    assert_eq!(pending.0, code_b, "both screens must show the same code");
+    a.resolve_join(&code_b, true).unwrap();
+    eventually("B joined", || async { b.initialized().then_some(()) }).await;
+    // From here on they find each other: B knows A's address, A learns B's from the dial.
+    a.note_peer(b.device_key(), "B".into(), vec![b.local_addr().unwrap()]);
+    b.note_peer(a.device_key(), "A".into(), vec![a.local_addr().unwrap()]);
+}
+
+#[tokio::test]
+async fn second_device_joins_and_vault_syncs() {
+    let (a, _da) = new_device("laptop").await;
+    let (b, _db) = new_device("phone").await;
+
+    let phrase = a.init().unwrap();
+    assert_eq!(phrase.split_whitespace().count(), 24);
+    let id = a.vault_put(None, &entry("github", "hunter2")).unwrap();
+
+    pair(&a, &b).await;
+    assert_eq!(b.devices().unwrap().len(), 2);
+
+    // The entry made before joining reaches B, decrypted with the shared vault key.
+    let got = eventually("vault entry on B", || async { b.vault_get(&id).unwrap() }).await;
+    assert_eq!(got.password, "hunter2");
+
+    // A change on B reaches A, and a delete propagates as a tombstone.
+    let id2 = b.vault_put(None, &entry("bank", "s3cret")).unwrap();
+    eventually("B's entry on A", || async { a.vault_get(&id2).unwrap() }).await;
+    a.vault_delete(&id).unwrap();
+    eventually("delete on B", || async { b.vault_get(&id).unwrap().is_none().then_some(()) }).await;
+    assert_eq!(b.vault_list().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn clips_are_announced_eagerly_and_fetched_lazily() {
+    let (a, _da) = new_device("laptop").await;
+    let (b, _db) = new_device("phone").await;
+    pair(&a, &b).await;
+    eventually("link up", || async { (a.status().connected > 0 && b.status().connected > 0).then_some(()) }).await;
+
+    let id = a.clip_capture(b"https://example.com/pricing", "text/plain", false).unwrap();
+    let hex_id = hex::encode(id);
+
+    let row = eventually("announcement on B", || async {
+        b.clip_list(10).unwrap().into_iter().find(|c| c.id == hex_id)
+    })
+    .await;
+    assert!(!row.cached, "content must not travel until it is needed");
+    assert!(row.online);
+    assert_eq!(row.snippet.as_deref(), Some("https://example.com/pricing"));
+
+    let bytes = b.clip_content(&id).await.unwrap();
+    assert_eq!(bytes, b"https://example.com/pricing");
+    assert!(b.clip_list(10).unwrap().iter().find(|c| c.id == hex_id).unwrap().cached);
+
+    // Concealed clips announce no preview.
+    let secret = a.clip_capture(b"hunter2", "text/plain", true).unwrap();
+    let row = eventually("concealed clip", || async {
+        b.clip_list(10).unwrap().into_iter().find(|c| c.id == hex::encode(secret))
+    })
+    .await;
+    assert_eq!(row.snippet, None);
+}
+
+#[tokio::test]
+async fn a_stranger_cannot_join_without_approval_or_read_anything() {
+    let (a, _da) = new_device("laptop").await;
+    let (c, _dc) = new_device("stranger").await;
+    a.init().unwrap();
+    a.vault_put(None, &entry("secret", "pw")).unwrap();
+    a.clip_capture(b"private", "text/plain", false).unwrap();
+
+    // The stranger asks to join. Nothing happens until a human approves.
+    let code = c.join_start(a.local_addr().unwrap()).await.unwrap();
+    eventually("pending", || async { (!a.pending().is_empty()).then_some(()) }).await;
+    assert!(!c.initialized());
+    assert_eq!(a.devices().unwrap().len(), 1);
+
+    // Denying ends it, and the stranger learns nothing.
+    a.resolve_join(&code, false).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!c.initialized());
+    assert!(c.vault_list().is_err(), "an uninitialised device has no vault");
+    assert!(c.clip_list(10).unwrap().is_empty());
+    assert_eq!(a.devices().unwrap().len(), 1, "a denied device gets no certificate");
+}
+
+#[tokio::test]
+async fn state_survives_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let ks = Arc::new(MemoryKeyStore::new());
+    let id;
+    {
+        let a = start(dir.path(), "laptop", ks.clone()).await;
+        a.init().unwrap();
+        id = a.vault_put(None, &entry("persisted", "pw")).unwrap();
+    }
+    // Same data dir and key store, new process-equivalent.
+    let a = start(dir.path(), "laptop", ks).await;
+    assert!(a.initialized());
+    assert_eq!(a.vault_get(&id).unwrap().unwrap().password, "pw");
+    assert_eq!(a.devices().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn sas_codes_match_and_differ_per_pair() {
+    use hush_core::identity::DeviceKey;
+    let (x, y, z) = (DeviceKey::generate().public(), DeviceKey::generate().public(), DeviceKey::generate().public());
+    assert_eq!(hush_daemon::sas(&x, &y), hush_daemon::sas(&y, &x), "order must not matter");
+    assert_ne!(hush_daemon::sas(&x, &y), hush_daemon::sas(&x, &z), "a different peer gives a different code");
+}
+
+#[tokio::test]
+async fn unauthenticated_peers_are_refused_every_data_request() {
+    use hush_core::identity::DeviceKey;
+    use hush_daemon::proto::{Req, Resp};
+    use hush_net::frame::{read_msg, write_msg};
+
+    let (a, _da) = new_device("laptop").await;
+    a.init().unwrap();
+    a.vault_put(None, &entry("secret", "pw")).unwrap();
+    let clip = a.clip_capture(b"private", "text/plain", false).unwrap();
+
+    // A raw QUIC client with a key A has never certified.
+    let rogue = hush_net::Node::bind("127.0.0.1:0".parse().unwrap(), &DeviceKey::generate(), hush_net::policy_any()).unwrap();
+    let peer = rogue.connect(a.local_addr().unwrap()).await.unwrap();
+
+    for req in [Req::PullOps, Req::PullCerts, Req::ListClips, Req::Fetch(clip), Req::PushOps(vec![]), Req::PushClips(vec![])] {
+        let name = format!("{req:?}");
+        let (mut s, mut r) = peer.conn.open_bi().await.unwrap();
+        write_msg(&mut s, &req).await.unwrap();
+        s.finish().unwrap();
+        let resp: Resp = tokio::time::timeout(Duration::from_secs(5), read_msg(&mut r)).await.unwrap().unwrap();
+        assert!(matches!(resp, Resp::Err(_)), "{name} must be refused, got {resp:?}");
+    }
+}

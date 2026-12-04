@@ -49,6 +49,16 @@ impl Identity {
         Self { signing: SigningKey::from_bytes(seed.as_bytes()) }
     }
 
+    /// Rebuild from the signing seed. Every trusted device holds this so any of them
+    /// can approve a new device; it is stored only in the OS key store.
+    pub fn from_seed(seed: &[u8; 32]) -> Self {
+        Self { signing: SigningKey::from_bytes(seed) }
+    }
+
+    pub fn seed(&self) -> Zeroizing<[u8; 32]> {
+        Zeroizing::new(self.signing.to_bytes())
+    }
+
     pub fn public(&self) -> PublicKey {
         self.signing.verifying_key().to_bytes()
     }
@@ -128,6 +138,12 @@ mod tests {
         assert_eq!(phrase.split_whitespace().count(), 24);
         let again = Identity::from_recovery_phrase(&phrase).unwrap();
         assert_eq!(id.public(), again.public());
+    }
+
+    #[test]
+    fn seed_roundtrip_keeps_identity() {
+        let (id, _) = Identity::generate();
+        assert_eq!(Identity::from_seed(&id.seed()).public(), id.public());
     }
 
     #[test]

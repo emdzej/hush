@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS clips (
     meta       BLOB NOT NULL,
     content    BLOB
 );
+CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS certs (device BLOB PRIMARY KEY, cert BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS clips_created ON clips (created_ms DESC);
 ";
 
@@ -120,6 +122,38 @@ impl Store {
         blobs
             .map(|b| ciborium::from_reader(b?.as_slice()).map_err(|_| Error::Encoding))
             .collect()
+    }
+
+    // ---- meta and device certificates ------------------------------------
+
+    pub fn meta_get(&self, k: &str) -> Result<Option<Vec<u8>>> {
+        Ok(self.db.query_row("SELECT v FROM meta WHERE k = ?1", [k], |r| r.get(0)).optional()?)
+    }
+
+    pub fn meta_set(&self, k: &str, v: &[u8]) -> Result<()> {
+        self.db.execute("INSERT INTO meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2", params![k, v])?;
+        Ok(())
+    }
+
+    pub fn put_cert(&self, cert: &hush_core::identity::DeviceCert) -> Result<()> {
+        let mut buf = Vec::new();
+        ciborium::into_writer(cert, &mut buf).map_err(|_| Error::Encoding)?;
+        self.db.execute(
+            "INSERT INTO certs (device, cert) VALUES (?1, ?2) ON CONFLICT(device) DO UPDATE SET cert = ?2",
+            params![&cert.device[..], buf],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_cert(&self, device: &[u8; 32]) -> Result<()> {
+        self.db.execute("DELETE FROM certs WHERE device = ?1", [&device[..]])?;
+        Ok(())
+    }
+
+    pub fn certs(&self) -> Result<Vec<hush_core::identity::DeviceCert>> {
+        let mut stmt = self.db.prepare("SELECT cert FROM certs ORDER BY rowid")?;
+        let rows = stmt.query_map([], |r| r.get::<_, Vec<u8>>(0))?;
+        rows.map(|b| ciborium::from_reader(b?.as_slice()).map_err(|_| Error::Encoding)).collect()
     }
 
     // ---- clips ---------------------------------------------------------
@@ -285,6 +319,24 @@ mod tests {
         assert!(s.clip(&[1; 16]).unwrap().is_none());
         assert_eq!(s.content(&[1; 16]).unwrap(), None);
         assert!(s.clip(&[2; 16]).unwrap().is_some());
+    }
+
+    #[test]
+    fn meta_and_certs_persist() {
+        use hush_core::identity::{DeviceKey, Identity};
+        let s = Store::open_in_memory(&SecretKey::generate()).unwrap();
+        assert_eq!(s.meta_get("name").unwrap(), None);
+        s.meta_set("name", b"mac").unwrap();
+        s.meta_set("name", b"mac2").unwrap();
+        assert_eq!(s.meta_get("name").unwrap().unwrap(), b"mac2");
+
+        let (id, _) = Identity::generate();
+        let cert = id.issue_cert(DeviceKey::generate().public(), "pixel", 1);
+        s.put_cert(&cert).unwrap();
+        s.put_cert(&cert).unwrap();
+        assert_eq!(s.certs().unwrap(), vec![cert.clone()]);
+        s.remove_cert(&cert.device).unwrap();
+        assert!(s.certs().unwrap().is_empty());
     }
 
     #[test]
