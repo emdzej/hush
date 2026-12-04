@@ -1,7 +1,8 @@
 //! Pure logic for the management window's lists and forms: discovered devices, the device list, password
 //! entry validation, backup passphrases, the hotkey table. No OS calls, so it is tested on every platform.
 
-use hush_client::models::{Device, Discovered, Peer};
+use crate::display;
+use hush_client::models::{ClipSummary, Device, Discovered, EntrySummary, Peer};
 use std::net::{IpAddr, SocketAddr};
 
 pub const DEFAULT_PORT: u16 = 4433;
@@ -153,6 +154,125 @@ pub fn csv_reminder(count: usize, file: &str) -> String {
     format!("Imported {count} logins. The file {file} holds all your passwords in plain text: delete it now.")
 }
 
+// ---- lists ---------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClipRow {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub badge: &'static str,
+    /// Right-hand state label: empty when the content is here.
+    pub state: &'static str,
+    pub dim: bool,
+    pub pinned: bool,
+}
+
+/// The clips list as the window shows it: filtered by the search box, newest first (the daemon's order).
+pub fn clip_rows(clips: &[ClipSummary], query: &str, now_ms: u64) -> Vec<ClipRow> {
+    display::filter_clips(clips, query)
+        .iter()
+        .map(|c| {
+            let st = display::state(c);
+            ClipRow {
+                id: c.id.clone(),
+                title: display::title(c),
+                subtitle: display::subtitle(c, now_ms),
+                badge: match display::kind(&c.mime) {
+                    display::Kind::Text => "TXT",
+                    display::Kind::Image => "IMG",
+                    display::Kind::File => "FILE",
+                },
+                state: match st {
+                    display::ClipState::Ready => "",
+                    display::ClipState::OnDemand => "On demand",
+                    display::ClipState::DeviceOffline => "Device offline",
+                },
+                dim: st == display::ClipState::DeviceOffline,
+                pinned: c.pinned,
+            }
+        })
+        .collect()
+}
+
+pub fn clips_empty_text(total: usize, query: &str) -> &'static str {
+    if total > 0 && !query.trim().is_empty() {
+        "No clips match your search."
+    } else {
+        "Nothing was copied on your devices in the last 24 hours. Copy something and it shows up here."
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoginRow {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+}
+
+pub fn login_rows(entries: &[EntrySummary], query: &str) -> Vec<LoginRow> {
+    display::filter_entries(entries, query)
+        .into_iter()
+        .map(|e| {
+            let host = display::context::host(&e.url);
+            let subtitle = match (e.username.is_empty(), host.is_empty()) {
+                (false, false) => format!("{} · {host}", e.username),
+                (false, true) => e.username.clone(),
+                (true, false) => host,
+                (true, true) => String::new(),
+            };
+            LoginRow { id: e.id, title: if e.title.is_empty() { "(no name)".to_owned() } else { e.title }, subtitle }
+        })
+        .collect()
+}
+
+pub fn logins_empty_text(total: usize, query: &str) -> &'static str {
+    if total > 0 && !query.trim().is_empty() {
+        "No logins match your search."
+    } else {
+        "No logins yet. Add one, or import a CSV from Apple Passwords or another password manager."
+    }
+}
+
+// ---- files ---------------------------------------------------------------------------------------
+
+/// The MIME type to announce for a file chosen in the file dialog.
+pub fn mime_for_name(name: &str) -> &'static str {
+    match name.rsplit('.').next().map(str::to_ascii_lowercase).as_deref() {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
+        Some("tif") | Some("tiff") => "image/tiff",
+        Some("pdf") => "application/pdf",
+        Some("txt") | Some("md") | Some("log") => "text/plain",
+        Some("json") => "application/json",
+        Some("zip") => "application/zip",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Largest file the window sends (the daemon's own limit is the same default).
+pub const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
+
+/// `YYYY-MM-DD` (UTC) for a Unix time in milliseconds. Used in the backup file name.
+pub fn date_ymd(unix_ms: u64) -> String {
+    // Howard Hinnant's civil-from-days algorithm.
+    let days = (unix_ms / 86_400_000) as i64;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 // ---- settings ------------------------------------------------------------------------------------
 
 /// The global shortcuts, as shown in Settings. They are fixed in this version.
@@ -253,6 +373,68 @@ mod tests {
     fn messages_for_files() {
         assert_eq!(backup_file_name("2026-12-04"), "hush-backup-2026-12-04.hush");
         assert!(csv_reminder(6, "passwords.csv").contains("delete it now"));
+    }
+
+    fn clip(id: &str, mime: &str, cached: bool, online: bool, snippet: Option<&str>) -> ClipSummary {
+        ClipSummary {
+            id: id.into(),
+            origin: "o".into(),
+            origin_name: "iPad".into(),
+            created_ms: 1_000,
+            mime: mime.into(),
+            size: 2048,
+            name: None,
+            secret: false,
+            snippet: snippet.map(str::to_owned),
+            cached,
+            pinned: false,
+            online,
+        }
+    }
+
+    #[test]
+    fn clip_rows_carry_state_badge_and_dimming() {
+        let clips = vec![
+            clip("a", "text/plain", true, true, Some("https://example.com/pricing")),
+            clip("b", "image/png", false, true, None),
+            clip("c", "application/pdf", false, false, None),
+        ];
+        let rows = clip_rows(&clips, "", 61_000);
+        assert_eq!(rows.iter().map(|r| (r.badge, r.state, r.dim)).collect::<Vec<_>>(), vec![("TXT", "", false), ("IMG", "On demand", false), ("FILE", "Device offline", true)]);
+        assert_eq!(rows[0].title, "https://example.com/pricing");
+        assert!(rows[0].subtitle.starts_with("iPad · 1 min ago"));
+        assert_eq!(clip_rows(&clips, "pricing", 0).len(), 1, "search filters");
+        assert_eq!(clips_empty_text(3, "zzz"), "No clips match your search.");
+        assert!(clips_empty_text(0, "").contains("last 24 hours"));
+    }
+
+    #[test]
+    fn login_rows_show_username_and_site() {
+        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into() };
+        let rows = login_rows(&[e("1", "GitHub", "https://github.com/login", "alex"), e("2", "", "", ""), e("3", "Bank", "", "me")], "");
+        assert_eq!(rows[0].subtitle, "alex · github.com");
+        assert_eq!(rows[1].title, "(no name)");
+        assert_eq!(rows[2].subtitle, "me");
+        assert_eq!(login_rows(&[e("1", "GitHub", "https://github.com", "alex")], "bank").len(), 0);
+        assert!(logins_empty_text(0, "").contains("Add one"));
+    }
+
+    #[test]
+    fn mime_types_by_extension() {
+        assert_eq!(mime_for_name("Photo.JPG"), "image/jpeg");
+        assert_eq!(mime_for_name("report.pdf"), "application/pdf");
+        assert_eq!(mime_for_name("noextension"), "application/octet-stream");
+        assert_eq!(mime_for_name("archive.tar.gz"), "application/octet-stream");
+    }
+
+    #[test]
+    fn dates_are_calendar_correct() {
+        assert_eq!(date_ymd(0), "1970-01-01");
+        assert_eq!(date_ymd(951_782_400_000), "2000-02-29", "a leap day");
+        assert_eq!(date_ymd(1_764_806_400_000), "2025-12-04");
+        assert_eq!(date_ymd(1_798_675_200_000), "2026-12-31");
+        assert_eq!(date_ymd(1_798_761_599_999), "2026-12-31", "the last millisecond of the year");
+        assert_eq!(date_ymd(1_798_761_600_000), "2027-01-01");
     }
 
     #[test]
