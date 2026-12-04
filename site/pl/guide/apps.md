@@ -56,7 +56,13 @@ Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze s
 
 **Co sprawdzono:** aplikacja buduje się i działa w symulatorze iOS, znalazła Maca przez mDNS, dołączyła do niego z zgodnymi kodami po zatwierdzeniu, zsynchronizowała hasła i pobrała obraz na żądanie zaszyfrowanym połączeniem. Baza jest zaszyfrowana i leży we współdzielonym kontenerze App Group.
 
-**Czego nie sprawdzono:** rozszerzenia klawiatury i AutoFill są zbudowane i osadzone, ale przetestowano tylko ich ścieżkę odczytu, nie włączano ich ani nie używano w innych aplikacjach. Dotknięcia takie jak kopiowanie, dodawanie, import i eksport są napisane, ale w symulatorze sterowano nimi argumentami uruchomienia, a nie ręcznie. Nie uruchamiano na prawdziwym urządzeniu ani na iPadzie. Współdzielenie sejfu z rozszerzeniami wymaga zespołu deweloperskiego w Xcode.
+**Klawiatura Hush działa w innej aplikacji.** W symulatorze, po dodaniu klawiatury w Ustawieniach i wybraniu jej w Safari, elementy z Maca pojawiły się jako kafelki, a dotknięcie jednego wstawiło dokładnie ten tekst do pola na stronie. Działa bez „Zezwól na pełny dostęp”, zajmuje około 28 MB (limit na urządzeniach to około 48 MB) i nie otwiera połączeń sieciowych: tylko czyta współdzieloną bazę.
+
+<div class="shots phones">
+<figure><img src="/screens/ios-keyboard.png" alt="Klawiatura Hush w Safari z ostatnimi elementami jako kafelkami i wstawionym tekstem" /><figcaption>Klawiatura Hush w Safari: dotknij kafelka, aby wstawić tekst. (Pierwsza linia każdego kafelka jest lekko rozmyta, to znany błąd kosmetyczny.)</figcaption></figure>
+</div>
+
+**Czego nie sprawdzono:** **dostawca AutoFill nigdy nie działał**. Symulator nigdy nie zaproponował Hush jako źródła AutoFill, więc ścieżka wypełniania, sprawdzenie Face ID i pasek podpowiedzi są nieprzetestowane; czy to ograniczenie symulatora, czy coś jeszcze do poprawienia, wymaga prawdziwego urządzenia. Testy znalazły jeden prawdziwy błąd: uprawnienie AutoFill było przy aplikacji, a nie przy rozszerzeniu, więc iOS nigdy nie mógł wymienić Hush jako dostawcy. Jest to naprawione. Dotknięcia takie jak kopiowanie, dodawanie, import i eksport były w symulatorze sterowane argumentami uruchomienia, a nie ręcznie. Nie uruchamiano na prawdziwym urządzeniu ani na iPadzie. Współdzielenie sejfu z rozszerzeniami wymaga zespołu deweloperskiego w Xcode.
 
 ## Linux
 
