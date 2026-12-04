@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build Hush.app: the menu-bar app plus the hushd daemon and hush CLI from the Rust build.
 #
-#   ./build-app.sh                       uses ../../target/release/{hushd,hush} if present
+#   ./build-app.sh                       builds hushd and hush (cargo --release) and bundles them
 #   HUSH_BIN_DIR=/path ./build-app.sh    take hushd and hush from another directory
 #   OUT=dist ./build-app.sh              write dist/Hush.app (default: build/Hush.app)
 set -euo pipefail
@@ -11,6 +11,11 @@ OUT="${OUT:-build}"
 APP="$OUT/Hush.app"
 BIN_DIR="${HUSH_BIN_DIR:-$ROOT/target/release}"
 VERSION="${VERSION:-0.1.0}"
+
+# Always rebuild the engine so the bundle never ships a stale hushd (cargo is a no-op when up to date).
+if [ -z "${HUSH_BIN_DIR:-}" ]; then
+  (cd "$ROOT" && cargo build --release -p hush-daemon -p hush-cli)
+fi
 
 swift build -c release
 SWIFT_BIN="$(swift build -c release --show-bin-path)/HushMac"

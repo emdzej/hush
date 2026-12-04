@@ -153,6 +153,23 @@ async fn state_survives_a_restart() {
     assert_eq!(a.vault_get(&id).unwrap().unwrap().password, "pw");
     assert_eq!(a.devices().unwrap().len(), 1);
     assert_eq!(a.manual_peers(), vec!["100.64.0.7:4433".parse().unwrap()], "manual peers must survive a restart");
+    drop(a);
+
+}
+
+#[tokio::test]
+async fn a_renamed_device_recertifies_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    let ks = Arc::new(MemoryKeyStore::new());
+    {
+        let a = start(dir.path(), "device", ks.clone()).await;
+        a.init().unwrap();
+        a.shutdown();
+    }
+    let a = start(dir.path(), "Michał's MacBook", ks).await;
+    let certs = a.devices().unwrap();
+    assert_eq!(certs.len(), 1);
+    assert_eq!(certs[0].name, "Michał's MacBook");
 }
 
 #[tokio::test]
