@@ -14,7 +14,7 @@ enum Fmt {
     static func age(ms: UInt64, now: Date = Date()) -> String {
         let secs = Int(now.timeIntervalSince1970) - Int(ms / 1000)
         switch secs {
-        case ..<10: return "now"
+        case ..<10: return String(localized: "now")
         case ..<60: return "\(secs) s"
         case ..<3600: return "\(secs / 60) m"
         case ..<86400: return "\(secs / 3600) h"
@@ -29,7 +29,7 @@ enum Fmt {
 
     /// The text of a saved recovery-phrase file: a title, a warning, then the numbered words.
     static func recoveryFile(_ phrase: String) -> String {
-        "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n"
+        String(localized: "Hush recovery phrase") + "\n" + String(localized: "Anyone with these words can rebuild your identity. Keep this file offline.") + "\n\n"
             + numberedWords(phrase).map { "\($0.0). \($0.1)\n" }.joined()
     }
 

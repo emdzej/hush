@@ -31,7 +31,7 @@ struct SharedThing: Identifiable {
     var summary: String {
         switch payload {
         case .text(let t): return t.count > 140 ? String(t.prefix(140)) + "…" : t
-        case .file: return name ?? "File"
+        case .file: return name ?? String(localized: "File")
         }
     }
     var isText: Bool { if case .text = payload { return true } else { return false } }
@@ -57,9 +57,9 @@ final class ShareModel: ObservableObject {
                 if let t = await Self.loadThing(p) { things.append(t) }
             }
         }
-        if things.isEmpty { error = "Nothing Hush can send here." }
+        if things.isEmpty { error = String(localized: "Nothing Hush can send here.") }
         if let big = things.first(where: { $0.size > Self.maxBytes }) {
-            error = "\(big.name ?? "This item") is larger than 100 MB, the most Hush sends."
+            error = String(localized: "\(big.name ?? "This item") is larger than 100 MB, the most Hush sends.")
         }
     }
 
@@ -78,7 +78,7 @@ final class ShareModel: ObservableObject {
             queued = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.finish() }
         } catch {
-            self.error = "Could not queue it: \(error.localizedDescription)"
+            self.error = String(localized: "Could not queue it: \(error.localizedDescription)")
         }
     }
 

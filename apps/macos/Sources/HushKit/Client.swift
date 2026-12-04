@@ -8,7 +8,7 @@ public enum HushError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .notRunning(let p): return "hushd is not running (no socket at \(p))"
+        case .notRunning(let p): return String(localized: "hushd is not running (no socket at \(p))")
         case .io(let m): return "connection problem: \(m)"
         case .engine(let m): return m
         case .decode(let m): return "unexpected reply: \(m)"

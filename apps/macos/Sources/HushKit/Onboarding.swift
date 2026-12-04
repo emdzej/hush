@@ -37,13 +37,9 @@ public enum RecoveryPhrase {
     /// Plain-text export: a warning and the numbered words, one per line.
     public static func exportText(_ phrase: String) -> String {
         let numbered = words(phrase).enumerated().map { String(format: "%2d. %@", $0.offset + 1, $0.element) }.joined(separator: "\n")
-        return """
-        Hush recovery phrase
-        Anyone with these words can rebuild your identity. Keep this file offline.
-
-        \(numbered)
-
-        """
+        return String(localized: "Hush recovery phrase") + "\n"
+            + String(localized: "Anyone with these words can rebuild your identity. Keep this file offline.") + "\n\n"
+            + numbered + "\n"
     }
 
     public static func message(_ c: Check) -> String? {
@@ -70,8 +66,8 @@ public enum PassphraseCheck {
 
     public static func message(_ p: Problem) -> String {
         switch p {
-        case .tooShort: return "Use at least \(minimumLength) characters"
-        case .mismatch: return "The two entries differ"
+        case .tooShort: return String(localized: "Use at least \(minimumLength) characters")
+        case .mismatch: return String(localized: "The two entries differ")
         }
     }
 }

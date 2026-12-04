@@ -2,7 +2,17 @@ import Foundation
 
 /// This machine's own addresses, so the user can type one into another device.
 public enum LocalAddresses {
-    public enum Kind: String, Equatable { case lan = "Local network", tailnet = "Tailscale", other = "Other" }
+    public enum Kind: String, Equatable {
+        case lan = "Local network", tailnet = "Tailscale", other = "Other"
+        /// What the Devices page shows, in the user's language.
+        public var label: String {
+            switch self {
+            case .lan: String(localized: "the local network")
+            case .tailnet: "Tailscale"
+            case .other: String(localized: "another network")
+            }
+        }
+    }
 
     public struct Address: Equatable, Identifiable {
         public var ip: String

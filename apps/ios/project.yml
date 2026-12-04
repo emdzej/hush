@@ -5,6 +5,8 @@ options:
     iOS: "17.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
+  # English source strings, Polish translation: Shared/Localizable.xcstrings (see apps/l10n).
+  developmentLanguage: en
 settings:
   base:
     SWIFT_VERSION: "5.10"
@@ -149,6 +151,7 @@ targets:
       - path: ShareExtension
       - path: Shared/SharedConfig.swift
       - path: Shared/Outbox.swift
+      - path: Shared/Localizable.xcstrings
     attributes:
       SystemCapabilities:
         com.apple.ApplicationGroups.iOS:

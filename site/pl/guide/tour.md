@@ -4,9 +4,9 @@ To przewodnik po codziennym używaniu Hush, od pierwszego urządzenia po odzyski
 
 ## 1. Zacznij na pierwszym urządzeniu
 
-Otwórz Hush. Za pierwszym razem okno pokazuje ekran powitalny: nadaj tożsamości nazwę (zwykle własne imię; pozostałe urządzenia zobaczą ją przy dołączaniu) i wybierz **Create identity**.
+Otwórz Hush. Za pierwszym razem okno pokazuje ekran powitalny: nadaj tożsamości nazwę (zwykle własne imię; pozostałe urządzenia zobaczą ją przy dołączaniu) i wybierz **Utwórz tożsamość**.
 
-Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze albo użyj **Save to file…** i trzymaj plik poza siecią. Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska.
+Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze albo użyj **Zapisz do pliku…** i trzymaj plik poza siecią. Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska.
 
 <div class="shots">
 <figure><img src="/screens/mac-welcome.png" alt="Ekran powitalny Hush w macOS" /><figcaption>Ekran powitalny na Macu.</figcaption></figure>
@@ -14,7 +14,7 @@ Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze 
 </div>
 
 <div class="shots phones">
-<figure><img src="/screens/ios-first-run.png" alt="Ekran powitalny Hush na iOS" /><figcaption>Na iPhonie: utwórz tożsamość albo dołącz do urządzenia, które już masz.</figcaption></figure>
+<figure><img src="/screens/pl/ios-first-run.png" alt="Ekran powitalny Hush na iOS" /><figcaption>Na iPhonie: utwórz tożsamość albo dołącz do urządzenia, które już masz.</figcaption></figure>
 </div>
 
 ::: details Z wiersza poleceń
@@ -27,18 +27,18 @@ hush init --name "Alex"            # --save slowa.txt zapisze też słowa do now
 
 ## 2. Dodaj drugie urządzenie
 
-Na nowym urządzeniu wybierz **Join my other devices**. Pobliskie tożsamości są wymienione z nazwy, z urządzeniem, na którym je znaleziono („Alex, przez MacBook Pro”); wybierz swoją. Oba urządzenia pokażą wtedy **ten sam 6-cyfrowy kod**: nowe, gdy czeka, a drugie w **Devices**, gdzie je zatwierdzisz (**Approve**).
+Na nowym urządzeniu wybierz **Dołącz do moich urządzeń**. Pobliskie tożsamości są wymienione z nazwy, z urządzeniem, na którym je znaleziono („Alex, przez MacBook Pro”); wybierz swoją. Oba urządzenia pokażą wtedy **ten sam 6-cyfrowy kod**: nowe, gdy czeka, a drugie w **Urządzenia**, gdzie je zatwierdzisz (**Zatwierdź**).
 
 <div class="shots phones">
-<figure><img src="/screens/ios-join-code.png" alt="Kod dołączenia na nowym urządzeniu podczas oczekiwania" /><figcaption>Nowe urządzenie czeka i pokazuje swój kod.</figcaption></figure>
-<figure><img src="/screens/ios-devices.png" alt="Lista urządzeń po zatwierdzeniu" /><figcaption>Karta Urządzenia po zatwierdzeniu.</figcaption></figure>
+<figure><img src="/screens/pl/ios-join-code.png" alt="Kod dołączenia na nowym urządzeniu podczas oczekiwania" /><figcaption>Nowe urządzenie czeka i pokazuje swój kod.</figcaption></figure>
+<figure><img src="/screens/pl/ios-devices.png" alt="Lista urządzeń po zatwierdzeniu" /><figcaption>Karta Urządzenia po zatwierdzeniu.</figcaption></figure>
 </div>
 
 <div class="shots">
 <figure><img src="/screens/mac-window-devices.png" alt="Zatwierdzanie prośby o dołączenie w macOS" /><figcaption>Zatwierdź na urządzeniu, które już masz, tylko jeśli kod się zgadza.</figcaption></figure>
 </div>
 
-Zatwierdzaj tylko wtedy, gdy kody są identyczne. Inny kod oznacza, że coś stoi między urządzeniami, więc odrzuć prośbę. Urządzenia w jednej sieci znajdują się same; przez VPN, np. Tailscale, wpisz adres drugiego urządzenia (strona **Devices** pokazuje adresy tego urządzenia w sieci lokalnej i w Tailscale).
+Zatwierdzaj tylko wtedy, gdy kody są identyczne. Inny kod oznacza, że coś stoi między urządzeniami, więc odrzuć prośbę. Urządzenia w jednej sieci znajdują się same; przez VPN, np. Tailscale, wpisz adres drugiego urządzenia (strona **Urządzenia** pokazuje adresy tego urządzenia w sieci lokalnej i w Tailscale).
 
 ::: details Z wiersza poleceń
 ```text
@@ -56,7 +56,7 @@ $ hush approve "847 045"
 
 ## 3. Kopiuj tu, wklejaj tam
 
-Kopiuj jak zwykle. Po chwili pozostałe urządzenia pokażą element na liście (strona **Clips** w oknie), ale treść zostaje na miejscu, dopóki jej nie użyjesz. Z wiersza poleceń:
+Kopiuj jak zwykle. Po chwili pozostałe urządzenia pokażą element na liście (strona **Schowek** w oknie), ale treść zostaje na miejscu, dopóki jej nie użyjesz. Z wiersza poleceń:
 
 ```text
 $ hush clips
@@ -82,11 +82,11 @@ Warto wiedzieć:
 - Historia trwa domyślnie **24 godziny**. Przypnij element, by go zachować.
 - Działają tekst, obrazy i pliki, do 100 MB każdy. Zapiszesz plik przez `hush paste --remote -o plik`.
 - `hush secret "tok_abc"` wysyła coś bez podglądu, co znika po 60 sekundach.
-- W macOS to, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane. Gdzie indziej włącz **Pause recording what I copy** w Settings (albo `hush pause`) przed pracą z wrażliwymi danymi.
+- W macOS to, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane. Gdzie indziej włącz **Wstrzymaj zapisywanie tego, co kopiuję** w Ustawieniach (albo `hush pause`) przed pracą z wrażliwymi danymi.
 - Element z innego urządzenia nigdy nie trafia do Twojego schowka, dopóki go nie wybierzesz.
 
 <div class="shots phones">
-<figure><img src="/screens/ios-clips.png" alt="Schowek na iOS z obrazem w wierszu" /><figcaption>Na iPhonie otwórz element, aby go pobrać; obrazy są widoczne w liście.</figcaption></figure>
+<figure><img src="/screens/pl/ios-clips.png" alt="Schowek na iOS z obrazem w wierszu" /><figcaption>Na iPhonie otwórz element, aby go pobrać; obrazy są widoczne w liście.</figcaption></figure>
 </div>
 
 ## 4. Hasła
@@ -94,7 +94,7 @@ Warto wiedzieć:
 Raz zaimportuj hasła:
 
 - **Hasła Apple** (macOS / iOS 26+): **Eksportuj dane do innej aplikacji** → Hush. Dane logowania trafiają wprost, żaden plik nie powstaje.
-- **Eksport CSV** z Haseł Apple lub innego menedżera: **Import from Apple Passwords (CSV)…** na stronie Hasła (albo `hush vault import hasla.csv`), a potem usuń plik: zawiera wszystkie hasła jawnym tekstem.
+- **Eksport CSV** z Haseł Apple lub innego menedżera: **Importuj z Haseł Apple (CSV)…** na stronie Hasła (albo `hush vault import hasla.csv`), a potem usuń plik: zawiera wszystkie hasła jawnym tekstem.
 
 Potem używaj ich bez kopiowania:
 
@@ -110,20 +110,20 @@ Potem używaj ich bez kopiowania:
 - Na iPhonie włącz Hush w Ustawienia > Ogólne > Autouzupełnianie i hasła: pola logowania zaproponują dane z Hush po Face ID.
 
 <div class="shots phones">
-<figure><img src="/screens/ios-passwords.png" alt="Lista haseł na iOS" /><figcaption>Lista na iPhonie.</figcaption></figure>
-<figure><img src="/screens/ios-password-detail.png" alt="Szczegóły wpisu z ukrytym hasłem" /><figcaption>Szczegóły: hasło ukryte, dopóki go nie odsłonisz.</figcaption></figure>
-<figure><img src="/screens/ios-passwords-dark.png" alt="Lista haseł w trybie ciemnym" /><figcaption>Tryb ciemny podąża za systemem.</figcaption></figure>
+<figure><img src="/screens/pl/ios-passwords.png" alt="Lista haseł na iOS" /><figcaption>Lista na iPhonie.</figcaption></figure>
+<figure><img src="/screens/pl/ios-password-detail.png" alt="Szczegóły wpisu z ukrytym hasłem" /><figcaption>Szczegóły: hasło ukryte, dopóki go nie odsłonisz.</figcaption></figure>
+<figure><img src="/screens/pl/ios-passwords-dark.png" alt="Lista haseł w trybie ciemnym" /><figcaption>Tryb ciemny podąża za systemem.</figcaption></figure>
 </div>
 
 ## 5. Twoje urządzenia
 
-Strona **Devices** pokazuje wszystkie urządzenia tożsamości i to, czy są połączone. **Settings → Identity** zmienia nazwę tożsamości; każde urządzenie ją przejmie.
+Strona **Urządzenia** pokazuje wszystkie urządzenia tożsamości i to, czy są połączone. **Ustawienia → Tożsamość** zmienia nazwę tożsamości; każde urządzenie ją przejmie.
 
 <div class="shots">
 <figure><img src="/screens/mac-window-settings.png" alt="Ustawienia w macOS z nazwą tożsamości" /><figcaption>Ustawienia na Macu: nazwa tożsamości, wstrzymywanie, skróty.</figcaption></figure>
 </div>
 
-Aby wycofać urządzenie, które zgubiłeś lub sprzedałeś, wybierz przy nim **Remove…**. Pozostałe urządzenia przestają mu ufać, a hasła przechodzą na nowy klucz, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc po utracie urządzenia zmień też ważne hasła.
+Aby wycofać urządzenie, które zgubiłeś lub sprzedałeś, wybierz przy nim **Usuń…**. Pozostałe urządzenia przestają mu ufać, a hasła przechodzą na nowy klucz, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc po utracie urządzenia zmień też ważne hasła.
 
 ::: details Z wiersza poleceń
 ```text
@@ -138,9 +138,9 @@ $ hush rename "Alex"
 
 ## 6. Kopia zapasowa i odzyskiwanie
 
-Kopia to plik zaszyfrowany frazą: **Export an encrypted backup…** na stronie Hasła (albo `hush vault export kopia.hush`). Rób ją od czasu do czasu.
+Kopia to plik zaszyfrowany frazą: **Eksportuj zaszyfrowaną kopię…** na stronie Hasła (albo `hush vault export kopia.hush`). Rób ją od czasu do czasu.
 
-Jeśli stracisz **wszystkie** urządzenia, potrzebujesz 24 słów i kopii. Na świeżej instalacji wybierz **I lost all my devices**, wpisz słowa, a potem **Import a Hush backup…**.
+Jeśli stracisz **wszystkie** urządzenia, potrzebujesz 24 słów i kopii. Na świeżej instalacji wybierz **Nie mam już żadnego urządzenia**, wpisz słowa, a potem **Importuj kopię Hush…**.
 
 ::: details Z wiersza poleceń
 ```sh
@@ -159,6 +159,6 @@ Same słowa odtwarzają tożsamość, nie dane, bo żaden serwer nie trzyma kopi
 | Kody się nie zgadzają | Odrzuć prośbę i zacznij od nowa. |
 | Element ma `[device offline]` | Urządzenie, które go skopiowało, jest wyłączone lub nieosiągalne. Wkleisz go, gdy wróci. |
 | Skrót nic nie robi w macOS | Nadaj uprawnienie Dostępność w Ustawieniach systemowych, inaczej okno otwiera się przy wskaźniku i nie może wklejać. |
-| Nic się nie zapisuje | Możliwe, że wstrzymałeś zapisywanie: wyłącz je w Settings (albo `hush resume`). |
+| Nic się nie zapisuje | Możliwe, że wstrzymałeś zapisywanie: wyłącz je w Ustawieniach (albo `hush resume`). |
 
 Dalej: [Aplikacje](/pl/guide/apps) ze skrótami każdej platformy i tym, co sprawdzono, oraz [Bezpieczeństwo](/pl/guide/security) o ochronie danych.

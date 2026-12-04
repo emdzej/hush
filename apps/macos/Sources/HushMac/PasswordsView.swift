@@ -21,7 +21,7 @@ struct PasswordsView: View {
                 if shown.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "key").font(.largeTitle).foregroundStyle(.secondary)
-                        Text(model.logins.isEmpty ? "No passwords yet" : "No matches").font(.headline)
+                        Text(model.logins.isEmpty ? String(localized: "No passwords yet") : String(localized: "No matches")).font(.headline)
                         if model.logins.isEmpty {
                             Text("Add one with +, or bring them in from an Apple Passwords export.").foregroundStyle(.secondary)
                             Button("Import from Apple Passwords…") { Task { await importCSV() } }
@@ -85,7 +85,7 @@ struct PasswordsView: View {
     }
 
     private func importCSV() async {
-        guard let url = Files.open(message: "Choose the CSV exported from Apple Passwords", types: [.commaSeparatedText, .plainText]),
+        guard let url = Files.open(message: String(localized: "Choose the CSV exported from Apple Passwords"), types: [.commaSeparatedText, .plainText]),
               let data = await model.attempt({ try Data(contentsOf: url) }),
               let n = await model.attempt({ try await model.client.importCSV(data) }) else { return }
         await model.refresh()
@@ -93,7 +93,7 @@ struct PasswordsView: View {
     }
 
     private func importBackup() {
-        guard let url = Files.open(message: "Choose a Hush backup (.hush)") else { return }
+        guard let url = Files.open(message: String(localized: "Choose a Hush backup (.hush)")) else { return }
         transfer = .importBackup(url)
     }
 }
@@ -140,8 +140,8 @@ struct LoginDetail: View {
                                         .accessibilityLabel("Password, hidden").testID("login-password-masked")
                                 }
                                 Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
-                                    .buttonStyle(.borderless).accessibilityLabel(reveal ? "Hide password" : "Show password").testID("login-reveal")
-                                Button { Paster.copySecret(e.password); model.show("Password copied; it clears in 30 seconds") } label: { Image(systemName: "doc.on.doc") }
+                                    .buttonStyle(.borderless).accessibilityLabel(reveal ? String(localized: "Hide password") : String(localized: "Show password")).testID("login-reveal")
+                                Button { Paster.copySecret(e.password); model.show(String(localized: "Password copied; it clears in 30 seconds")) } label: { Image(systemName: "doc.on.doc") }
                                     .buttonStyle(.borderless).accessibilityLabel("Copy password").testID("login-copy-password")
                             }
                         }
@@ -169,7 +169,7 @@ struct LoginDetail: View {
             Button("Delete", role: .destructive) {
                 Task {
                     if await model.attempt({ try await model.client.vaultRemove(query: id) }) != nil {
-                        await model.refresh(); model.show("Deleted"); deleted()
+                        await model.refresh(); model.show(String(localized: "Deleted")); deleted()
                     }
                 }
             }.testID("login-delete-confirm")
@@ -182,7 +182,7 @@ struct LoginDetail: View {
     private func copyPlain(_ s: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(s, forType: .string)
-        model.show("Copied")
+        model.show(String(localized: "Copied"))
     }
 }
 
@@ -200,7 +200,7 @@ struct LoginFormView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(mode.isAdd ? "Add a login" : "Edit login").font(.title2.weight(.semibold))
+            Text(mode.isAdd ? String(localized: "Add a login") : String(localized: "Edit login")).font(.title2.weight(.semibold))
             Form {
                 TextField("Title", text: $input.title).testID("form-title")
                 TextField("Website", text: $input.url).testID("form-url")
@@ -209,7 +209,7 @@ struct LoginFormView: View {
                     if showPassword { TextField("Password", text: $input.password).testID("form-password") }
                     else { SecureField("Password", text: $input.password).testID("form-password") }
                     Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye") }
-                        .buttonStyle(.plain).accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                        .buttonStyle(.plain).accessibilityLabel(showPassword ? String(localized: "Hide password") : String(localized: "Show password"))
                     Button("Generate") { input.password = PasswordGenerator.generate(); showPassword = true }
                         .buttonStyle(.bordered).testID("form-generate")
                 }
@@ -242,7 +242,7 @@ struct LoginFormView: View {
         }
         guard let id else { return }
         await model.refresh()
-        model.show(mode.isAdd ? "Login added" : "Login saved")
+        model.show(mode.isAdd ? String(localized: "Login added") : String(localized: "Login saved"))
         done(id)
         dismiss()
     }
@@ -290,7 +290,7 @@ struct ExportSheet: View {
     private func export() async {
         busy = true
         defer { busy = false }
-        guard let url = Files.save(suggested: "Hush backup.hush", message: "Save the encrypted backup"),
+        guard let url = Files.save(suggested: String(localized: "Hush backup.hush"), message: String(localized: "Save the encrypted backup")),
               let data = await model.attempt({ try await model.client.exportEncrypted(passphrase: a) }) else { return }
         if await model.attempt({ try Files.writePrivate(data, to: url) }) != nil {
             model.show("Saved \(url.lastPathComponent)")
@@ -328,7 +328,7 @@ struct ImportBackupSheet: View {
         guard let data = await model.attempt({ try Data(contentsOf: url) }),
               let n = await model.attempt({ try await model.client.importEncrypted(data, passphrase: pass) }) else { return }
         await model.refresh()
-        model.show("Imported \(n) logins")
+        model.show(String(localized: "Imported \(n) logins"))
         dismiss()
     }
 }

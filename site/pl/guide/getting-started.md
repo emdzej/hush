@@ -2,7 +2,7 @@
 
 Hush to aplikacja na każdym z Twoich urządzeń. Aplikacja pilnuje małej usługi w tle (`hushd`), która zajmuje się synchronizacją; nie musisz jej uruchamiać sam. Wszystko da się też zrobić z wiersza poleceń (`hush`), pokazanego pod każdym krokiem.
 
-Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platformy ze źródeł. Interfejs aplikacji jest na razie po angielsku, więc nazwy przycisków podajemy w oryginale.
+Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platformy ze źródeł. Aplikacje na macOS i iOS mówią po polsku, jeśli system jest ustawiony na polski; nazwy przycisków w tym przewodniku pochodzą z nich. Aplikacje na Windows i Linuksa są na razie po angielsku.
 
 ## 1. Instalacja
 
@@ -18,14 +18,14 @@ Po instalacji uruchom Hush. Na komputerze siedzi w pasku menu lub zasobniku; za 
 
 ## 2. Pierwsze urządzenie
 
-Hush zaczyna od ekranu powitalnego. Nadaj tożsamości nazwę (zwykle własne imię: inne urządzenia zobaczą ją przy dołączaniu) i wybierz **Create identity**.
+Hush zaczyna od ekranu powitalnego. Nadaj tożsamości nazwę (zwykle własne imię: inne urządzenia zobaczą ją przy dołączaniu) i wybierz **Utwórz tożsamość**.
 
 <div class="shots">
 <figure><img src="/screens/mac-welcome.png" alt="Ekran powitalny Hush w macOS: nazwa tożsamości albo dołączenie do innego urządzenia" /><figcaption>Ekran powitalny na Macu.</figcaption></figure>
 <figure><img src="/screens/mac-phrase.png" alt="24 słowa odzyskiwania z przyciskiem Save to file" /><figcaption>24 słowa odzyskiwania, pokazywane tylko raz.</figcaption></figure>
 </div>
 
-Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je albo użyj **Save to file…** i trzymaj plik poza siecią. To jedyna droga powrotu, jeśli stracisz wszystkie urządzenia; nikt ich za Ciebie nie odzyska. Zaznacz pole, by przejść dalej.
+Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je albo użyj **Zapisz do pliku…** i trzymaj plik poza siecią. To jedyna droga powrotu, jeśli stracisz wszystkie urządzenia; nikt ich za Ciebie nie odzyska. Zaznacz pole, by przejść dalej.
 
 ::: details Z wiersza poleceń
 ```sh
@@ -36,16 +36,16 @@ hush init --name "Twoje imię"         # --save slowa.txt zapisze też słowa do
 
 ## 3. Kolejne urządzenie
 
-Na nowym urządzeniu wybierz **Join my other devices**. Pobliskie tożsamości są wymienione z nazwy, z urządzeniem, na którym je znaleziono („Alex, via MacBook Pro”). Wybierz swoją, a nowe urządzenie pokaże **6-cyfrowy kod**.
+Na nowym urządzeniu wybierz **Dołącz do moich urządzeń**. Pobliskie tożsamości są wymienione z nazwy, z urządzeniem, na którym je znaleziono („Alex, przez MacBook Pro”). Wybierz swoją, a nowe urządzenie pokaże **6-cyfrowy kod**.
 
-Na urządzeniu, które już masz, prośba pojawi się w **Devices** z tym samym kodem (i jako powiadomienie). Wybierz **Approve** tylko wtedy, gdy kody są identyczne; inny kod oznacza, że coś stoi pomiędzy, więc wybierz **Deny**.
+Na urządzeniu, które już masz, prośba pojawi się w **Urządzenia** z tym samym kodem (i jako powiadomienie). Wybierz **Zatwierdź** tylko wtedy, gdy kody są identyczne; inny kod oznacza, że coś stoi pomiędzy, więc wybierz **Odrzuć**.
 
 <div class="shots">
 <figure><img src="/screens/mac-window-devices.png" alt="Strona Devices w macOS z prośbą o dołączenie, kodem i adresami tego Maca" /><figcaption>Zatwierdzanie nowego urządzenia na Macu.</figcaption></figure>
 <figure><img src="/screens/linux-devices.png" alt="Strona Devices w Linuksie z oczekującą prośbą" /><figcaption>To samo w Linuksie.</figcaption></figure>
 </div>
 
-W jednej sieci urządzenia znajdują się same. Przez VPN, np. Tailscale, wpisz adres drugiego urządzenia: strona **Devices** pokazuje adresy tego urządzenia (sieć lokalna i Tailscale) do skopiowania.
+W jednej sieci urządzenia znajdują się same. Przez VPN, np. Tailscale, wpisz adres drugiego urządzenia: strona **Urządzenia** pokazuje adresy tego urządzenia (sieć lokalna i Tailscale) do skopiowania.
 
 ::: details Z wiersza poleceń
 Na nowym urządzeniu:
@@ -70,11 +70,11 @@ Kopiuj jak zwykle. Pozostałe urządzenia od razu pokażą element na liście, a
 | ⌥⇧⌘V | Ctrl+Alt+Shift+V | Otwiera wybór ze schowka przy kursorze |
 | ⌥⌘P | Ctrl+Alt+P | Otwiera wybór danych logowania przy kursorze |
 
-Strona **Clips** w oknie pokazuje wszystko z ostatnich 24 godzin, pozwala przypiąć element i wysłać tekst lub plik. Na iPhonie udostępnij cokolwiek do **Hush** z arkusza udostępniania albo wklej klawiaturą Hush. Przed pracą z wrażliwymi danymi włącz **Pause recording what I copy** w Settings; to, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane.
+Strona **Schowek** w oknie pokazuje wszystko z ostatnich 24 godzin, pozwala przypiąć element i wysłać tekst lub plik. Na iPhonie udostępnij cokolwiek do **Hush** z arkusza udostępniania albo wklej klawiaturą Hush. Przed pracą z wrażliwymi danymi włącz **Wstrzymaj zapisywanie tego, co kopiuję** w Ustawieniach; to, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane.
 
 <div class="shots">
 <figure><img src="/screens/mac-window-clips.png" alt="Strona Clips w macOS" /><figcaption>Elementy ze wszystkich urządzeń, od najnowszych.</figcaption></figure>
-<figure><img src="/screens/ios-clips.png" alt="Schowek na iPhonie" /><figcaption>Te same elementy na iPhonie.</figcaption></figure>
+<figure><img src="/screens/pl/ios-clips.png" alt="Schowek na iPhonie" /><figcaption>Te same elementy na iPhonie.</figcaption></figure>
 </div>
 
 ::: details Z wiersza poleceń
@@ -93,13 +93,13 @@ hush pause                          # przestań zapisywać lokalne kopie
 Zaimportuj hasła raz, na dowolnym urządzeniu; do pozostałych trafią same.
 
 - **Z Haseł Apple** (macOS / iOS 26+): w aplikacji Hasła wybierz **Eksportuj dane do innej aplikacji** i wskaż Hush. Dane logowania trafiają wprost, bez pliku na dysku. (Na Macu wymaga to nowej aplikacji budowanej w Xcode; zobacz [Aplikacje](/pl/guide/apps).)
-- **Z eksportu CSV** (Hasła Apple lub zgodne): **Import from Apple Passwords (CSV)…** w menu strony Passwords, a potem usuń plik.
+- **Z eksportu CSV** (Hasła Apple lub zgodne): **Importuj z Haseł Apple (CSV)…** w menu strony Passwords, a potem usuń plik.
 
-Wypełniaj je wyborem danych logowania (⌥⌘P), który wpisuje hasło w pole zamiast kłaść je do schowka, albo przez AutoFill na iPhonie (Ustawienia → Autouzupełnianie i hasła → Hush). Strona **Passwords** dodaje, edytuje i generuje hasła oraz robi zaszyfrowaną kopię (**Export an encrypted backup…**).
+Wypełniaj je wyborem danych logowania (⌥⌘P), który wpisuje hasło w pole zamiast kłaść je do schowka, albo przez AutoFill na iPhonie (Ustawienia → Autouzupełnianie i hasła → Hush). Strona **Hasła** dodaje, edytuje i generuje hasła oraz robi zaszyfrowaną kopię (**Eksportuj zaszyfrowaną kopię…**).
 
 <div class="shots">
 <figure><img src="/screens/mac-window-passwords.png" alt="Strona Passwords w macOS" /><figcaption>Hasła na Macu.</figcaption></figure>
-<figure><img src="/screens/ios-passwords.png" alt="Hasła na iPhonie" /><figcaption>I na iPhonie.</figcaption></figure>
+<figure><img src="/screens/pl/ios-passwords.png" alt="Hasła na iPhonie" /><figcaption>I na iPhonie.</figcaption></figure>
 </div>
 
 ::: details Z wiersza poleceń
@@ -114,9 +114,9 @@ hush vault export kopia.hush        # zaszyfrowane frazą
 
 ## 6. Usuwanie urządzenia i odzyskiwanie
 
-Zgubione urządzenie usuniesz na stronie **Devices** (albo `hush remove tablet`). Żadne urządzenie mu już nie ufa, a nowe hasła używają świeżego klucza, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc zmień ważne hasła.
+Zgubione urządzenie usuniesz na stronie **Urządzenia** (albo `hush remove tablet`). Żadne urządzenie mu już nie ufa, a nowe hasła używają świeżego klucza, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc zmień ważne hasła.
 
-Jeśli stracisz **wszystkie** urządzenia, potrzebujesz dwóch rzeczy: 24 słów i zaszyfrowanej kopii. Na świeżej instalacji wybierz **I lost all my devices**, wpisz słowa, a potem zaimportuj kopię.
+Jeśli stracisz **wszystkie** urządzenia, potrzebujesz dwóch rzeczy: 24 słów i zaszyfrowanej kopii. Na świeżej instalacji wybierz **Nie mam już żadnego urządzenia**, wpisz słowa, a potem zaimportuj kopię.
 
 ::: details Z wiersza poleceń
 ```sh

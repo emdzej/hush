@@ -24,7 +24,7 @@ struct DevicesView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(d.name).fontWeight(.semibold)
-                            Text(d.this ? "This device" : (connected(d) ? "Connected" : "Offline")).font(.caption).foregroundStyle(.secondary)
+                            Text(d.this ? String(localized: "This device") : (connected(d) ? String(localized: "Connected") : String(localized: "Offline"))).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(String(d.key.prefix(8))).font(.caption.monospaced()).foregroundStyle(.secondary)
@@ -47,7 +47,7 @@ struct DevicesView: View {
                         LabeledContent("This Mac's address") { Text("No network").foregroundStyle(.secondary) }
                     }
                     ForEach(addrs) { a in
-                        LabeledContent("This Mac on \(a.kind.rawValue)") {
+                        LabeledContent(String(localized: "This Mac on \(a.kind.label)")) {
                             Text(a.withPort(port)).font(.body.monospaced()).textSelection(.enabled)
                         }
                     }
@@ -60,7 +60,7 @@ struct DevicesView: View {
                             Task {
                                 let a = address.trimmingCharacters(in: .whitespaces)
                                 if await model.attempt({ try await model.client.addPeer(address: a) }) != nil {
-                                    model.show("Will connect to \(a) when it is reachable"); address = ""
+                                    model.show(String(localized: "Will connect to \(a) when it is reachable")); address = ""
                                 }
                             }
                         }

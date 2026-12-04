@@ -67,7 +67,7 @@ struct EntryDetailView: View {
         List {
             if let d = detail {
                 Section {
-                    row("Username", d.username) { model.copySecret(d.username) }
+                    row(String(localized: "Username"), d.username) { model.copySecret(d.username) }
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Password").font(.caption).foregroundStyle(Brand.secondaryText)
@@ -78,7 +78,7 @@ struct EntryDetailView: View {
                         Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }.buttonStyle(.borderless)
                         Button { model.copySecret(d.password) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
                     }
-                    if !d.url.isEmpty { row("Website", d.url) { model.copySecret(d.url) } }
+                    if !d.url.isEmpty { row(String(localized: "Website"), d.url) { model.copySecret(d.url) } }
                 }
                 if !d.notes.isEmpty { Section("Notes") { Text(d.notes) } }
                 Section { Text("Copied passwords clear from the pasteboard after 30 seconds and are not shared through Universal Clipboard.").font(.caption).foregroundStyle(Brand.secondaryText) }
@@ -87,7 +87,7 @@ struct EntryDetailView: View {
             }
         }
         .navigationTitle(summary.title.isEmpty ? Fmt.host(summary.url) : summary.title)
-        .toolbar { if detail != nil { Button("Edit") { editing = true } } }
+        .toolbar { if detail != nil { Button(String(localized: "Edit")) { editing = true } } }
         .task { detail = await model.detail(summary.id) }
         .onDisappear { reveal = false; detail = nil }
         .sheet(isPresented: $editing, onDismiss: { Task { detail = await model.detail(summary.id) } }) { EditEntryView(existing: detail) }
@@ -116,12 +116,12 @@ struct EditEntryView: View {
         NavigationStack {
             Form {
                 TextField("Title", text: $title)
-                TextField("Website", text: $url).textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
-                TextField("Username", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(String(localized: "Website"), text: $url).textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
+                TextField(String(localized: "Username"), text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField("Password", text: $password)
                 TextField("Notes", text: $notes, axis: .vertical)
             }
-            .navigationTitle(existing == nil ? "New password" : "Edit")
+            .navigationTitle(existing == nil ? String(localized: "New password") : String(localized: "Edit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
