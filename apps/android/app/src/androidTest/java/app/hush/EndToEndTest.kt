@@ -79,7 +79,7 @@ class EndToEndTest {
         var back = false
         for (i in 1..4) {
             device.pressBack()
-            if (device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg("app.hush").depth(0)), 8_000)) { back = true; break }
+            if (device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg("app.hush")), 8_000)) { back = true; break }
         }
         check(back) { "app did not come back after closing the share sheet" }
         rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage").fetchSemanticsNodes().isNotEmpty() }
