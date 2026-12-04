@@ -23,7 +23,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - Joining: the new device requests to join; any already-trusted device approves after both sides confirm a short code. The bootstrap device need not be online afterwards.
 - Approving, removing devices, exporting, and revealing the recovery key always require re-authentication.
 - Removing a device rotates the vault key and re-wraps it for the remaining devices. A removed device keeps what it already synced.
-- **Recovery:** a 24-word recovery key shown at identity creation and exportable again later from any trusted device (after re-authentication; it is kept in the OS secure store and shared on join), plus an encrypted export. No server-side recovery.
+- **Recovery:** a 24-word recovery key shown once at identity creation, plus an encrypted export. No server-side recovery.
 
 ## Data domains
 | | Vault | Clipboard history |

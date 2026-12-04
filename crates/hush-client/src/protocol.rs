@@ -10,8 +10,6 @@ pub enum IpcReq {
     Init,
     /// Rebuild the identity from its 24-word recovery phrase on a fresh device.
     Restore { phrase: String },
-    /// Show the 24-word recovery phrase again. Apps must re-authenticate the user before asking.
-    RecoveryPhrase,
     Devices,
     /// Remove a device by name or key prefix.
     DeviceRemove { target: String },

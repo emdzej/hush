@@ -44,9 +44,6 @@ pub const CHUNK: u64 = 4 * 1024 * 1024;
 pub struct Grant {
     pub identity_pub: PublicKey,
     pub identity_seed: [u8; 32],
-    /// Entropy behind the recovery phrase, so every device can show it again. Absent when
-    /// the approving device never had it (joined before this was shared).
-    pub recovery_entropy: Option<[u8; 32]>,
     /// Every vault key epoch, oldest first: `(epoch, key)`.
     pub vault_keys: Vec<(u32, [u8; 32])>,
     pub certs: Vec<DeviceCert>,
@@ -62,9 +59,6 @@ impl Drop for Grant {
     fn drop(&mut self) {
         use zeroize::Zeroize;
         self.identity_seed.zeroize();
-        if let Some(e) = self.recovery_entropy.as_mut() {
-            e.zeroize();
-        }
         for (_, k) in self.vault_keys.iter_mut() {
             k.zeroize();
         }

@@ -61,7 +61,6 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
     Ok(match req {
         Status => serde_json::to_value(d.status()).unwrap(),
         Init => json!({ "phrase": d.init()? }),
-        RecoveryPhrase => json!({ "phrase": d.recovery_phrase()?.as_str() }),
         Restore { phrase } => {
             d.restore(&phrase)?;
             json!({})
