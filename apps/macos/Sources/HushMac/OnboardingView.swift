@@ -7,7 +7,9 @@ struct OnboardingView: View {
     enum Step: Equatable { case welcome, join, waiting(String), failed(String), restore }
     @State private var step: Step = .welcome
     @State private var busy = false
-    @State private var identityName = NSFullUserName()
+    @State private var identityName = OnboardingView.suggestedName()
+    /// The account's full name; renders replace it so pictures never show a real name.
+    nonisolated(unsafe) static var suggestedName: () -> String = { NSFullUserName() }
 
     var body: some View {
         ZStack {

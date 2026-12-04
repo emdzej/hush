@@ -6,7 +6,7 @@
 
 Przy tworzeniu tożsamości nadajesz jej nazwę, zwykle własne imię. Urządzenia, które chcą dołączyć, pokazują pobliskie tożsamości pod tą nazwą, a pod spodem urządzenie, na którym ją znaleziono („Alex, przez MacBook Pro”), więc wiesz, do czego dołączasz. Nazwa jest podpisana przez tożsamość, więc inne urządzenie w sieci nie może jej podrobić.
 
-Zmienisz ją w **Ustawienia → Tożsamość** na dowolnym urządzeniu albo poleceniem `hush rename "Nowa nazwa"`; pozostałe urządzenia przejmą ją przy następnym połączeniu. Każde urządzenie nosi nazwę komputera lub telefonu (nazwę systemową) i zmienia ją razem z nią.
+Zmienisz ją w **Settings → Identity** na dowolnym urządzeniu albo poleceniem `hush rename "Nowa nazwa"`; pozostałe urządzenia przejmą ją przy następnym połączeniu. Każde urządzenie nosi nazwę komputera lub telefonu (nazwę systemową) i zmienia ją razem z nią.
 
 ## Dodawanie urządzenia
 
