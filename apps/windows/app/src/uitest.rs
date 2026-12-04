@@ -756,14 +756,37 @@ fn pickers_with_the_window_open(r: &mut Report, env: &Env) {
         r.skip("pickers with the window open", "Windows would not make the management window the foreground window on this runner");
         return;
     }
+    // Read the picker's state straight from the shared Arc (as the self-test does), not through the event loop.
+    let Some(sh) = app_call(|c| c.shared.clone()) else {
+        r.check("pickers with the window open: picker state reachable", false, "app_call returned nothing");
+        return;
+    };
+    let visible = || sh.visible.load(std::sync::atomic::Ordering::SeqCst);
+    let fg_desc = || {
+        let f = util::foreground();
+        format!("foreground {:?} {:?}, window {:?}", f, util::window_title(f), main)
+    };
     let mods = [VK_CONTROL, VK_MENU, VK_SHIFT];
     typing::chord_as_user(&mods, 0x56); // Ctrl+Alt+Shift+V
-    let opened = wait_until(6_000, || app_call(|c| c.shared.visible.load(std::sync::atomic::Ordering::SeqCst)).unwrap_or(false));
+    let opened = wait_until(6_000, visible);
     r.check("the clips hotkey opens the picker while the management window is in front", opened, "");
+    let hooked = wait_until(3_000, crate::input::hook_installed);
+    r.check("...the keyboard hook is installed", hooked, "");
     pause(300);
-    r.check("...and the picker did not take focus from it", util::foreground() == main, format!("foreground {:?}, window {:?}", util::foreground(), main));
+    r.check("...and the picker did not take focus from it", util::foreground() == main, fg_desc());
     typing::tap_as_user(VK_ESCAPE);
-    let closed = wait_until(4_000, || !app_call(|c| c.shared.visible.load(std::sync::atomic::Ordering::SeqCst)).unwrap_or(true));
-    r.check("Esc closes the picker and the window keeps focus", closed && util::foreground() == main, "");
+    let closed = wait_until(4_000, || !visible());
+    let detail = format!("visible {}, hook {}, query {:?}, {}", visible(), crate::input::hook_installed(), sh.query.lock().unwrap(), fg_desc());
+    r.check("Esc closes the picker", closed, detail);
+    if !closed {
+        // Diagnostic only: does a second Esc close it (a timing race), or is Esc not reaching the hook at all?
+        typing::tap_as_user(VK_ESCAPE);
+        let second = wait_until(3_000, || !visible());
+        r.info("a second Esc", format!("closed: {second}, hook {}", crate::input::hook_installed()));
+        if !second {
+            let _ = app_call(|c| c.hide());
+        }
+    }
+    r.check("...and the management window kept focus", wait_until(1_500, || util::foreground() == main), fg_desc());
     let _ = ui_call(|m| m.t_clear_banner());
 }
