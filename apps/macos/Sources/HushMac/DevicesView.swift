@@ -54,7 +54,7 @@ struct DevicesView: View {
                 }
                 LabeledContent("Connect by address") {
                     HStack {
-                        TextField("Other device, host:port", text: $address).testID("peer-address")
+                        TextField("host:port", text: $address).testID("peer-address")
                             .frame(maxWidth: 220)
                         Button("Connect") {
                             Task {

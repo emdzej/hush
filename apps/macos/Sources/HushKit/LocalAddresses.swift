@@ -29,8 +29,12 @@ public enum LocalAddresses {
         listen.split(separator: ":").last.flatMap { Int($0) }
     }
 
+    /// Fixed addresses for renders and tests, so pictures never show the real network.
+    nonisolated(unsafe) public static var override: [Address]?
+
     /// Up interfaces' IPv4 addresses, local network first.
     public static func current() -> [Address] {
+        if let o = override { return o }
         var out: [Address] = []
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return [] }

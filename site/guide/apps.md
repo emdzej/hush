@@ -1,10 +1,15 @@
 # Apps
 
-Hush is a background service (`hushd`) with a command line, plus a native app per platform that adds global shortcuts and small pickers. The apps are thin: the service does the syncing and the cryptography.
+Hush is a native app per platform. Each one has a window to set up and manage everything (identity, clips, passwords, devices, settings) and, on desktops, global shortcuts and small pickers at the caret. The apps are thin: a background service (`hushd`), also usable from the command line, does the syncing and the cryptography.
 
 ## macOS
 
-A menu-bar app (SwiftUI and AppKit) with global shortcuts and a picker that opens **at the text caret** of the app you are typing in.
+A menu-bar app (SwiftUI and AppKit) with a management window, global shortcuts and a picker that opens **at the text caret** of the app you are typing in.
+
+<div class="shots">
+<figure><img src="/screens/mac-window-passwords.png" alt="The Hush window on macOS, Passwords page" /><figcaption><b>The window.</b> Clips, Passwords, Devices and Settings; open it from the menu bar.</figcaption></figure>
+<figure><img src="/screens/mac-window-passwords-dark.png" alt="The same page in dark mode" /><figcaption>It follows the system appearance.</figcaption></figure>
+</div>
 
 <div class="shots">
 <figure>
@@ -42,9 +47,11 @@ open build/Hush.app
 
 Grant **Accessibility** in System Settings > Privacy & Security. Without it the picker opens at the pointer, clips are left on the clipboard for you to paste, and passwords cannot be typed. Input Monitoring is not needed. The build is ad-hoc signed, which is enough to run it on your own Mac.
 
+**Coming with the Xcode-built app** (`apps/macos/project.yml`; written and compiling, not yet signed and installed): an **AutoFill provider** so Safari and other apps' password fields offer Hush logins (Touch ID or your password first), a **Share extension** (Share → Hush sends at once), and Hush as a destination for Apple Passwords' **Export Data to Another App**. They need a development team and this Mac registered for signing.
+
 ## iOS and iPadOS
 
-A SwiftUI app with the Rust engine embedded, a keyboard extension for clips and an AutoFill provider for passwords. iOS has no global shortcuts and does not let apps watch the clipboard in the background, so on iOS you send with a button and paste with the Hush keyboard.
+A SwiftUI app with the Rust engine embedded, a keyboard extension for clips, an AutoFill provider for passwords and a Share extension. iOS has no global shortcuts and does not let apps watch the clipboard in the background, so on iOS you send with a button or the share sheet and paste with the Hush keyboard.
 
 <div class="shots phones">
 <figure><img src="/screens/ios-first-run.png" alt="Hush welcome screen: create an identity or join a discovered device" /><figcaption>First run: create an identity or join a device found on the network.</figcaption></figure>
@@ -62,7 +69,9 @@ A SwiftUI app with the Rust engine embedded, a keyboard extension for clips and 
 <figure><img src="/screens/ios-keyboard.png" alt="The Hush keyboard in Safari with recent clips as chips and the chosen text inserted" /><figcaption>The Hush keyboard in Safari: tap a chip to insert it. (The first line of each chip renders slightly blurred, a known cosmetic bug.)</figcaption></figure>
 </div>
 
-**What has not:** the **AutoFill provider has never run**. The Simulator never offered Hush as an AutoFill source, so the fill path, the Face ID check and the suggestion bar are untested; whether that is a Simulator limit or something left to fix needs a real device. Testing did find one real bug: the AutoFill permission was on the app and not on the extension, so iOS could never have listed Hush as a provider. That is fixed. Taps such as copy, add, import and export were driven in the simulator with debug launch arguments rather than by hand. There has been no run on a real device or on iPad. Sharing the vault with the extensions needs a development team in Xcode.
+**AutoFill fills a login in Safari** (Simulator): Hush is listed under AutoFill & Passwords, offered on a password field, and fills the username and password after Face ID. The fix was putting the AutoFill entitlement on both the app and the extension.
+
+**What has not been verified:** the suggestion bar above the keyboard (the Simulator refuses to register Hush's logins for it), the **Share extension** and the **import from Apple Passwords** (*Export Data to Another App*, iOS 26+): both are built, unit-tested and installed on a phone, but not yet tried there. The app itself runs on a real iPhone and finds a Mac on the network; there has been no run on iPad.
 
 ## Linux
 
