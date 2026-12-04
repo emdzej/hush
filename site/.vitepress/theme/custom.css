@@ -51,13 +51,13 @@
   min-height: 460px;
   background:
     linear-gradient(90deg, #faf7f2 0%, rgba(250, 247, 242, 0.86) 38%, rgba(250, 247, 242, 0) 70%),
-    url('/hero-light.webp') right center / cover no-repeat,
+    url('/hero-light.webp') right 36% / cover no-repeat,
     #faf7f2;
 }
 .dark .VPHome .VPHero.VPHomeHero {
   background:
     linear-gradient(90deg, var(--hush-navy-950) 0%, rgba(3, 7, 15, 0.82) 38%, rgba(3, 7, 15, 0) 70%),
-    url('/hero.webp') right center / cover no-repeat,
+    url('/hero.webp') right 36% / cover no-repeat,
     var(--hush-navy-950);
 }
 @media (max-width: 959px) {
@@ -93,3 +93,13 @@
 
 /* Space between the hero and the feature cards. */
 .VPHome .VPFeatures { padding-top: 32px; }
+
+/* The home nav is transparent at the top of the page and sits over the artwork, so its text can land
+   on dark devices. Give it a translucent blurred bar so it is legible over any part of the image. */
+.VPNavBar.home.top {
+  background-color: color-mix(in srgb, var(--vp-c-bg) 70%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid color-mix(in srgb, var(--vp-c-divider) 70%, transparent);
+}
+.VPNavBar.home.top .content-body { background-color: transparent; }
