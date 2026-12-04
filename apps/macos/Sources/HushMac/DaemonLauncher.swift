@@ -14,8 +14,8 @@ enum DaemonLauncher {
     }
 
     @discardableResult
-    static func start() -> Bool {
-        guard let exe = locate() else { return false }
+    static func start() -> Process? {
+        guard let exe = locate() else { return nil }
         let dir = HushPaths.dataDir()
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let p = Process()
@@ -28,8 +28,8 @@ enum DaemonLauncher {
         }()
         p.standardOutput = log
         p.standardError = log
-        do { try p.run() } catch { return false }
-        return true
+        do { try p.run() } catch { return nil }
+        return p
     }
 
     /// Wait for the control socket to answer, starting hushd once if it is absent.
@@ -40,10 +40,16 @@ enum DaemonLauncher {
             _ = try? await client.quit()
             for _ in 0..<20 where (try? await client.status()) != nil { try? await Task.sleep(nanoseconds: 150_000_000) }
         }
-        guard start() else { return false }
-        for _ in 0..<40 {
-            try? await Task.sleep(nanoseconds: 150_000_000)
-            if (try? await client.status()) != nil { return true }
+        // A hushd that was just stopped (an update, a restart) may still hold its port for a moment, and the new one
+        // then exits at once: try a few times before giving up.
+        for _ in 0..<4 {
+            guard let p = start() else { return false }
+            for _ in 0..<40 {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                if (try? await client.status()) != nil { return true }
+                if !p.isRunning { break }
+            }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
         }
         return false
     }
