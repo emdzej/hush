@@ -3,7 +3,7 @@
 //! in which order is decided by `hush_win_core::flows` and `hush_win_core::manage` (pure, unit tested); this file
 //! only connects them to the Slint window, the daemon, the clipboard and the file dialogs.
 
-use crate::{autostart, clipboard, dialogs, util, ClipRowData, DeviceRowData, FoundRowData, LoginRowData, MainWindow, PendingData, WordData};
+use crate::{autostart, clipboard, dialogs, ClipRowData, DeviceRowData, FoundRowData, LoginRowData, MainWindow, PendingData, WordData};
 use hush_client::models::{ClipSummary, Device, Discovered, EntrySummary, Peer, PendingJoin, Status};
 use hush_client::{Client, EntryDto};
 use hush_win_core::display::{self, ClipState};
@@ -12,7 +12,6 @@ use hush_win_core::manage::{self as logic, EntryForm};
 use hush_win_core::phrase;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
-use std::sync::Arc;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -830,12 +829,7 @@ impl Manage {
         self.win.set_sheet(2);
     }
 
-    fn remove_device(&mut self, i: usize) {
-        let Some(d) = self.device_rows.iter().filter(|d| !d.this_device).nth(i).cloned() else { return };
-        // The list shown includes this device first, so index over the full list instead when it matches.
-        self.confirm_remove(d.key, d.name);
-    }
-
+    /// `i` indexes the device list as shown (this device first); this device itself cannot be removed.
     fn remove_device_row(&mut self, i: usize) {
         if let Some(d) = self.device_rows.get(i).cloned() {
             if !d.this_device {
@@ -1118,7 +1112,6 @@ impl Manage {
 
         w.on_pause_toggled(|b| on_ui(move |m| m.pause_toggled(b)));
         w.on_autostart_toggled(|b| on_ui(move |m| m.autostart_toggled(b)));
-        let _ = Manage::remove_device; // the index-among-others variant is kept for the tray's use
     }
 
     // ---- hooks for the self-test ---------------------------------------------------------------------
@@ -1401,7 +1394,3 @@ pub struct UiState {
     pub hotkeys: String,
     pub display_affinity: Option<u32>,
 }
-
-/// Keeps the compiler honest about modules only this file uses.
-#[allow(dead_code)]
-fn _uses(_: &util::Front, _: &Arc<()>) {}
