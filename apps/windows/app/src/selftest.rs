@@ -47,6 +47,7 @@ impl Report {
         };
         println!("[selftest] {tag} {name}: {detail}");
         self.rows.push((s, name.to_owned(), detail));
+        self.write(); // a hang or crash later must still leave a report of everything so far
     }
     fn check(&mut self, name: &str, ok: bool, detail: impl Into<String>) -> bool {
         self.push(if ok { Status::Pass } else { Status::Fail }, name, detail.into());
@@ -286,6 +287,16 @@ fn vk_for(c: char) -> u16 {
 pub fn run(shared: Arc<Shared>, client: Client, input: Arc<InputThread>, out: PathBuf) -> i32 {
     let _ = std::fs::create_dir_all(&out);
     let mut r = Report { out: out.clone(), rows: vec![] };
+    // Watchdog: if something hangs, say where, and exit with a distinct code instead of waiting for CI to time out.
+    {
+        let out = out.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(200));
+            let _ = std::fs::write(out.join("WATCHDOG.txt"), "the self-test did not finish within 200 s; see selftest-report.json for how far it got\n");
+            println!("[selftest] WATCHDOG: did not finish within 200 s");
+            std::process::exit(4);
+        });
+    }
     crate::run::wait_ready(&shared);
     pause(500);
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
@@ -419,7 +430,9 @@ pub fn run(shared: Arc<Shared>, client: Client, input: Arc<InputThread>, out: Pa
     r.check("Ctrl+Alt+P opens the credentials picker", opened, "");
     let listed = wait_until(6_000, || shared.rows.lock().unwrap().len() >= 3);
     r.check("logins listed", listed, format!("{:?}", shared.rows.lock().unwrap()));
-    r.check("no context chip for an unrelated app", shared.chip.lock().unwrap().is_none(), format!("{:?}", shared.chip.lock().unwrap()));
+    // Take the value first: locking the same mutex twice in one expression would deadlock.
+    let chip = shared.chip.lock().unwrap().clone();
+    r.check("no context chip for an unrelated app", chip.is_none(), format!("{chip:?}"));
     screenshot(&shared, &out, "credentials-picker.png", &mut r);
     let seq_before = unsafe { GetClipboardSequenceNumber() };
     typing::tap_as_user(VK_RETURN);
