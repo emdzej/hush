@@ -28,21 +28,44 @@ an App Group, and the AutoFill extension needs the credential-provider entitleme
   `screenshots/ios-keyboard.png`). It works **without Full Access**, its footprint was 28 MB (limit is about 48 MB) and it
   held no network sockets.
 
+- **AutoFill, inside Safari (another app):** with Hush switched on under *Settings > General > AutoFill & Passwords >
+  AutoFill from* ("Hush: Passwords (filling only)"), tapping the **Passwords** key above the keyboard on a web login page
+  offers *Hush* or *Passwords*; choosing Hush lists the logins for `localhost` (host matching works), choosing *Example
+  Login* shows the system **Face ID** prompt and then fills the username (`alex@example.com`) and the password field
+  (asserted by a UI test; screenshot `screenshots/ios-autofill.png` is taken during the Face ID prompt). The Simulator was
+  enrolled in Face ID and a match was sent with `notifyutil -p com.apple.BiometricKit_Sim.pearl.match`, repeated every 2 s
+  while the test ran.
+
 **Not verified:**
-- **AutoFill (the QuickType bar, the Passwords key, filling a login in another app).** In this Simulator Hush is never
-  offered as an AutoFill provider: *Settings > General > AutoFill & Passwords > AutoFill from* lists only Apple's
-  "Passwords", and `ASCredentialIdentityStore.shared.getState` reports `isEnabled = false`. The extension is installed,
-  registered with PlugInKit (`pluginkit` lists it), discovered by the Settings app, and elected (`pluginkit -e use`). I do
-  not know whether this is a Simulator limitation or a remaining configuration problem; it needs a real device.
-  What this session did find and fix: the `autofill-credential-provider` entitlement was only on the app target and must
-  be on the extension (iOS checks it there), so Hush could never have been listed. The fill path itself
-  (`CredentialProviderViewController`: matching by host, the Face ID / passcode gate, returning the credential) has
-  therefore never run.
+- **Inline QuickType suggestions and the QuickType fill path** (`prepareInterfaceToProvideCredential`). The Simulator's
+  identity store answers `ASCredentialIdentityStore.getState` with `isEnabled = false` and rejects
+  `saveCredentialIdentities` with `ASCredentialIdentityStoreErrorDomain` code 0 (internal error) even while Hush is
+  switched on and filling works, so the app registers no identities and the bar shows only the Passwords key. Unknown
+  whether this is a Simulator limitation; needs a device.
+- A real Face ID / passcode prompt on a device (the Simulator's matching was used).
 - Tap-driven flows in the app (copy with the 30 s clear, add/delete a password, CSV import, encrypted export), iPad
   layout, a real device, background suspension.
 - **Cosmetic:** in the Simulator screenshots the first line of each clip chip in the keyboard looks blurred while the
   device name below it is crisp. Disabling the scroll view's iOS 26 edge effects and not touching `titleLabel` did not
   change it; the cause is unknown.
+
+## What was wrong with AutoFill (so nobody repeats it)
+
+Hush was never offered as an AutoFill provider because of how the entitlement was set up:
+1. `com.apple.developer.authentication-services.autofill-credential-provider` must be on **both the app and the
+   extension**. The Settings log says it plainly: *"Skipping extension app.hush.ios.autofill because its containing app is
+   missing the com.apple.developer.authentication-services.autofill-credential-provider entitlement"* (find it with
+   `xcrun simctl spawn booted log stream --level debug --predicate 'process == "Preferences"'` while opening Settings >
+   General > AutoFill & Passwords). It had been on the app only, then, in an earlier attempt, on the extension only.
+2. Re-signing the build ad hoc with those entitlements in the signature does **not** work: the Simulator then refuses to
+   launch the app (`Security policy issue`, `OS_REASON_EXEC`) for `application-identifier`, `keychain-access-groups` and
+   the AutoFill entitlement. Use Xcode's normal simulator signing (entitlements live in the Mach-O `__entitlements`
+   section; `codesign -d --entitlements -` shows an empty dictionary and that is fine).
+3. After changing extension entitlements, install over the old copy so PlugInKit re-reads them, then switch Hush on again
+   (a reinstall resets that switch).
+
+Also fixed: choosing a login from the provider's list filled it **without** the Face ID / passcode gate (only the
+QuickType path asked). Both paths now authenticate first.
 
 ## Testing the extensions (Simulator only)
 
@@ -56,6 +79,9 @@ xcodebuild test -project Hush.xcodeproj -scheme HushUITests -destination 'platfo
 xcodebuild test ... -only-testing:HushUITests/HushExtensionUITests/testKeyboardInsertsAClipIntoAnotherApp
 ```
 
-The AutoFill tests skip themselves with an explanation where Hush is not offered as a provider. Writing the
+`testEnableAutoFillProviderInSettings` switches Hush on (run it after every reinstall), then
+`testAutoFillFillsALoginInAnotherApp` fills a login; both skip with an explanation where Hush is not offered as a provider.
+The fill test needs Face ID enrolled and matches fired while it runs, e.g. in another shell:
+`while true; do xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit_Sim.pearl.match; sleep 2; done`. Writing the
 `AppleKeyboards` preference directly did not enable the keyboard; going through Settings did. After reinstalling the app
 with changed extension entitlements, install over the old copy so PlugInKit re-reads them.

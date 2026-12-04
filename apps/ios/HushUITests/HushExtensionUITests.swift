@@ -114,15 +114,18 @@ final class HushExtensionUITests: XCTestCase {
         dump(settings, "af-settings-tree")
         shot("af2b-after-wait")
         let hush = settings.switches.matching(NSPredicate(format: "label CONTAINS[c] 'Hush'")).firstMatch
-        // Observed on the iOS 27.2 Simulator: only Apple's own "Passwords" is offered here, even with the extension
-        // installed, registered, entitled and elected. Skip (not fail) so the suite stays meaningful; on a device this
-        // is where Hush shows up and gets switched on.
+        // Skip (not fail) where Hush is not offered, e.g. when the entitlement is missing on the app (see README).
         guard hush.waitForExistence(timeout: 8) else {
-            throw XCTSkip("Hush is not offered as an AutoFill provider in this Simulator's Settings (see README: 'AutoFill')")
+            throw XCTSkip("Hush is not offered as an AutoFill provider in Settings (see README: 'What was wrong with AutoFill')")
         }
-        if (hush.value as? String) != "1" { hush.tap() }
+        if (hush.value as? String) != "1" {
+            // Tap the knob at the row's right edge: a tap on the row centre only hits the label.
+            hush.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
         _ = settings.alerts.firstMatch.waitForExistence(timeout: 2)
         if settings.alerts.buttons["Allow"].exists { settings.alerts.buttons["Allow"].tap() }
+        Thread.sleep(forTimeInterval: 1)
+        shot("af3-after-toggle")
         XCTAssertEqual(hush.value as? String, "1", "Hush is not switched on")
         shot("af3-hush-on")
     }
@@ -131,17 +134,40 @@ final class HushExtensionUITests: XCTestCase {
     func testAutoFillFillsALoginInAnotherApp() throws {
         let user = openPage(field: "Username")
         user.tap()
-        shot("af-3-focused")
-        // QuickType offers the saved login (a credential identity registered by the app) for localhost.
-        let suggestion = safari.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'alex@example.com'")).firstMatch
-        guard suggestion.waitForExistence(timeout: 5) else {
-            shot("af-3b-no-suggestion")
-            throw XCTSkip("no Hush QuickType suggestion: Hush is not an enabled AutoFill provider here (see README: 'AutoFill')")
+        // iOS remembers the last keyboard; if the Hush keyboard is up it replaces the QuickType bar, so switch to a system one.
+        let globe = safari.buttons["Next keyboard"]
+        let hushChip = safari.buttons.matching(NSPredicate(format: "value CONTAINS 'MacBook Pro' OR label CONTAINS 'MacBook Pro'")).firstMatch
+        if globe.waitForExistence(timeout: 5), hushChip.waitForExistence(timeout: 3) {
+            globe.press(forDuration: 1.5)
+            shot("af-3a-picker")
+            let english = safari.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'English'")).firstMatch
+            if english.waitForExistence(timeout: 5) { english.tap() }
+            Thread.sleep(forTimeInterval: 1.5)
         }
-        shot("af-4-quicktype")
-        suggestion.tap()
+        shot("af-3-focused")
+        // QuickType shows a "Passwords" key (and, once identities are registered, an inline suggestion).
+        let suggestion = safari.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'alex@example.com'")).firstMatch
+        let passwordsKey = safari.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Passwords'")).firstMatch
+        if suggestion.waitForExistence(timeout: 4) {
+            shot("af-4-quicktype"); suggestion.tap()
+        } else {
+            guard passwordsKey.waitForExistence(timeout: 5) else {
+                shot("af-3b-no-suggestion"); dump(safari, "af-tree")
+                throw XCTSkip("neither a QuickType suggestion nor a Passwords key appeared")
+            }
+            passwordsKey.tap()
+            Thread.sleep(forTimeInterval: 2)
+            shot("af-4a-passwords-sheet"); dump(safari, "af-sheet-tree")
+            // The system list may group providers; pick the Hush row, then the login.
+            let hushRow = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hush'")).firstMatch
+            if hushRow.waitForExistence(timeout: 5) { hushRow.tap(); Thread.sleep(forTimeInterval: 2); shot("af-4b-hush-list") }
+            let login = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Example Login'")).firstMatch
+            guard login.waitForExistence(timeout: 8) else { dump(safari, "af-hush-tree"); XCTFail("the Hush login list did not appear"); return }
+            login.tap()
+        }
         let pass = safari.webViews.secureTextFields["Password"]
         XCTAssertTrue(pass.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
         shot("af-5-filled")
         XCTAssertEqual(user.value as? String, "alex@example.com", "the username was not filled")
         XCTAssertGreaterThanOrEqual(((pass.value as? String) ?? "").count, 8, "the password field is empty")
