@@ -1150,6 +1150,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "hush-client"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "hush-core"
 version = "0.1.0"
 dependencies = [
@@ -1174,6 +1187,7 @@ dependencies = [
  "base64 0.22.1",
  "ciborium",
  "hex",
+ "hush-client",
  "hush-core",
  "hush-keystore",
  "hush-net",

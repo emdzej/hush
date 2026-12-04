@@ -13,6 +13,7 @@ path = "src/main.rs"
 base64 = "0.22"
 ciborium.workspace = true
 hex = "0.4"
+hush-client = { path = "../hush-client" }
 hush-core = { path = "../hush-core" }
 hush-keystore = { path = "../hush-keystore" }
 hush-net = { path = "../hush-net" }

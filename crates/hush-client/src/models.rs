@@ -1,0 +1,96 @@
+//! Typed views of what `hushd` returns. Unknown fields are ignored and later additions default, so an
+//! app keeps working against a slightly older or newer daemon.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Status {
+    pub device_name: String,
+    pub device_key: String,
+    pub initialized: bool,
+    pub net_id: Option<String>,
+    pub listen: String,
+    pub devices: usize,
+    pub connected: usize,
+    pub joining_code: Option<String>,
+    pub pending_joins: usize,
+    pub revoked: bool,
+    pub paused: bool,
+    pub key_epoch: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipSummary {
+    pub id: String,
+    pub origin: String,
+    pub origin_name: String,
+    pub created_ms: u64,
+    pub mime: String,
+    pub size: u64,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub secret: bool,
+    #[serde(default)]
+    pub snippet: Option<String>,
+    pub cached: bool,
+    pub pinned: bool,
+    pub online: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntrySummary {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    pub username: String,
+}
+
+/// A full login. Holds a secret: `Debug` never prints it.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Credential {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    pub username: String,
+    pub password: String,
+    #[serde(default)]
+    pub notes: String,
+}
+
+impl std::fmt::Debug for Credential {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Credential").field("title", &self.title).field("username", &self.username).finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PendingJoin {
+    pub code: String,
+    pub name: String,
+    pub key: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Peer {
+    pub name: String,
+    pub key: String,
+    pub connected: bool,
+    #[serde(default)]
+    pub addrs: Vec<String>,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct ClipContent {
+    pub id: String,
+    pub mime: String,
+    pub name: Option<String>,
+    pub data: Vec<u8>,
+}
+
+impl std::fmt::Debug for ClipContent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClipContent").field("mime", &self.mime).field("bytes", &self.data.len()).finish_non_exhaustive()
+    }
+}
