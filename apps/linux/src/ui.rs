@@ -458,8 +458,20 @@ fn move_x11(w: &gtk::Window, anchor: Option<Anchor>) {
     let size = (conn.setup().roots[screen_num].width_in_pixels as i32, conn.setup().roots[screen_num].height_in_pixels as i32);
     let pointer = conn.query_pointer(root).ok().and_then(|c| c.reply().ok()).map(|p| (p.root_x as i32, p.root_y as i32));
     if let Some((x, y)) = x11_position(anchor, pointer, size) {
-        let _ = conn.configure_window(surface.xid() as u32, &ConfigureWindowAux::new().x(x).y(y));
+        let xid = surface.xid() as u32;
+        // Plain request first, then the EWMH one: window managers treat the latter as authoritative.
+        let _ = conn.configure_window(xid, &ConfigureWindowAux::new().x(x).y(y));
+        if let Ok(atom) = conn.intern_atom(false, b"_NET_MOVERESIZE_WINDOW").ok().and_then(|c| c.reply().ok()).map(|r| r.atom).ok_or(()) {
+            use x11rb::protocol::xproto::{ClientMessageEvent, EventMask};
+            // flags: gravity=NorthWest(1) | x/y valid (bits 8,9) | source indication = pager (2<<12)
+            let flags: u32 = 1 | (1 << 8) | (1 << 9) | (2 << 12);
+            let ev = ClientMessageEvent::new(32, xid, atom, [flags, x as u32, y as u32, 0, 0]);
+            let _ = conn.send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, ev);
+        }
         let _ = conn.flush();
+        eprintln!("hush-gtk: moved popup xid {xid:#x} to ({x}, {y})");
+    } else {
+        eprintln!("hush-gtk: no position known for the popup; the window manager decides");
     }
 }
 
