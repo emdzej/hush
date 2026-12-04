@@ -160,7 +160,83 @@ The runs that led here are part of the record: 47329120867 (the self-test hung o
 expression; fixed), 47334666357 (46 checks, all passed), 47338384024 (found that a copied password was not cleared
 after the timeout; fixed), 47342880899 (cancelled: my PowerShell waited for the `hushd` the launch test starts).
 
+### The Hush window, verified on a real Windows runner
+
+`hush-win --uitest --out DIR` (run by `ci/uitest.ps1`, in `.github/workflows/windows-ui.yml`) starts five fresh
+`hushd` instances on loopback (`--keystore file --no-mdns --no-clipboard`, demo names MacBook Pro, iPad, Pixel 9,
+Surface Laptop and Spare phone) and drives the real window against them. Run
+[47405515524](https://github.com/emdzej/hush/actions/runs/47405515524) on `windows-latest` (Windows Server 2025,
+build 26100, interactive session, 1024x768 at 100%): **145 checks passed, 0 failed, 0 skipped**, and the picker
+self-test above (56 checks) passed again in the same run. 47399238333 before it was green too; the only change
+between them crops the screenshots. The screenshots below are from 47405515524. The recovery words in them belong
+to a throwaway identity created on the runner. Where it says "a real click", the test sent pointer events to the window at the
+position the control itself reported, so Slint's hit-testing decided what was clicked; elsewhere it called the same
+controller methods the buttons call.
+
+![Welcome](screenshots/window-welcome.png)
+![The recovery words, shown once](screenshots/window-recovery-words.png)
+![Passwords](screenshots/window-passwords.png)
+![A join request, with the code to compare](screenshots/window-join-request.png)
+![Clips from another device](screenshots/window-clips.png)
+![Joining: the code to compare on the other device](screenshots/window-join-waiting.png)
+![Settings](screenshots/window-settings.png)
+
+- **First run, create:** a device without an identity opens on the welcome screen. Real clicks on Create identity,
+  the "I wrote all 24 words down" checkbox and Continue. 24 words appear and are a valid BIP-39 phrase (checksum
+  checked), and the daemon has an identity afterwards. The window is excluded from capture
+  (`WDA_EXCLUDEFROMCAPTURE`, affinity 17) while the words are on screen and capturable again once they are gone.
+  Continue does nothing before the box is ticked, by real click and by callback. **Save to file** writes
+  `Hush recovery phrase.txt` with the title, the warning line and the same 24 numbered words (read back), and a
+  notice says to keep it offline.
+- **Passwords:** an empty form is refused with a reason. Add, CSV import (with the "delete the plain-text file"
+  reminder), select, masked password, Reveal/Hide, and Copy, which marks the clipboard with the three exclusion
+  formats and clears it after the timeout (3 s in the test, 30 s by default). Edit replaces the login without a
+  duplicate and the daemon holds the new password. Delete asks first, and cancel keeps the login. Search narrows
+  the list. The export passphrase must be typed twice and match. The backup file is written and contains no plain
+  text.
+- **Approving a join in the app:** a request from another daemon shows up with the same 6-digit code that device
+  printed. Deny removes it and the device is not added. A real click on Approve makes the other daemon a member of
+  the same network, both devices are listed, and they connect.
+- **Clips and devices:** clips from the other device appear, marked "On demand". Copy fetches one and puts it on the
+  clipboard with the exclusion formats. Send clipboard and Send file (with its name) reach the other device. Pin,
+  Pause and Resume work. Remove explains what it does and does not do, and cancel keeps the device. Confirming
+  removes it, rotates the vault key (epoch 0 to 1), and tells the removed device.
+- **Joining another network from the app:** an invalid address is explained and not sent. Asking to join shows a
+  code that matches the other device. A deny is reported, Try again shows a new matching code, and approval takes
+  the window into the app as a member of that network.
+- **Restore from the words:** a misspelt word is reported by its position. A short phrase says how many words are
+  missing, and 24 valid words in the wrong order are rejected. Restore stays disabled until the phrase is right.
+  The restored device has the same network id and an empty vault, because the words restore identity, not data. A
+  wrong backup passphrase is refused and imports nothing, and the right one restores the 6 logins.
+- **Settings:** the shortcuts are listed. Pause is applied by the daemon. "Start with Windows" writes
+  `"…\hush-win.exe" --background` to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` and removes it again.
+- **Pickers with the window in front:** the clips hotkey opens the picker over the Hush window without taking focus,
+  Esc closes it, and the window keeps focus.
+- **Window placement:** on every screen, the whole window is on the work area and Slint's size equals the client
+  area.
+
+Bugs these runs found, now fixed:
+- **The test thread panicked at start-up.** It read the UI-thread controller from another thread (run
+  47362677650). Fixed in 34496fd.
+- **The window ran off a small screen.** The designed 1000x680 window was larger than the runner's display at the
+  time, about 894x638, so the right edge, with Export backup and Dismiss, was off-screen. It is now fitted to the
+  monitor's work area when it opens, never below its minimum size (runs 47376856820, 47388824326).
+- **Esc did not close a picker opened over the Hush window.** The global low-level keyboard hook was never called
+  while one of this app's own windows was in front. `SendInput` accepted the keys, and the hook was installed and
+  reinstalled, yet it recorded zero calls (runs 47383911081, 47394476147). Why is not known. A thread keyboard hook
+  on the UI thread now gives the picker the keys that go to our own windows. In 47399238333 that hook caught the
+  Esc and the low-level hook was again called 0 times.
+
 ### NOT verified
+
+- **The Hush window, by a person:** text fields were filled through the controller, not by typing into Slint's
+  `LineEdit`s, and Tab/arrow-key navigation through the window was not driven. The native Open and Save dialogs were
+  not shown: the test hands the controller a path. Dark mode was not seen (the runner is in light mode). The window
+  was only seen at 1024x768, 100%.
+- **The tray, for the window:** "Open Hush", "Review join requests…" and the badge with pending requests are in the
+  code, but the tray menu was not clicked and the badged icon was not looked at. There are no toast notifications.
+- **Typing into a picker opened over the Hush window:** Esc reaching it through the thread hook was verified; other
+  keys (search, arrows, Enter) over our own window were not.
 
 - **Real hardware and real input:** only one runner image, one (en-US) keyboard layout, and synthetic input from
   `SendInput`. AltGr layouts (Ctrl+Alt collisions), dead keys, IMEs and on-screen keyboards are untested (the code
