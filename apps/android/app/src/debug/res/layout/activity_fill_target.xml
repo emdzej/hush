@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="24dp">
+    <EditText android:id="@+id/fill_user" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:autofillHints="username" android:hint="Username" android:inputType="textEmailAddress" android:importantForAutofill="yes" />
+    <EditText android:id="@+id/fill_password" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:autofillHints="password" android:hint="Password" android:inputType="textPassword" android:importantForAutofill="yes" />
+</LinearLayout>

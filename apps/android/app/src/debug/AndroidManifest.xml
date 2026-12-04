@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- A login form for the Autofill CI test. Debug builds only. -->
+        <activity android:name="app.hush.FillTargetActivity" android:exported="true" android:label="Fill target" />
+    </application>
+</manifest>
