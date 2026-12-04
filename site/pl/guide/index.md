@@ -8,6 +8,6 @@ Hush ma dwie równorzędne połowy na jednym silniku: **menedżer schowka** i **
 
 **Platformy:** macOS, Windows, Linux, iOS/iPadOS i Android.
 
-::: warning Wczesna faza prac
-Hush powstaje publicznie. Istnieje już rdzeń (tożsamość, kryptografia, podpisany dziennik synchronizacji, szyfrowane przechowywanie); transport, wykrywanie urządzeń i aplikacje są następne.
+::: tip Pierwsza wersja
+Działa silnik i wiersz poleceń: tożsamość, dołączanie urządzeń z zatwierdzaniem, wykrywanie, szyfrowana synchronizacja schowka i haseł. Aplikacje natywne i skróty są następne. Zobacz [Pierwsze kroki](/pl/guide/getting-started).
 :::

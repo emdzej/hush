@@ -39,5 +39,5 @@ features:
 Twoje urządzenia tworzą małą sieć, do której dołączysz tylko Ty: nowe urządzenie musi zatwierdzić jedno z już zaufanych. Nie ma serwera do włamania, konta do wyłudzenia ani telemetrii. Jeśli stracisz wszystkie urządzenia, wrócisz dzięki 24-wyrazowemu kluczowi odzyskiwania, a nikt inny tego nie zrobi.
 
 ::: tip Wczesna faza prac
-Rdzeń (tożsamość, kryptografia, podpisany dziennik synchronizacji, szyfrowane przechowywanie) już istnieje. Transport, wykrywanie urządzeń i aplikacje są w kolejce. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
+Silnik i wiersz poleceń już działają. Aplikacje natywne i skróty są następne. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
 :::

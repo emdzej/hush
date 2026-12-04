@@ -50,6 +50,9 @@ impl Config {
     }
 }
 
+/// Lifetime of a clip sent with `hush secret`.
+pub const SECRET_TTL_MS: u64 = 60_000;
+
 pub fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
@@ -103,6 +106,8 @@ pub struct Inner {
     joining: Mutex<Option<String>>,
     /// Devices seen on the network (mDNS), whether or not they are ours.
     pub(crate) discovered: Mutex<HashMap<String, Discovered>>,
+    /// While set, local copies are not recorded or announced.
+    pub paused: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Clone, Debug)]
@@ -202,6 +207,12 @@ impl Daemon {
             }
         }
 
+        let manual: Vec<SocketAddr> = store
+            .meta_get("manual-peers")?
+            .and_then(|v| serde_json::from_slice::<Vec<String>>(&v).ok())
+            .map(|l| l.iter().filter_map(|a| a.parse().ok()).collect())
+            .unwrap_or_default();
+
         let node = Node::bind(cfg.listen, &device, policy_any())?;
         let mut lww = LwwMap::new();
         let mut clock = Clock::default();
@@ -223,10 +234,11 @@ impl Daemon {
             clock: Mutex::new(clock),
             conns: Mutex::new(HashMap::new()),
             known: Mutex::new(HashMap::new()),
-            manual: Mutex::new(Vec::new()),
+            manual: Mutex::new(manual),
             pending: Mutex::new(Vec::new()),
             joining: Mutex::new(None),
             discovered: Mutex::new(HashMap::new()),
+            paused: std::sync::atomic::AtomicBool::new(false),
         });
         let d = Daemon { inner };
         d.spawn_accept();
@@ -304,11 +316,11 @@ impl Daemon {
 
     /// Ask the device at `addr` to let this one join. Returns the code to compare on both screens;
     /// the grant arrives in the background once the other side approves.
-    pub async fn join_start(&self, addr: SocketAddr) -> Result<String> {
+    pub async fn join_start(&self, addrs: Vec<SocketAddr>) -> Result<String> {
         if self.initialized() {
             return Err(Error::msg("this device already belongs to an identity"));
         }
-        let peer = self.inner.node.connect(addr).await?;
+        let (peer, addr) = self.connect_any(&addrs).await?;
         let code = sas(&peer.key, &self.device_key());
         *self.inner.joining.lock().unwrap() = Some(code.clone());
         let d = self.clone();
@@ -320,6 +332,36 @@ impl Daemon {
             }
         });
         Ok(code)
+    }
+
+    /// Try every address at once (mDNS advertises all interfaces, some unreachable) and keep the first
+    /// that answers.
+    async fn connect_any(&self, addrs: &[SocketAddr]) -> Result<(hush_net::Peer, SocketAddr)> {
+        if addrs.is_empty() {
+            return Err(Error::msg("no address to connect to"));
+        }
+        let mut set = tokio::task::JoinSet::new();
+        for a in addrs {
+            let d = self.clone();
+            let a = *a;
+            set.spawn(async move {
+                let r = tokio::time::timeout(Duration::from_secs(4), d.inner.node.connect(a)).await;
+                (a, r)
+            });
+        }
+        let mut last = Error::msg("could not connect to any address");
+        while let Some(res) = set.join_next().await {
+            match res {
+                Ok((a, Ok(Ok(peer)))) => {
+                    set.abort_all();
+                    return Ok((peer, a));
+                }
+                Ok((_, Ok(Err(e)))) => last = e.into(),
+                Ok((_, Err(_))) => last = Error::msg("connection timed out"),
+                Err(_) => {}
+            }
+        }
+        Err(last)
     }
 
     async fn join_wait(&self, peer: hush_net::Peer, addr: SocketAddr) -> Result<()> {
@@ -362,7 +404,7 @@ impl Daemon {
         *self.inner.identity.write().unwrap() = Some(Identity::from_seed(&grant.identity_seed));
         *self.inner.identity_pub.write().unwrap() = Some(grant.identity_pub);
         *self.inner.vault_key.write().unwrap() = Some(SecretKey::from_bytes(grant.vault_key));
-        self.inner.manual.lock().unwrap().push(addr);
+        self.add_peer(addr);
         peer.conn.close(0u32.into(), b"joined");
         Ok(())
     }
@@ -408,11 +450,22 @@ impl Daemon {
 
     // ---- peers -----------------------------------------------------------
 
+    /// Remember an address to dial (kept across restarts; needed where mDNS does not reach, e.g. a tailnet).
     pub fn add_peer(&self, addr: SocketAddr) {
-        let mut m = self.inner.manual.lock().unwrap();
-        if !m.contains(&addr) {
-            m.push(addr);
+        let list: Vec<String> = {
+            let mut m = self.inner.manual.lock().unwrap();
+            if !m.contains(&addr) {
+                m.push(addr);
+            }
+            m.iter().map(|a| a.to_string()).collect()
+        };
+        if let Ok(v) = serde_json::to_vec(&list) {
+            let _ = self.inner.store.lock().unwrap().meta_set("manual-peers", &v);
         }
+    }
+
+    pub fn manual_peers(&self) -> Vec<SocketAddr> {
+        self.inner.manual.lock().unwrap().clone()
     }
 
     pub fn note_peer(&self, key: PublicKey, name: String, addrs: Vec<SocketAddr>) {
@@ -515,7 +568,8 @@ impl Daemon {
             id,
             origin: self.device_key(),
             created_ms: now,
-            expires_ms: now + self.inner.cfg.clip_ttl_ms,
+            // Secrets are short-lived; ordinary clips follow the retention setting.
+            expires_ms: now + if concealed { SECRET_TTL_MS.min(self.inner.cfg.clip_ttl_ms) } else { self.inner.cfg.clip_ttl_ms },
             mime: mime.to_owned(),
             size: content.len() as u64,
             hash: Sha256::digest(content).into(),

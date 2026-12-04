@@ -43,7 +43,7 @@ async fn pair(a: &Daemon, b: &Daemon) {
     if !a.initialized() {
         a.init().unwrap();
     }
-    let code_b = b.join_start(a.local_addr().unwrap()).await.unwrap();
+    let code_b = b.join_start(vec![a.local_addr().unwrap()]).await.unwrap();
     let pending = eventually("pending join on A", || async { a.pending().first().cloned() }).await;
     assert_eq!(pending.0, code_b, "both screens must show the same code");
     a.resolve_join(&code_b, true).unwrap();
@@ -117,7 +117,7 @@ async fn a_stranger_cannot_join_without_approval_or_read_anything() {
     a.clip_capture(b"private", "text/plain", false).unwrap();
 
     // The stranger asks to join. Nothing happens until a human approves.
-    let code = c.join_start(a.local_addr().unwrap()).await.unwrap();
+    let code = c.join_start(vec![a.local_addr().unwrap()]).await.unwrap();
     eventually("pending", || async { (!a.pending().is_empty()).then_some(()) }).await;
     assert!(!c.initialized());
     assert_eq!(a.devices().unwrap().len(), 1);
@@ -140,12 +140,14 @@ async fn state_survives_a_restart() {
         let a = start(dir.path(), "laptop", ks.clone()).await;
         a.init().unwrap();
         id = a.vault_put(None, &entry("persisted", "pw")).unwrap();
+        a.add_peer("100.64.0.7:4433".parse().unwrap());
     }
     // Same data dir and key store, new process-equivalent.
     let a = start(dir.path(), "laptop", ks).await;
     assert!(a.initialized());
     assert_eq!(a.vault_get(&id).unwrap().unwrap().password, "pw");
     assert_eq!(a.devices().unwrap().len(), 1);
+    assert_eq!(a.manual_peers(), vec!["100.64.0.7:4433".parse().unwrap()], "manual peers must survive a restart");
 }
 
 #[tokio::test]
@@ -179,4 +181,39 @@ async fn unauthenticated_peers_are_refused_every_data_request() {
         let resp: Resp = tokio::time::timeout(Duration::from_secs(5), read_msg(&mut r)).await.unwrap().unwrap();
         assert!(matches!(resp, Resp::Err(_)), "{name} must be refused, got {resp:?}");
     }
+}
+
+/// Needs working multicast on this machine, so it is opt-in: `cargo test -- --ignored mdns`.
+#[tokio::test]
+#[ignore]
+async fn mdns_finds_peers_without_manual_addresses() {
+    async fn with_mdns(name: &str) -> (Daemon, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = Config::new(dir.path(), Arc::new(MemoryKeyStore::new()));
+        cfg.listen = "0.0.0.0:0".parse().unwrap();
+        cfg.device_name = name.into();
+        cfg.clipboard = false;
+        cfg.maintain_every = Duration::from_millis(300);
+        (Daemon::start(cfg).await.unwrap(), dir)
+    }
+    let (a, _da) = with_mdns("laptop-mdns").await;
+    let (b, _db) = with_mdns("phone-mdns").await;
+    a.init().unwrap();
+
+    // B can see A's network before joining.
+    let found = eventually("A discovered by B", || async {
+        b.discovered().into_iter().find(|d| d.key == hex::encode(a.device_key()))
+    })
+    .await;
+    assert_eq!(found.name, "laptop-mdns");
+    assert!(!found.addrs.is_empty());
+    assert_eq!(Some(found.net.clone()), a.status().net_id);
+
+    // Join via the discovered address, then they must connect to each other via discovery alone.
+    let code = b.join_start(found.addrs.clone()).await.unwrap();
+    eventually("pending", || async { (!a.pending().is_empty()).then_some(()) }).await;
+    a.resolve_join(&code, true).unwrap();
+    eventually("joined", || async { b.initialized().then_some(()) }).await;
+    let id = a.vault_put(None, &entry("via-mdns", "pw")).unwrap();
+    eventually("entry synced over a discovered link", || async { b.vault_get(&id).unwrap() }).await;
 }

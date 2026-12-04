@@ -39,5 +39,5 @@ features:
 Your devices form a small network that only you can join: a new device must be approved by one you already trust. There is no server to breach, no account to phish and no telemetry. If you lose every device, the 24-word recovery key is how you get back in, and nobody else can.
 
 ::: tip Early development
-The core (identity, crypto, signed sync log, encrypted storage) exists. Transport, discovery and the apps come next. Follow along on [GitHub](https://github.com/emdzej/hush).
+The engine and command line work today. The native apps and hotkeys come next. Follow along on [GitHub](https://github.com/emdzej/hush).
 :::

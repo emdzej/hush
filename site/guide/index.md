@@ -8,6 +8,6 @@ Hush has two equal halves on one engine: a **clipboard manager** and a **passwor
 
 **Platforms:** macOS, Windows, Linux, iOS/iPadOS and Android.
 
-::: warning Early development
-Hush is being built in the open. The core library (identity, crypto, signed sync log, encrypted storage) exists; transport, discovery and the apps are next.
+::: tip First version
+The engine and command line work: identity, device join with approval, discovery, encrypted clipboard and password sync. The native apps and hotkeys are next. See [Getting started](/guide/getting-started).
 :::

@@ -67,13 +67,21 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - Core exposes a UI-agnostic state and command API; UIs are thin.
 
 ## Milestones
-1. Core: crypto, identity and device certs, key hierarchy, storage, signed op log with sync simulation tests.
-2. Transport and discovery: QUIC mutual auth, mDNS, join/approval flow. CLI `hush peers|join|approve`.
-3. Clips: capture, announce/fetch, retention. CLI `hush paste|send`.
-4. Vault: entries, sync, Apple Passwords import, encrypted export, recovery key.
-5. Popup spike: non-activating panel with caret placement on macOS and Windows.
-6. Desktop UIs: macOS, then Linux, then Windows.
+1. Core: crypto, identity and device certs, key hierarchy, storage, signed op log with sync simulation tests. **Done.**
+2. Transport and discovery: QUIC mutual auth, mDNS, join/approval flow, CLI `peers|join|approve`. **Done.**
+3. Clips: capture, announce/fetch, retention, CLI `send|paste|clips|secret`. **Done (text only).**
+4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
+5. Popup spike: non-activating panel with caret placement on macOS and Windows. **Next.**
+6. Desktop UIs: macOS, then Linux, then Windows; global hotkeys.
 7. Android, then iOS/iPadOS.
+
+### Known gaps in the first version
+- No removal of a device (needs vault-key rotation); no restore from the recovery phrase alone.
+- Clips are text only; images and files are designed for but not implemented. "Concealed" clipboard flags are not honoured yet (`hush pause`).
+- Passwords cannot yet be typed into fields; only printed (`hush vault get -p`).
+- Native key stores exist for macOS only; Linux/Windows use an owner-only file store. Local control (`hush` to `hushd`) is Unix-only.
+- Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
+- Clip announcements rely on the authenticated connection and are not individually signed or relayed.
 
 ## Later
 - **Sharing between identities** on the same network (e.g. send a clip or a login to another person's identity). Details TBD: it needs an explicit, per-item, consented hand-off that never weakens the rule that identities do not see each other's data.

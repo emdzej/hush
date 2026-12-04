@@ -4,6 +4,8 @@ pub mod clipboard;
 pub mod daemon;
 pub mod discovery;
 pub mod error;
+pub mod ipc;
+pub mod paths;
 pub mod proto;
 
 pub use daemon::{sas, Config, Daemon};

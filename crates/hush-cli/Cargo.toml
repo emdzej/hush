@@ -1,7 +1,19 @@
 [package]
 name = "hush-cli"
+description = "The `hush` command line"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
 
+[[bin]]
+name = "hush"
+path = "src/main.rs"
+
 [dependencies]
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+hex = "0.4"
+hush-daemon = { path = "../hush-daemon" }
+rpassword = "7"
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "io-util", "fs"] }
