@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/hush-core"]
+members = ["crates/hush-core", "crates/hush-keystore", "crates/hush-store"]
 
 [workspace.package]
 edition = "2021"
