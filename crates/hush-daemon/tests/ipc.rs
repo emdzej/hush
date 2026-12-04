@@ -41,15 +41,21 @@ async fn cli_talks_to_the_daemon_over_the_local_channel() {
     call(&sock, &IpcReq::SetIdentityName { name: "Family".into() }).await.unwrap();
     assert_eq!(call(&sock, &IpcReq::Status).await.unwrap()["identity_name"], "Family");
     assert_eq!(init["phrase"].as_str().unwrap().split_whitespace().count(), 24);
-    let entry = hush_daemon::ipc::EntryDto { title: "Example".into(), url: "https://example.com".into(), username: "me".into(), password: "pw!".into(), notes: String::new() };
+    let entry = hush_daemon::ipc::EntryDto { title: "Example".into(), url: "https://example.com".into(), username: "me".into(), password: "pw!".into(), notes: String::new(), otp: String::new() };
     call(&sock, &IpcReq::VaultAdd { entry }).await.unwrap();
     let got = call(&sock, &IpcReq::VaultGet { query: "exam".into() }).await.unwrap();
     assert_eq!(got["password"], "pw!");
 
     // Editing replaces the entry in place: same id, new content, and the old password is gone.
-    let edited = hush_daemon::ipc::EntryDto { title: "Example (edited)".into(), url: "https://example.com".into(), username: "me2".into(), password: "pw2".into(), notes: "n".into() };
+    let edited = hush_daemon::ipc::EntryDto { title: "Example (edited)".into(), url: "https://example.com".into(), username: "me2".into(), password: "pw2".into(), notes: "n".into(), otp: "otpauth://totp/Example:me2?secret=JBSWY3DPEHPK3PXP".into() };
     let upd = call(&sock, &IpcReq::VaultUpdate { query: "exam".into(), entry: edited }).await.unwrap();
     let list = call(&sock, &IpcReq::VaultList).await.unwrap();
+    assert_eq!(list[0]["has_otp"], true);
+    let code = call(&sock, &IpcReq::VaultCode { query: "exam".into() }).await.unwrap();
+    assert_eq!(code["code"].as_str().unwrap().len(), 6);
+    assert!((1..=30).contains(&code["remaining"].as_u64().unwrap()));
+    let bad = hush_daemon::ipc::EntryDto { title: "Bad".into(), url: String::new(), username: String::new(), password: "x".into(), notes: String::new(), otp: "nope!".into() };
+    assert!(call(&sock, &IpcReq::VaultAdd { entry: bad }).await.is_err(), "an unreadable setup is refused, not stored");
     assert_eq!(list.as_array().unwrap().len(), 1, "an edit must not create a second entry");
     assert_eq!(list[0]["id"], upd["id"]);
     let got = call(&sock, &IpcReq::VaultGet { query: "exam".into() }).await.unwrap();
