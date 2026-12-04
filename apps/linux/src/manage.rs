@@ -1,0 +1,1225 @@
+//! The management window: first run (create / join / restore), then Clips, Passwords, Devices and
+//! Settings. It only uses stock GTK widgets and the system theme, and talks to hushd over its socket.
+//!
+//! Every hushd call blocks, so each one runs in `gio::spawn_blocking` and the result is applied back
+//! on the main thread. The window polls every 2 s; lists are rebuilt only when their data changed.
+
+use crate::ipc::{self, Client};
+use crate::model;
+use gtk4 as gtk;
+use gtk::{gio, glib, prelude::*};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+/// Everything one poll fetches, so a screen never mixes two moments in time.
+#[derive(Clone, Default, PartialEq)]
+struct Snapshot {
+    status: Option<ipc::Status>,
+    error: Option<String>,
+    discovered: Vec<ipc::Discovered>,
+    pending: Vec<ipc::Pending>,
+    devices: Vec<ipc::Device>,
+    peers: Vec<ipc::Peer>,
+    clips: Vec<ipc::Clip>,
+    entries: Vec<ipc::EntrySummary>,
+}
+
+fn fetch(c: &Client) -> Snapshot {
+    let mut s = Snapshot::default();
+    match c.status() {
+        Err(e) => s.error = Some(e),
+        Ok(st) => {
+            s.discovered = c.discovered().unwrap_or_default();
+            if st.initialized {
+                s.pending = c.pending().unwrap_or_default();
+                s.devices = c.devices().unwrap_or_default();
+                s.peers = c.peers().unwrap_or_default();
+                s.clips = c.clips(100).unwrap_or_default();
+                s.entries = c.vault_list().unwrap_or_default();
+            }
+            s.status = Some(st);
+        }
+    }
+    s
+}
+
+pub struct Manager {
+    pub window: gtk::ApplicationWindow,
+    client: Client,
+    root: gtk::Stack,
+    tabs: gtk::Stack,
+    last: RefCell<Snapshot>,
+    busy: Cell<bool>,
+    /// The recovery phrase, held only while its screen is up.
+    phrase: RefCell<Option<String>>,
+    was_joining: Cell<bool>,
+    welcome_note: gtk::Label,
+    unavailable: gtk::Label,
+    discovered_box: gtk::Box,
+    code_label: gtk::Label,
+    phrase_grid: gtk::Grid,
+    clips_list: gtk::ListBox,
+    clips_search: gtk::SearchEntry,
+    entries_list: gtk::ListBox,
+    entries_search: gtk::SearchEntry,
+    pending_box: gtk::Box,
+    devices_box: gtk::Box,
+    toast: gtk::Label,
+    pause_switch: gtk::Switch,
+    syncing_switch: Cell<bool>,
+}
+
+fn label(text: &str) -> gtk::Label {
+    let l = gtk::Label::new(Some(text));
+    l.set_xalign(0.0);
+    l.set_wrap(true);
+    l
+}
+
+fn dim(text: &str) -> gtk::Label {
+    let l = label(text);
+    l.add_css_class("dim-label");
+    l
+}
+
+fn heading(text: &str, class: &str) -> gtk::Label {
+    let l = label(text);
+    l.add_css_class(class);
+    l
+}
+
+fn vbox(spacing: i32) -> gtk::Box {
+    gtk::Box::new(gtk::Orientation::Vertical, spacing)
+}
+
+fn hbox(spacing: i32) -> gtk::Box {
+    gtk::Box::new(gtk::Orientation::Horizontal, spacing)
+}
+
+fn framed(title: &str, inner: &gtk::Box) -> gtk::Frame {
+    inner.set_margin_top(10);
+    inner.set_margin_bottom(10);
+    inner.set_margin_start(12);
+    inner.set_margin_end(12);
+    let f = gtk::Frame::new(if title.is_empty() { None } else { Some(title) });
+    f.set_child(Some(inner));
+    f
+}
+
+fn scrolled(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
+    let s = gtk::ScrolledWindow::new();
+    s.set_hscrollbar_policy(gtk::PolicyType::Never);
+    s.set_vexpand(true);
+    s.set_child(Some(child));
+    s
+}
+
+fn page(spacing: i32) -> gtk::Box {
+    let b = vbox(spacing);
+    b.set_margin_top(18);
+    b.set_margin_bottom(18);
+    b.set_margin_start(18);
+    b.set_margin_end(18);
+    b
+}
+
+fn clear(b: &gtk::Box) {
+    while let Some(c) = b.first_child() {
+        b.remove(&c);
+    }
+}
+
+fn clear_list(l: &gtk::ListBox) {
+    while let Some(c) = l.first_child() {
+        l.remove(&c);
+    }
+}
+
+/// Write a file that only its owner can read (recovery phrase, encrypted export).
+fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    // OpenOptions' mode only applies on creation; tighten an existing file too.
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    f.write_all(data)?;
+    f.sync_all()
+}
+
+fn autostart_path() -> std::path::PathBuf {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+        .unwrap_or_else(|| ".".into());
+    base.join("autostart/app.hush.linux.desktop")
+}
+
+fn set_autostart(on: bool) -> std::io::Result<()> {
+    let p = autostart_path();
+    if !on {
+        return match std::fs::remove_file(&p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    let exe = std::env::current_exe()?;
+    std::fs::create_dir_all(p.parent().unwrap())?;
+    std::fs::write(
+        &p,
+        format!("[Desktop Entry]\nType=Application\nName=Hush\nComment=Clipboard and passwords between your own devices\nExec={} --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n", exe.display()),
+    )
+}
+
+impl Manager {
+    pub fn open(app: &gtk::Application, client: Client) -> Rc<Self> {
+        let window = gtk::ApplicationWindow::builder().application(app).title("Hush").default_width(760).default_height(640).build();
+        let m = Rc::new(Self {
+            window,
+            client,
+            root: gtk::Stack::new(),
+            tabs: gtk::Stack::new(),
+            last: RefCell::default(),
+            busy: Cell::new(false),
+            phrase: RefCell::new(None),
+            was_joining: Cell::new(false),
+            welcome_note: label(""),
+            unavailable: label(""),
+            discovered_box: vbox(6),
+            code_label: heading("", "title-1"),
+            phrase_grid: gtk::Grid::new(),
+            clips_list: gtk::ListBox::new(),
+            clips_search: gtk::SearchEntry::new(),
+            entries_list: gtk::ListBox::new(),
+            entries_search: gtk::SearchEntry::new(),
+            pending_box: vbox(8),
+            devices_box: vbox(8),
+            toast: dim(""),
+            pause_switch: gtk::Switch::new(),
+            syncing_switch: Cell::new(false),
+        });
+        m.build();
+        m.window.present();
+        m.poll_now();
+        let weak = Rc::downgrade(&m);
+        glib::timeout_add_local(std::time::Duration::from_secs(2), move || match weak.upgrade() {
+            Some(m) if m.window.is_visible() || m.window.is_active() || m.window.is_mapped() => {
+                m.poll_now();
+                glib::ControlFlow::Continue
+            }
+            Some(_) => glib::ControlFlow::Continue,
+            None => glib::ControlFlow::Break,
+        });
+        m
+    }
+
+    fn say(&self, text: &str) {
+        self.toast.set_text(text);
+    }
+
+    fn build(self: &Rc<Self>) {
+        self.root.set_transition_type(gtk::StackTransitionType::Crossfade);
+        let outer = vbox(0);
+        outer.append(&self.root);
+        self.toast.set_margin_start(18);
+        self.toast.set_margin_bottom(8);
+        self.toast.set_margin_top(4);
+        self.toast.set_widget_name("toast");
+        outer.append(&self.toast);
+        self.window.set_child(Some(&outer));
+        self.root.set_vexpand(true);
+
+        self.root.add_named(&self.build_unavailable(), Some("unavailable"));
+        self.root.add_named(&self.build_welcome(), Some("welcome"));
+        self.root.add_named(&self.build_phrase(), Some("phrase"));
+        self.root.add_named(&self.build_joining(), Some("joining"));
+        self.root.add_named(&self.build_main(), Some("main"));
+        self.root.set_visible_child_name("unavailable");
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // polling
+
+    pub fn poll_now(self: &Rc<Self>) {
+        if self.busy.replace(true) {
+            return;
+        }
+        let (this, c) = (self.clone(), self.client.clone());
+        glib::spawn_future_local(async move {
+            let snap = gio::spawn_blocking(move || fetch(&c)).await;
+            this.busy.set(false);
+            if let Ok(s) = snap {
+                this.apply(s);
+            }
+        });
+    }
+
+    fn apply(self: &Rc<Self>, s: Snapshot) {
+        let changed = *self.last.borrow() != s;
+        if let Some(e) = &s.error {
+            self.unavailable.set_text(&format!("Hush is not running.\n\n{e}\n\nStart it with `hushd`."));
+            self.root.set_visible_child_name("unavailable");
+            *self.last.borrow_mut() = s;
+            return;
+        }
+        let st = s.status.clone().expect("status when no error");
+        if self.phrase.borrow().is_some() {
+            // The recovery phrase screen stays up until the user confirms; nothing else may replace it.
+        } else if !st.initialized {
+            if let Some(code) = &st.joining_code {
+                self.was_joining.set(true);
+                self.code_label.set_text(code);
+                self.root.set_visible_child_name("joining");
+            } else {
+                if self.was_joining.replace(false) {
+                    self.welcome_note.set_text("The other device did not approve (it was denied or timed out). You can try again.");
+                }
+                self.root.set_visible_child_name("welcome");
+            }
+        } else {
+            if self.was_joining.replace(false) {
+                self.say("Joined. This device is now part of your identity.");
+            }
+            self.root.set_visible_child_name("main");
+        }
+        if !changed {
+            return;
+        }
+        self.rebuild_discovered(&s);
+        self.rebuild_clips(&s);
+        self.rebuild_entries(&s);
+        self.rebuild_devices(&s);
+        if self.pause_switch.is_active() != st.paused {
+            self.syncing_switch.set(true);
+            self.pause_switch.set_active(st.paused);
+            self.syncing_switch.set(false);
+        }
+        *self.last.borrow_mut() = s;
+    }
+
+    /// Run `work` off the main thread, then `done` on it.
+    fn run<T: Send + 'static>(self: &Rc<Self>, work: impl FnOnce(Client) -> T + Send + 'static, done: impl FnOnce(&Rc<Self>, T) + 'static) {
+        let (this, c) = (self.clone(), self.client.clone());
+        glib::spawn_future_local(async move {
+            if let Ok(r) = gio::spawn_blocking(move || work(c)).await {
+                done(&this, r);
+            }
+            this.poll_now();
+        });
+    }
+
+    fn fail(self: &Rc<Self>, e: &str) {
+        let d = gtk::AlertDialog::builder().message("Something went wrong").detail(e).buttons(["OK"]).build();
+        d.show(Some(&self.window));
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // first run
+
+    fn build_unavailable(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(12);
+        b.set_valign(gtk::Align::Center);
+        b.append(&heading("Hush", "title-1"));
+        b.append(&self.unavailable);
+        b.upcast()
+    }
+
+    fn build_welcome(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(14);
+        b.append(&heading("Copy here. Paste there. Tell no one.", "title-1"));
+        b.append(&dim("Your clipboard and passwords, shared between your own devices. No server, no account."));
+        self.welcome_note.add_css_class("error");
+        b.append(&self.welcome_note);
+
+        let first = vbox(8);
+        first.append(&heading("This is my first device", "heading"));
+        first.append(&dim("Create a new identity. You will get a 24-word recovery phrase."));
+        let create = gtk::Button::with_label("Create identity");
+        create.add_css_class("suggested-action");
+        create.set_halign(gtk::Align::Start);
+        create.set_widget_name("create-identity");
+        let this = self.clone();
+        create.connect_clicked(move |_| {
+            this.run(|c| c.init(), |this, r| match r {
+                Ok(p) => {
+                    this.show_phrase(p);
+                }
+                Err(e) => this.fail(&e),
+            });
+        });
+        first.append(&create);
+        b.append(&framed("", &first));
+
+        let join = vbox(8);
+        join.append(&heading("Join my other devices", "heading"));
+        join.append(&self.discovered_box);
+        join.append(&dim("Or enter an address"));
+        let row = hbox(8);
+        let addr = gtk::Entry::new();
+        addr.set_placeholder_text(Some("100.64.0.7:4433"));
+        addr.set_hexpand(true);
+        addr.set_widget_name("join-address");
+        let go = gtk::Button::with_label("Join");
+        go.set_widget_name("join-go");
+        row.append(&addr);
+        row.append(&go);
+        join.append(&row);
+        let this = self.clone();
+        let a2 = addr.clone();
+        let start = move || {
+            let t = a2.text().trim().to_string();
+            if !t.is_empty() {
+                this.start_join(t);
+            }
+        };
+        let s2 = start.clone();
+        go.connect_clicked(move |_| s2());
+        addr.connect_activate(move |_| start());
+        b.append(&framed("", &join));
+
+        let restore = vbox(8);
+        let tv = gtk::TextView::new();
+        tv.set_wrap_mode(gtk::WrapMode::Word);
+        tv.set_height_request(90);
+        tv.set_widget_name("restore-words");
+        let tvf = gtk::Frame::new(None);
+        tvf.set_child(Some(&tv));
+        let restore_btn = gtk::Button::with_label("Restore identity");
+        restore_btn.set_halign(gtk::Align::Start);
+        restore_btn.set_sensitive(false);
+        let hint = dim("Enter all 24 words. Then import an encrypted backup (Passwords) to bring your passwords back.");
+        restore.append(&label("Enter your 24-word recovery phrase"));
+        restore.append(&tvf);
+        restore.append(&restore_btn);
+        restore.append(&hint);
+        let rb = restore_btn.clone();
+        tv.buffer().connect_changed(move |buf| {
+            let t = buf.text(&buf.start_iter(), &buf.end_iter(), false);
+            rb.set_sensitive(model::phrase_looks_complete(&t));
+        });
+        let this = self.clone();
+        let tv2 = tv.clone();
+        restore_btn.connect_clicked(move |_| {
+            let buf = tv2.buffer();
+            let mut words = buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string();
+            let w2 = words.clone();
+            crate::wipe(&mut words);
+            buf.set_text("");
+            this.run(move |c| c.restore(&w2), |this, r| match r {
+                Ok(()) => this.say("Identity restored. Import an encrypted backup from Passwords to bring your passwords back."),
+                Err(e) => this.fail(&format!("{e}\n\nCheck the words and their order.")),
+            });
+        });
+        let expander = gtk::Expander::new(Some("I lost all my devices"));
+        expander.set_child(Some(&restore));
+        b.append(&expander);
+        scrolled(&b).upcast()
+    }
+
+    fn start_join(self: &Rc<Self>, target: String) {
+        self.welcome_note.set_text("");
+        self.run(move |c| c.join(&target), |this, r| match r {
+            Ok(code) => {
+                this.was_joining.set(true);
+                this.code_label.set_text(&code);
+                this.root.set_visible_child_name("joining");
+            }
+            Err(e) => this.fail(&e),
+        });
+    }
+
+    fn rebuild_discovered(self: &Rc<Self>, s: &Snapshot) {
+        clear(&self.discovered_box);
+        let found: Vec<&ipc::Discovered> = s.discovered.iter().filter(|d| !d.net.is_empty()).collect();
+        if found.is_empty() {
+            self.discovered_box.append(&dim("Looking on your network…"));
+        }
+        for d in found {
+            let btn = gtk::Button::with_label(&d.name);
+            btn.set_halign(gtk::Align::Start);
+            let (this, addr) = (self.clone(), d.addrs.first().cloned().unwrap_or_else(|| d.name.clone()));
+            btn.connect_clicked(move |_| this.start_join(addr.clone()));
+            self.discovered_box.append(&btn);
+        }
+    }
+
+    fn build_joining(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(14);
+        b.append(&heading("Waiting for approval", "title-1"));
+        b.append(&dim("On one of your other devices, open Hush and approve this device."));
+        self.code_label.add_css_class("monospace");
+        self.code_label.set_widget_name("join-code");
+        b.append(&framed("", &{
+            let c = vbox(0);
+            c.append(&self.code_label);
+            c
+        }));
+        let warn = label("Approve only if that device shows exactly this code. If it does not match, deny it there: someone else may be trying to join.");
+        b.append(&warn);
+        let spin = gtk::Spinner::new();
+        spin.start();
+        spin.set_halign(gtk::Align::Start);
+        b.append(&spin);
+        b.upcast()
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // recovery phrase (shown once)
+
+    fn show_phrase(self: &Rc<Self>, phrase: String) {
+        while let Some(c) = self.phrase_grid.first_child() {
+            self.phrase_grid.remove(&c);
+        }
+        for (n, w) in model::numbered_words(&phrase) {
+            let i = (n - 1) as i32;
+            let l = gtk::Label::new(Some(&format!("{n}.  {w}")));
+            l.add_css_class("monospace");
+            l.set_xalign(0.0);
+            l.set_selectable(false);
+            // 4 columns of 6, reading down: 1..6 in the first column.
+            self.phrase_grid.attach(&l, i / 6, i % 6, 1, 1);
+        }
+        *self.phrase.borrow_mut() = Some(phrase);
+        self.root.set_visible_child_name("phrase");
+    }
+
+    fn build_phrase(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(14);
+        b.append(&heading("Recovery phrase", "title-1"));
+        b.append(&label("Write these 24 words down, in order, and keep them somewhere safe. They are the only way back if you lose every device. They are shown once."));
+        self.phrase_grid.set_column_spacing(28);
+        self.phrase_grid.set_row_spacing(8);
+        self.phrase_grid.set_widget_name("recovery-words");
+        b.append(&framed("", &{
+            let c = vbox(0);
+            c.append(&self.phrase_grid);
+            c
+        }));
+        let save = gtk::Button::with_label("Save to file…");
+        save.set_halign(gtk::Align::Start);
+        save.set_widget_name("save-phrase");
+        let this = self.clone();
+        save.connect_clicked(move |_| this.save_phrase());
+        b.append(&save);
+        let check = gtk::CheckButton::with_label("I wrote it down");
+        check.set_widget_name("wrote-it-down");
+        b.append(&check);
+        let cont = gtk::Button::with_label("Continue");
+        cont.add_css_class("suggested-action");
+        cont.set_halign(gtk::Align::Start);
+        cont.set_sensitive(false);
+        cont.set_widget_name("phrase-continue");
+        let c2 = cont.clone();
+        check.connect_toggled(move |c| c2.set_sensitive(c.is_active()));
+        let this = self.clone();
+        let chk = check.clone();
+        cont.connect_clicked(move |_| {
+            if let Some(mut p) = this.phrase.borrow_mut().take() {
+                crate::wipe(&mut p);
+            }
+            while let Some(c) = this.phrase_grid.first_child() {
+                this.phrase_grid.remove(&c);
+            }
+            chk.set_active(false);
+            this.poll_now();
+        });
+        b.append(&cont);
+        scrolled(&b).upcast()
+    }
+
+    /// Write the recovery phrase to `path` (owner-only). Used by the Save dialog and by the CI test.
+    pub fn write_phrase_file(&self, path: &std::path::Path) -> Result<(), String> {
+        let text = self.phrase.borrow().as_ref().map(|p| model::recovery_file_text(p)).ok_or("no phrase is showing")?;
+        write_private(path, text.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    pub fn page(&self) -> String {
+        self.root.visible_child_name().map(|s| s.to_string()).unwrap_or_default()
+    }
+
+    pub fn show_tab(&self, name: &str) {
+        self.tabs.set_visible_child_name(name);
+    }
+
+    fn save_phrase(self: &Rc<Self>) {
+        let Some(text) = self.phrase.borrow().as_ref().map(|p| model::recovery_file_text(p)) else { return };
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let dlg = gtk::FileDialog::builder().title("Save recovery phrase").initial_name("Hush recovery phrase.txt").build();
+            if let Ok(file) = dlg.save_future(Some(&this.window)).await {
+                match file.path() {
+                    Some(p) => match write_private(&p, text.as_bytes()) {
+                        Ok(()) => this.say("Saved (readable only by you). Keep that file offline."),
+                        Err(e) => this.fail(&format!("Could not save the file: {e}")),
+                    },
+                    None => this.fail("That location cannot be written to."),
+                }
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // main window
+
+    fn build_main(self: &Rc<Self>) -> gtk::Widget {
+        let stack = self.tabs.clone();
+        stack.add_titled(&self.build_clips(), Some("clips"), "Clips");
+        stack.add_titled(&self.build_passwords(), Some("passwords"), "Passwords");
+        stack.add_titled(&self.build_devices(), Some("devices"), "Devices");
+        stack.add_titled(&self.build_settings(), Some("settings"), "Settings");
+        let sw = gtk::StackSwitcher::new();
+        sw.set_stack(Some(&stack));
+        sw.set_halign(gtk::Align::Center);
+        sw.set_margin_top(8);
+        let b = vbox(0);
+        b.append(&sw);
+        stack.set_vexpand(true);
+        b.append(&stack);
+        b.upcast()
+    }
+
+    // clips ----------------------------------------------------------------------------------
+
+    fn build_clips(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(8);
+        let bar = hbox(8);
+        self.clips_search.set_hexpand(true);
+        self.clips_search.set_placeholder_text(Some("Search clips"));
+        let send_text = gtk::Button::with_label("Send text…");
+        let send_file = gtk::Button::with_label("Send file…");
+        bar.append(&self.clips_search);
+        bar.append(&send_text);
+        bar.append(&send_file);
+        b.append(&bar);
+        self.clips_list.set_selection_mode(gtk::SelectionMode::None);
+        self.clips_list.set_widget_name("clip-list");
+        b.append(&scrolled(&self.clips_list));
+        b.append(&dim("Clips are kept for 24 hours. Content moves only when you copy a clip. Pause recording in Settings."));
+
+        let this = self.clone();
+        self.clips_search.connect_search_changed(move |_| {
+            let s = this.last.borrow().clone();
+            this.rebuild_clips(&s);
+        });
+        let this = self.clone();
+        send_text.connect_clicked(move |_| this.send_text_dialog());
+        let this = self.clone();
+        send_file.connect_clicked(move |_| {
+            let this = this.clone();
+            glib::spawn_future_local(async move {
+                let dlg = gtk::FileDialog::builder().title("Send a file to your other devices").build();
+                if let Ok(f) = dlg.open_future(Some(&this.window)).await {
+                    if let Some(p) = f.path() {
+                        let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+                        let mime = mime_for(&p);
+                        this.run(
+                            move |c| std::fs::read(&p).map_err(|e| e.to_string()).and_then(|d| c.clip_send(&d, &mime, name.as_deref())),
+                            |this, r| match r {
+                                Ok(()) => this.say("Sent to your other devices"),
+                                Err(e) => this.fail(&e),
+                            },
+                        );
+                    }
+                }
+            });
+        });
+        b.upcast()
+    }
+
+    fn send_text_dialog(self: &Rc<Self>) {
+        let win = gtk::Window::builder().title("Send text").transient_for(&self.window).modal(true).default_width(420).default_height(260).build();
+        let b = page(10);
+        let tv = gtk::TextView::new();
+        tv.set_wrap_mode(gtk::WrapMode::Word);
+        let f = gtk::Frame::new(None);
+        f.set_child(Some(&tv));
+        f.set_vexpand(true);
+        b.append(&f);
+        let row = hbox(8);
+        row.set_halign(gtk::Align::End);
+        let cancel = gtk::Button::with_label("Cancel");
+        let send = gtk::Button::with_label("Send");
+        send.add_css_class("suggested-action");
+        row.append(&cancel);
+        row.append(&send);
+        b.append(&row);
+        win.set_child(Some(&b));
+        let w = win.clone();
+        cancel.connect_clicked(move |_| w.close());
+        let (w, this) = (win.clone(), self.clone());
+        send.connect_clicked(move |_| {
+            let buf = tv.buffer();
+            let text = buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string();
+            if text.is_empty() {
+                return;
+            }
+            w.close();
+            this.run(move |c| c.clip_send(text.as_bytes(), "text/plain", None), |this, r| match r {
+                Ok(()) => this.say("Sent to your other devices"),
+                Err(e) => this.fail(&e),
+            });
+        });
+        win.present();
+    }
+
+    fn rebuild_clips(self: &Rc<Self>, s: &Snapshot) {
+        clear_list(&self.clips_list);
+        let q = self.clips_search.text().to_string();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        let shown: Vec<&ipc::Clip> = s.clips.iter().filter(|c| model::clip_matches(c, &q)).collect();
+        if shown.is_empty() {
+            let l = dim(if s.clips.is_empty() { "No clips yet. Copy something on another device, or send text or a file with the buttons above." } else { "No clips match." });
+            l.set_margin_top(12);
+            l.set_margin_start(12);
+            self.clips_list.append(&l);
+        }
+        for c in shown {
+            let row = hbox(10);
+            row.set_margin_top(6);
+            row.set_margin_bottom(6);
+            row.set_margin_start(8);
+            row.set_margin_end(8);
+            let text = vbox(2);
+            text.set_hexpand(true);
+            let title = label(&model::clip_title(c));
+            title.set_lines(2);
+            title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            text.append(&title);
+            let who = if c.origin_name.is_empty() { "unknown" } else { &c.origin_name };
+            text.append(&dim(&format!("{who} · {}{}", model::relative_time(now, c.created_ms), if c.snippet.is_none() && c.size > 0 { format!(" · {}", model::human_size(c.size)) } else { String::new() })));
+            row.append(&text);
+            if c.pinned {
+                row.append(&dim("pinned"));
+            }
+            if !c.cached {
+                let b = dim(if c.online { "on demand" } else { "offline" });
+                row.append(&b);
+            }
+            let copy = gtk::Button::with_label("Copy");
+            copy.set_sensitive(c.cached || c.online);
+            let id = c.id.clone();
+            let this = self.clone();
+            copy.connect_clicked(move |btn| {
+                btn.set_sensitive(false);
+                let (id, btn) = (id.clone(), btn.clone());
+                this.run(move |cl| cl.clip_content(&id), move |this, r| {
+                    btn.set_sensitive(true);
+                    match r {
+                        Ok(content) => {
+                            crate::App::set_clipboard(&content, false);
+                            this.say("Copied");
+                        }
+                        Err(e) => this.fail(&e),
+                    }
+                });
+            });
+            row.append(&copy);
+            let pin = gtk::Button::with_label(if c.pinned { "Unpin" } else { "Pin" });
+            let (id, pinned, this) = (c.id.clone(), c.pinned, self.clone());
+            pin.connect_clicked(move |_| {
+                let id = id.clone();
+                this.run(move |cl| cl.pin(&id, !pinned), |this, r| {
+                    if let Err(e) = r {
+                        this.fail(&e)
+                    }
+                });
+            });
+            row.append(&pin);
+            self.clips_list.append(&row);
+        }
+    }
+
+    // passwords ------------------------------------------------------------------------------
+
+    fn build_passwords(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(8);
+        let bar = hbox(8);
+        self.entries_search.set_hexpand(true);
+        self.entries_search.set_placeholder_text(Some("Search passwords"));
+        let add = gtk::Button::with_label("Add");
+        add.set_widget_name("add-password");
+        let menu = gtk::MenuButton::new();
+        menu.set_label("More");
+        let pop = gtk::Popover::new();
+        let items = vbox(2);
+        let mut buttons = vec![];
+        for (name, text) in [("import-csv", "Import Apple Passwords CSV…"), ("import-enc", "Import encrypted backup…"), ("export-enc", "Export encrypted backup…")] {
+            let btn = gtk::Button::with_label(text);
+            btn.add_css_class("flat");
+            btn.set_widget_name(name);
+            items.append(&btn);
+            buttons.push(btn);
+        }
+        pop.set_child(Some(&items));
+        menu.set_popover(Some(&pop));
+        bar.append(&self.entries_search);
+        bar.append(&add);
+        bar.append(&menu);
+        b.append(&bar);
+        self.entries_list.set_selection_mode(gtk::SelectionMode::None);
+        self.entries_list.set_widget_name("entry-list");
+        b.append(&scrolled(&self.entries_list));
+
+        let this = self.clone();
+        self.entries_search.connect_search_changed(move |_| {
+            let s = this.last.borrow().clone();
+            this.rebuild_entries(&s);
+        });
+        let this = self.clone();
+        add.connect_clicked(move |_| this.entry_dialog(None));
+        let (this, p) = (self.clone(), pop.clone());
+        buttons[0].connect_clicked(move |_| {
+            p.popdown();
+            this.import_csv();
+        });
+        let (this, p) = (self.clone(), pop.clone());
+        buttons[1].connect_clicked(move |_| {
+            p.popdown();
+            this.import_encrypted();
+        });
+        let (this, p) = (self.clone(), pop);
+        buttons[2].connect_clicked(move |_| {
+            p.popdown();
+            this.export_encrypted();
+        });
+        b.upcast()
+    }
+
+    fn rebuild_entries(self: &Rc<Self>, s: &Snapshot) {
+        clear_list(&self.entries_list);
+        let q = self.entries_search.text().to_string();
+        let shown: Vec<&ipc::EntrySummary> = s.entries.iter().filter(|e| model::entry_matches(e, &q)).collect();
+        if shown.is_empty() {
+            let l = dim(if s.entries.is_empty() { "No passwords yet. Add one, or import an Apple Passwords export." } else { "No passwords match." });
+            l.set_margin_top(12);
+            l.set_margin_start(12);
+            self.entries_list.append(&l);
+        }
+        for e in shown {
+            let row = hbox(10);
+            row.set_margin_top(6);
+            row.set_margin_bottom(6);
+            row.set_margin_start(8);
+            row.set_margin_end(8);
+            let text = vbox(2);
+            text.set_hexpand(true);
+            let t = if e.title.is_empty() { model::host_of(&e.url) } else { e.title.clone() };
+            text.append(&label(&t));
+            text.append(&dim(&e.username));
+            row.append(&text);
+            let open = gtk::Button::with_label("Open");
+            open.set_widget_name("open-entry");
+            let (id, this) = (e.id.clone(), self.clone());
+            open.connect_clicked(move |_| this.entry_dialog(Some(id.clone())));
+            row.append(&open);
+            self.entries_list.append(&row);
+        }
+    }
+
+    /// Add (`id` None) or view/edit an entry. The password is fetched only now and wiped on close.
+    fn entry_dialog(self: &Rc<Self>, id: Option<String>) {
+        let win = gtk::Window::builder().title(if id.is_some() { "Password" } else { "New password" }).transient_for(&self.window).modal(true).default_width(460).build();
+        let b = page(10);
+        let mk = |name: &str, ph: &str| {
+            let e = gtk::Entry::new();
+            e.set_placeholder_text(Some(ph));
+            e.set_widget_name(name);
+            e
+        };
+        let title = mk("entry-title", "Title");
+        let url = mk("entry-url", "Website");
+        let user = mk("entry-user", "Username");
+        let pw = gtk::PasswordEntry::new();
+        pw.set_show_peek_icon(true);
+        pw.set_widget_name("entry-password");
+        let notes = gtk::TextView::new();
+        notes.set_wrap_mode(gtk::WrapMode::Word);
+        notes.set_height_request(70);
+        let nf = gtk::Frame::new(None);
+        nf.set_child(Some(&notes));
+        for (cap, w) in [("Title", title.clone().upcast::<gtk::Widget>()), ("Website", url.clone().upcast()), ("Username", user.clone().upcast()), ("Password", pw.clone().upcast()), ("Notes", nf.upcast())] {
+            b.append(&dim(cap));
+            b.append(&w);
+        }
+        b.append(&dim("Copied passwords are hidden from clipboard managers that honour it and clear after 30 seconds. They are never sent to your other devices."));
+        let row = hbox(8);
+        let del = gtk::Button::with_label("Delete");
+        del.add_css_class("destructive-action");
+        del.set_visible(id.is_some());
+        let copy = gtk::Button::with_label("Copy password");
+        let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        spacer.set_hexpand(true);
+        let cancel = gtk::Button::with_label("Cancel");
+        let save = gtk::Button::with_label("Save");
+        save.add_css_class("suggested-action");
+        save.set_widget_name("entry-save");
+        for w in [del.clone().upcast::<gtk::Widget>(), copy.clone().upcast(), spacer.upcast(), cancel.clone().upcast(), save.clone().upcast()] {
+            row.append(&w);
+        }
+        b.append(&row);
+        win.set_child(Some(&b));
+
+        if let Some(id) = id.clone() {
+            let (t, u, us, p, n) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone());
+            self.run(move |c| c.vault_get(&id), move |this, r| match r {
+                Ok(mut e) => {
+                    t.set_text(&e.title);
+                    u.set_text(&e.url);
+                    us.set_text(&e.username);
+                    p.set_text(&e.password);
+                    n.buffer().set_text(&e.notes);
+                    crate::wipe(&mut e.password);
+                }
+                Err(err) => this.fail(&err),
+            });
+        }
+        let w = win.clone();
+        let (p2, n2) = (pw.clone(), notes.clone());
+        cancel.connect_clicked(move |_| w.close());
+        // Clear the secret fields whenever the dialog goes away.
+        win.connect_close_request(move |_| {
+            p2.set_text("");
+            n2.buffer().set_text("");
+            glib::Propagation::Proceed
+        });
+
+        let (this, p) = (self.clone(), pw.clone());
+        copy.connect_clicked(move |_| {
+            let mut secret = p.text().to_string();
+            crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: secret.clone().into_bytes() }, true);
+            let expect = secret.clone();
+            crate::wipe(&mut secret);
+            this.say("Copied. Clears in 30 seconds.");
+            glib::spawn_future_local(async move {
+                glib::timeout_future(std::time::Duration::from_secs(30)).await;
+                let cb = crate::App::clipboard();
+                if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
+                    let _ = cb.set_content(None::<&gtk4::gdk::ContentProvider>);
+                }
+            });
+        });
+
+        let (this, w, idc) = (self.clone(), win.clone(), id.clone());
+        let (t, u, us, p, n) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone());
+        save.connect_clicked(move |_| {
+            let nb = n.buffer();
+            let mut entry = ipc::NewEntry {
+                title: t.text().to_string(),
+                url: u.text().to_string(),
+                username: us.text().to_string(),
+                password: p.text().to_string(),
+                notes: nb.text(&nb.start_iter(), &nb.end_iter(), false).to_string(),
+            };
+            if entry.password.is_empty() || (entry.title.is_empty() && entry.url.is_empty()) {
+                this.fail("An entry needs a title or website, and a password.");
+                return;
+            }
+            let idc = idc.clone();
+            w.close();
+            this.run(
+                move |c| {
+                    let r = match &idc {
+                        Some(id) => c.vault_update(id, &entry),
+                        None => c.vault_add(&entry),
+                    };
+                    crate::wipe(&mut entry.password);
+                    r
+                },
+                |this, r| match r {
+                    Ok(()) => this.say("Saved"),
+                    Err(e) => this.fail(&e),
+                },
+            );
+        });
+
+        if let Some(id) = id {
+            let (this, w) = (self.clone(), win.clone());
+            del.connect_clicked(move |_| {
+                let (this, w, id) = (this.clone(), w.clone(), id.clone());
+                glib::spawn_future_local(async move {
+                    let d = gtk::AlertDialog::builder().message("Delete this password?").detail("It is removed from all your devices.").buttons(["Cancel", "Delete"]).cancel_button(0).default_button(0).build();
+                    if d.choose_future(Some(&w)).await == Ok(1) {
+                        w.close();
+                        this.run(move |c| c.vault_rm(&id), |this, r| match r {
+                            Ok(()) => this.say("Deleted"),
+                            Err(e) => this.fail(&e),
+                        });
+                    }
+                });
+            });
+        }
+        win.present();
+    }
+
+    fn import_csv(self: &Rc<Self>) {
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let dlg = gtk::FileDialog::builder().title("Import Apple Passwords CSV").build();
+            let Ok(f) = dlg.open_future(Some(&this.window)).await else { return };
+            let Some(path) = f.path() else { return };
+            let shown = path.display().to_string();
+            this.run(move |c| std::fs::read(&path).map_err(|e| e.to_string()).and_then(|d| c.import_csv(&d)), move |this, r| match r {
+                Ok(n) => {
+                    this.say(&format!("Imported {n} passwords"));
+                    let d = gtk::AlertDialog::builder().message("Delete the CSV file now").detail(format!("{shown}\n\nIt holds your passwords in plain text.")).buttons(["OK"]).build();
+                    d.show(Some(&this.window));
+                }
+                Err(e) => this.fail(&e),
+            });
+        });
+    }
+
+    fn import_encrypted(self: &Rc<Self>) {
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let dlg = gtk::FileDialog::builder().title("Import encrypted backup").build();
+            let Ok(f) = dlg.open_future(Some(&this.window)).await else { return };
+            let Some(path) = f.path() else { return };
+            let Some(pass) = this.ask_passphrase("Passphrase of the backup", false).await else { return };
+            this.run(move |c| std::fs::read(&path).map_err(|e| e.to_string()).and_then(|d| c.import_encrypted(&d, &pass)), |this, r| match r {
+                Ok(n) => this.say(&format!("Imported {n} passwords")),
+                Err(e) => this.fail(&format!("{e}\n\nCheck the passphrase.")),
+            });
+        });
+    }
+
+    fn export_encrypted(self: &Rc<Self>) {
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let Some(pass) = this.ask_passphrase("Passphrase for the backup", true).await else { return };
+            let dlg = gtk::FileDialog::builder().title("Save encrypted backup").initial_name("hush-backup.hushbak").build();
+            let Ok(f) = dlg.save_future(Some(&this.window)).await else { return };
+            let Some(path) = f.path() else { return };
+            this.run(
+                move |c| c.export_encrypted(&pass).and_then(|d| write_private(&path, &d).map_err(|e| e.to_string())),
+                |this, r| match r {
+                    Ok(()) => this.say("Backup saved. You need the passphrase to import it; it cannot be recovered."),
+                    Err(e) => this.fail(&e),
+                },
+            );
+        });
+    }
+
+    /// A small modal asking for a passphrase (twice when `confirm`). None if cancelled.
+    async fn ask_passphrase(self: &Rc<Self>, title: &str, confirm: bool) -> Option<String> {
+        let win = gtk::Window::builder().title(title).transient_for(&self.window).modal(true).default_width(380).build();
+        let b = page(10);
+        b.append(&label(title));
+        let p1 = gtk::PasswordEntry::new();
+        p1.set_show_peek_icon(true);
+        b.append(&p1);
+        let p2 = gtk::PasswordEntry::new();
+        if confirm {
+            p2.set_show_peek_icon(true);
+            b.append(&dim("Repeat it"));
+            b.append(&p2);
+            b.append(&dim("At least 8 characters. You will need it to import the backup. It cannot be recovered."));
+        }
+        let err = label("");
+        err.add_css_class("error");
+        b.append(&err);
+        let row = hbox(8);
+        row.set_halign(gtk::Align::End);
+        let cancel = gtk::Button::with_label("Cancel");
+        let ok = gtk::Button::with_label("OK");
+        ok.add_css_class("suggested-action");
+        row.append(&cancel);
+        row.append(&ok);
+        b.append(&row);
+        win.set_child(Some(&b));
+        let (tx, rx) = async_channel::bounded::<Option<String>>(1);
+        let t = tx.clone();
+        cancel.connect_clicked(move |_| {
+            let _ = t.try_send(None);
+        });
+        let (t, w) = (tx.clone(), p1.clone());
+        let (w2, e2) = (p2.clone(), err.clone());
+        ok.connect_clicked(move |_| {
+            let a = w.text().to_string();
+            if confirm && a.chars().count() < 8 {
+                e2.set_text("Use at least 8 characters.");
+            } else if confirm && a != w2.text().as_str() {
+                e2.set_text("The two entries differ.");
+            } else if a.is_empty() {
+                e2.set_text("Enter the passphrase.");
+            } else {
+                let _ = t.try_send(Some(a));
+            }
+        });
+        let t = tx;
+        win.connect_close_request(move |_| {
+            let _ = t.try_send(None);
+            glib::Propagation::Proceed
+        });
+        win.present();
+        let r = rx.recv().await.ok().flatten();
+        win.close();
+        r
+    }
+
+    // devices --------------------------------------------------------------------------------
+
+    fn build_devices(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(12);
+        b.append(&self.pending_box);
+        b.append(&heading("Your devices", "heading"));
+        b.append(&self.devices_box);
+        b.append(&dim("Other devices on this network find this one automatically. Over a VPN, give them this device's port and your VPN address."));
+        scrolled(&b).upcast()
+    }
+
+    fn rebuild_devices(self: &Rc<Self>, s: &Snapshot) {
+        clear(&self.pending_box);
+        if !s.pending.is_empty() {
+            self.pending_box.append(&heading("Waiting for your approval", "heading"));
+        }
+        for p in &s.pending {
+            let c = vbox(6);
+            c.append(&heading(&p.name, "heading"));
+            let code = heading(&p.code, "title-1");
+            code.add_css_class("monospace");
+            code.set_widget_name("pending-code");
+            c.append(&code);
+            c.append(&dim("Approve only if this exact code is shown on that device."));
+            let row = hbox(8);
+            let ok = gtk::Button::with_label("Approve");
+            ok.add_css_class("suggested-action");
+            ok.set_widget_name("approve");
+            let no = gtk::Button::with_label("Deny");
+            no.add_css_class("destructive-action");
+            let (code, this) = (p.code.clone(), self.clone());
+            ok.connect_clicked(move |_| {
+                let code = code.clone();
+                this.run(move |c| c.approve(&code), |this, r| match r {
+                    Ok(()) => this.say("Approved"),
+                    Err(e) => this.fail(&e),
+                });
+            });
+            let (code, this) = (p.code.clone(), self.clone());
+            no.connect_clicked(move |_| {
+                let code = code.clone();
+                this.run(move |c| c.deny(&code), |this, r| match r {
+                    Ok(()) => this.say("Denied"),
+                    Err(e) => this.fail(&e),
+                });
+            });
+            row.append(&ok);
+            row.append(&no);
+            c.append(&row);
+            self.pending_box.append(&framed("", &c));
+        }
+
+        clear(&self.devices_box);
+        for d in &s.devices {
+            let row = hbox(10);
+            let text = vbox(2);
+            text.set_hexpand(true);
+            text.append(&heading(&d.name, "heading"));
+            let connected = s.peers.iter().any(|p| p.key == d.key && p.connected);
+            text.append(&dim(if d.is_this { "This device" } else if connected { "Connected" } else { "Offline" }));
+            text.append(&dim(&d.key.chars().take(8).collect::<String>()));
+            row.append(&text);
+            if !d.is_this {
+                let rm = gtk::Button::with_label("Remove");
+                rm.add_css_class("destructive-action");
+                rm.set_valign(gtk::Align::Center);
+                let (this, d) = (self.clone(), d.clone());
+                rm.connect_clicked(move |_| {
+                    let (this, d) = (this.clone(), d.clone());
+                    glib::spawn_future_local(async move {
+                        let dlg = gtk::AlertDialog::builder()
+                            .message(format!("Remove {}?", d.name))
+                            .detail("It keeps what it already had, but cannot sync new data. New passwords will use a new key.")
+                            .buttons(["Cancel", "Remove"])
+                            .cancel_button(0)
+                            .default_button(0)
+                            .build();
+                        if dlg.choose_future(Some(&this.window)).await == Ok(1) {
+                            let key = d.key.clone();
+                            this.run(move |c| c.device_remove(&key), move |this, r| match r {
+                                Ok(()) => this.say(&format!("{} removed", d.name)),
+                                Err(e) => this.fail(&e),
+                            });
+                        }
+                    });
+                });
+                row.append(&rm);
+            }
+            self.devices_box.append(&framed("", &row));
+        }
+    }
+
+    // settings -------------------------------------------------------------------------------
+
+    fn build_settings(self: &Rc<Self>) -> gtk::Widget {
+        let b = page(14);
+        let pause = hbox(10);
+        let t = vbox(2);
+        t.set_hexpand(true);
+        t.append(&label("Pause recording"));
+        t.append(&dim("Stop recording and announcing copies while you handle something sensitive."));
+        pause.append(&t);
+        self.pause_switch.set_valign(gtk::Align::Center);
+        self.pause_switch.set_widget_name("pause-switch");
+        pause.append(&self.pause_switch);
+        b.append(&framed("", &pause));
+        let this = self.clone();
+        self.pause_switch.connect_active_notify(move |sw| {
+            if this.syncing_switch.get() {
+                return;
+            }
+            let on = sw.is_active();
+            this.run(move |c| c.pause(on), |this, r| {
+                if let Err(e) = r {
+                    this.fail(&e)
+                }
+            });
+        });
+
+        let login = hbox(10);
+        let t = vbox(2);
+        t.set_hexpand(true);
+        t.append(&label("Start at login"));
+        t.append(&dim("Adds an autostart entry so Hush runs in the tray when you sign in."));
+        login.append(&t);
+        let sw = gtk::Switch::new();
+        sw.set_valign(gtk::Align::Center);
+        sw.set_active(autostart_path().exists());
+        sw.set_widget_name("autostart");
+        let this = self.clone();
+        sw.connect_active_notify(move |sw| {
+            if let Err(e) = set_autostart(sw.is_active()) {
+                this.fail(&format!("Could not change the autostart entry: {e}"));
+            }
+        });
+        login.append(&sw);
+        b.append(&framed("", &login));
+
+        let sc = vbox(4);
+        sc.append(&heading("Shortcuts", "heading"));
+        sc.append(&label("Ctrl+Alt+V   paste the newest clip from another device\nCtrl+Alt+Shift+V   clips picker\nCtrl+Alt+P   passwords picker"));
+        sc.append(&dim("On Wayland your desktop asks you to confirm these the first time; you can change them in its keyboard settings. Without shortcuts, bind `hush-gtk --cmd clips` and `--cmd passwords`."));
+        b.append(&framed("", &sc));
+
+        let about = vbox(4);
+        about.append(&heading("About", "heading"));
+        about.append(&label("Hush for Linux. Nothing leaves your devices. No telemetry."));
+        b.append(&framed("", &about));
+        scrolled(&b).upcast()
+    }
+}
+
+fn mime_for(p: &std::path::Path) -> String {
+    match p.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("txt") | Some("md") => "text/plain",
+        Some("pdf") => "application/pdf",
+        _ => "application/octet-stream",
+    }
+    .to_string()
+}

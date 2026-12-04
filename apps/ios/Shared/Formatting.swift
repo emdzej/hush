@@ -27,6 +27,12 @@ enum Fmt {
         phrase.split(whereSeparator: { $0.isWhitespace }).enumerated().map { ($0.offset + 1, String($0.element)) }
     }
 
+    /// The text of a saved recovery-phrase file: a title, a warning, then the numbered words.
+    static func recoveryFile(_ phrase: String) -> String {
+        "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n"
+            + numberedWords(phrase).map { "\($0.0). \($0.1)\n" }.joined()
+    }
+
     /// Normalise a typed or pasted join code: digits only, so "109 991" and "109991" compare equal.
     static func digits(_ s: String) -> String { s.filter(\.isNumber) }
 

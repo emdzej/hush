@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build Hush.app: the menu-bar app plus the hushd daemon and hush CLI from the Rust build.
 #
-#   ./build-app.sh                       uses ../../target/release/{hushd,hush} if present
+#   ./build-app.sh                       builds hushd and hush (cargo --release) and bundles them
 #   HUSH_BIN_DIR=/path ./build-app.sh    take hushd and hush from another directory
 #   OUT=dist ./build-app.sh              write dist/Hush.app (default: build/Hush.app)
 set -euo pipefail
@@ -11,6 +11,11 @@ OUT="${OUT:-build}"
 APP="$OUT/Hush.app"
 BIN_DIR="${HUSH_BIN_DIR:-$ROOT/target/release}"
 VERSION="${VERSION:-0.1.0}"
+
+# Always rebuild the engine so the bundle never ships a stale hushd (cargo is a no-op when up to date).
+if [ -z "${HUSH_BIN_DIR:-}" ]; then
+  (cd "$ROOT" && cargo build --release -p hush-daemon -p hush-cli)
+fi
 
 swift build -c release
 SWIFT_BIN="$(swift build -c release --show-bin-path)/HushMac"
@@ -53,7 +58,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>1</string>
-  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>Hush. Copy here. Paste there. Tell no one.</string>
@@ -62,6 +67,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # Ad-hoc signature: enough to run locally. Distribution needs a Developer ID and notarisation.
-codesign --force --deep --sign - "$APP"
+# Signing: ad-hoc by default; CODESIGN_IDENTITY="Apple Development: Your Name (ID)" signs with a real
+# identity. A stable identity matters: macOS ties the Accessibility permission to the signature.
+SIGN_ID="${CODESIGN_IDENTITY:--}"
+for bin in "$APP/Contents/MacOS"/*; do
+  codesign --force --sign "$SIGN_ID" "$bin"
+done
+codesign --force --sign "$SIGN_ID" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "built $APP"

@@ -85,6 +85,30 @@ pub fn host_of(url: &str) -> String {
     h.strip_prefix("www.").unwrap_or(h).to_string()
 }
 
+/// Numbered words for showing a recovery phrase: `[(1, "hour"), (2, "fatal"), ...]`.
+pub fn numbered_words(phrase: &str) -> Vec<(usize, String)> {
+    phrase.split_whitespace().enumerate().map(|(i, w)| (i + 1, w.to_string())).collect()
+}
+
+/// The text of the "Save to file" export of the recovery phrase.
+pub fn recovery_file_text(phrase: &str) -> String {
+    let mut s = String::from("Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n");
+    for (n, w) in numbered_words(phrase) {
+        s.push_str(&format!("{n}. {w}\n"));
+    }
+    s
+}
+
+/// A recovery phrase has exactly 24 words (the engine validates the words themselves).
+pub fn phrase_looks_complete(s: &str) -> bool {
+    s.split_whitespace().count() == 24
+}
+
+/// Digits only, so "109 991" and "109991" compare equal.
+pub fn digits(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_digit()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,5 +166,14 @@ mod tests {
     fn hosts() {
         assert_eq!(host_of("https://www.github.com/login?x=1"), "github.com");
         assert_eq!(host_of("bank.example"), "bank.example");
+    }
+
+    #[test]
+    fn recovery_file_has_title_warning_and_numbered_words() {
+        let t = recovery_file_text("hour fatal");
+        assert_eq!(t, "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. hour\n2. fatal\n");
+        assert!(phrase_looks_complete(&vec!["a"; 24].join(" ")));
+        assert!(!phrase_looks_complete("a b c"));
+        assert_eq!(digits("109 991"), digits("109991"));
     }
 }

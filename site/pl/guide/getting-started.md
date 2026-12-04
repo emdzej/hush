@@ -15,10 +15,10 @@ W `target/release/` pojawią się `hushd` i `hush`.
 
 ```sh
 hushd &
-hush init
+hush init --name "Twoje imię"
 ```
 
-`hush init` wypisuje 24-wyrazową frazę odzyskiwania **tylko raz**. Zapisz ją; bez niej nikt nie odzyska Twoich danych.
+`hush init` wypisuje 24-wyrazową frazę odzyskiwania **tylko raz**. Zapisz ją albo zachowaj w pliku: `hush init --save <plik>`; bez niej nikt nie odzyska Twoich danych.
 
 ## Dodawanie drugiego urządzenia
 

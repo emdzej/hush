@@ -14,6 +14,9 @@ struct CLIFlags {
     var axDump = false
     var selftest = false
     var dumpMenu = false
+    var openWindow = false
+    var drive: String?
+    var out: String?
 
     init(_ args: [String]) {
         func value(_ f: String) -> String? { args.firstIndex(of: f).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
@@ -23,6 +26,9 @@ struct CLIFlags {
         axDump = args.contains("--ax-dump")
         selftest = args.contains("--selftest")
         dumpMenu = args.contains("--dump-menu")
+        openWindow = args.contains("--open")
+        drive = value("--drive")
+        out = value("--out")
         hold = value("--hold").flatMap(Double.init) ?? 3
     }
 }
@@ -31,6 +37,9 @@ struct CLIFlags {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let flags = CLIFlags(CommandLine.arguments)
     let client = HushClient()
+    lazy var model = AppModel(client: client)
+    lazy var main = MainWindowController(model: model)
+    let notifier = JoinNotifier()
     lazy var popup = PopupController(client: client)
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
@@ -44,9 +53,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var notice: String?
     var timer: Timer?
     var hotkeysOK: [String: Bool] = [:]
+    var autoOpened = false
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        MainMenu.install()
+        main.capturable = flags.capturable
+        main.startDaemon = { [weak self] in self?.startDaemon() }
+        notifier.onOpen = { [weak self] in self?.openMain(section: .devices) }
         menu.delegate = self
         item.menu = menu
         updateIcon()
@@ -59,7 +73,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task {
             reachable = await DaemonLauncher.ensureRunning(client)
             await refresh()
-            timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in Task { @MainActor in await self.refresh() } }
+            timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in Task { @MainActor in await self.refresh() } }
+            if flags.openWindow { openMain() }
+            #if DEBUG
+            if let d = flags.drive { await Driver(app: self).run(d); NSApp.terminate(nil) }
+            #endif
             if flags.dumpMenu {
                 let m = NSMenu(); rebuild(m)
                 for i in m.items { print(i.isSeparatorItem ? "----" : "\(i.isEnabled ? "[x]" : "[ ]") \(i.title)\(i.keyEquivalent.isEmpty ? "" : "   (\(i.keyEquivalent))")") }
@@ -70,6 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let mode = flags.show { await runDebug(mode) }
         }
     }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { openMain(); return true }
 
     // MARK: actions
 
@@ -90,23 +111,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func refresh() async {
-        do {
-            status = try await client.status()
-            peers = (try? await client.peers()) ?? []
-            pending = (try? await client.pending()) ?? []
-            recent = Array(((try? await client.clipList(limit: 5)) ?? []).prefix(5))
-            reachable = true
-        } catch {
-            reachable = false
+        await model.refresh()
+        status = model.status
+        peers = model.peers
+        pending = model.pending
+        recent = Array(model.clips.prefix(5))
+        reachable = model.reachable
+        if let p = status?.paused { paused = p }
+        notifier.update(pending)
+        // A device with no identity has nothing to do but set up: bring the window up once, by itself.
+        if reachable, let s = status, !s.initialized, !autoOpened, flags.drive == nil {
+            autoOpened = true
+            openMain()
         }
         updateIcon()
     }
 
+    func openMain(section: AppModel.Section? = nil) {
+        if let section { model.section = section }
+        main.show()
+    }
+
     func updateIcon() {
         guard let b = item.button else { return }
-        let img = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Hush")
-        img?.isTemplate = true
-        b.image = img
+        b.image = MeshMark.templateImage()
         b.title = pending.isEmpty ? "" : " \(pending.count)"
         b.toolTip = reachable ? "Hush" : "Hush: hushd is not running"
         b.appearsDisabled = !reachable
@@ -133,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Start hushd", #selector(startDaemon))
         } else if let s = status {
             header("\(s.deviceName)" + (s.initialized ? "" : " · no identity yet"))
-            if !s.initialized { header("Run `hush init` or `hush join` in a terminal") }
+            if !s.initialized { add("Set up Hush…", #selector(openMainAction)) }
         }
 
         if !pending.isEmpty {
@@ -143,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 add("Approve \(p.name)  \(p.code)", #selector(approve(_:)), obj: p.code)
                 add("Deny \(p.name)", #selector(deny(_:)), obj: p.code)
             }
+            add("Review in Hush…", #selector(openDevicesAction))
         }
 
         m.addItem(.separator())
@@ -152,6 +181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let t = String(Display.title(c).prefix(48))
             add("  " + t, #selector(copyRecent(_:)), enabled: Display.state(c) != .deviceOffline, obj: c.id)
         }
+        add("Open Hush…", #selector(openMainAction), key: ",", mods: [.command])
+        m.addItem(.separator())
         add("Clips…", #selector(openClips), key: "v", mods: [.command, .option, .shift])
         add("Passwords…", #selector(openPasswords), key: "p", mods: [.command, .option])
         add("Paste newest from another device", #selector(pasteNewestAction), key: "v", mods: [.command, .option])
@@ -187,10 +218,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let c = try? await client.clipGet(id: id) { try? Paster.write(c, to: .general) }
         }
     }
+    @objc func openMainAction() { openMain() }
+    @objc func openDevicesAction() { openMain(section: .devices) }
     @objc func openClips() { showPopup(.clips) }
     @objc func openPasswords() { showPopup(.passwords) }
     @objc func pasteNewestAction() { pasteNewest() }
-    @objc func togglePause() { Task { paused.toggle(); try? await client.pause(paused) } }
+    @objc func togglePause() { Task { paused.toggle(); try? await client.pause(paused); await refresh() } }
     @objc func openAX() { AX.openSettings() }
     @objc func dismissNotice() { notice = nil; updateIcon() }
     @objc func quit() { NSApp.terminate(nil) }

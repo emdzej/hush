@@ -60,9 +60,13 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
     use IpcReq::*;
     Ok(match req {
         Status => serde_json::to_value(d.status()).unwrap(),
-        Init => json!({ "phrase": d.init()? }),
-        Restore { phrase } => {
-            d.restore(&phrase)?;
+        Init { name } => json!({ "phrase": d.init_named(name.as_deref().unwrap_or(""))? }),
+        SetIdentityName { name } => {
+            d.set_identity_name(&name)?;
+            json!({})
+        }
+        Restore { phrase, name } => {
+            d.restore_named(&phrase, name.as_deref().unwrap_or(""))?;
             json!({})
         }
         Devices => json!(d.devices()?.iter().map(|c| json!({"name": c.name, "key": hex::encode(c.device), "issued_ms": c.issued_at_ms, "this": c.device == d.device_key()})).collect::<Vec<_>>()),
@@ -78,7 +82,7 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             json!({})
         }
         Peers => json!(d.peers().into_iter().map(|(name, key, connected, addrs)| json!({"name": name, "key": key, "connected": connected, "addrs": addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>()})).collect::<Vec<_>>()),
-        Discovered => json!(d.discovered().into_iter().map(|x| json!({"name": x.name, "key": x.key, "net": x.net, "addrs": x.addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>(), "ours": d.status().net_id.as_deref() == Some(x.net.as_str())})).collect::<Vec<_>>()),
+        Discovered => json!(d.discovered().into_iter().map(|x| json!({"name": x.name, "identity_name": x.identity_name, "key": x.key, "net": x.net, "addrs": x.addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>(), "ours": d.status().net_id.as_deref() == Some(x.net.as_str())})).collect::<Vec<_>>()),
         PeerAdd { addr } => {
             d.add_peer(addr.parse().map_err(|_| Error::msg("expected host:port as an IP address and port"))?);
             json!({})
@@ -146,6 +150,11 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             json!({ "id": hex::encode(id), "title": e.title, "url": e.url, "username": e.username, "password": e.password, "notes": e.notes })
         }
         VaultAdd { entry } => json!({ "id": hex::encode(d.vault_put(None, &entry_from_dto(entry))?) }),
+        VaultUpdate { query, entry } => {
+            let id = resolve_entry(d, &query)?;
+            d.vault_put(Some(id), &entry_from_dto(entry))?;
+            json!({ "id": hex::encode(id) })
+        }
         VaultRm { query } => {
             d.vault_delete(&resolve_entry(d, &query)?)?;
             json!({})

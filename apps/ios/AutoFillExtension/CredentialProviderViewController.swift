@@ -22,7 +22,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let all = try openReader().vaultList()
             let matching = all.filter { e in services.contains { Fmt.matches(entryURL: e.url, service: $0) } }
             show(CredentialList(entries: matching.isEmpty ? all : matching, filtered: !matching.isEmpty, site: services.first.map(Fmt.host) ?? "",
-                                pick: { [weak self] in self?.choose($0) }, cancel: { [weak self] in self?.cancel() }))
+                                pick: { [weak self] id in self?.authenticate { ok in if ok { self?.choose(id) } } }, cancel: { [weak self] in self?.cancel() }))
         } catch {
             show(Message(text: "Open Hush once to set it up.", cancel: { [weak self] in self?.cancel() }))
         }
