@@ -79,7 +79,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - No removal of a device (needs vault-key rotation); no restore from the recovery phrase alone.
 - Clips are text only; images and files are designed for but not implemented. "Concealed" clipboard flags are not honoured yet (`hush pause`).
 - Passwords cannot yet be typed into fields; only printed (`hush vault get -p`).
-- Native key stores exist for macOS only; Linux/Windows use an owner-only file store. Local control (`hush` to `hushd`) is Unix-only.
+- Native key stores exist for macOS and Linux (Secret Service, file fallback); Windows uses an owner-only file store. Local control (`hush` to `hushd`) is Unix-only.
 - Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
 - Clip announcements rely on the authenticated connection and are not individually signed or relayed.
 
