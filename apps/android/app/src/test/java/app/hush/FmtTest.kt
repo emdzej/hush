@@ -20,4 +20,7 @@ class FmtTest {
         assertTrue(Fmt.matches("https://example.com/login", "accounts.example.com")); assertTrue(Fmt.matches("example.com", "https://www.example.com"))
         assertFalse(Fmt.matches("https://example.org", "example.com")); assertFalse(Fmt.matches("", "example.com"))
     }
+    @Test fun recoveryFile() {
+        assertEquals("Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. hour\n2. fatal\n", Fmt.recoveryFile("hour fatal"))
+    }
 }
