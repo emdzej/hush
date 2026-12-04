@@ -158,6 +158,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val dir = File(getApplication<Application>().cacheDir, "clips").apply { mkdirs() }
                 val f = File(dir, (c.name?.takeIf { it.isNotBlank() } ?: "clip-${c.id.take(6)}").replace('/', '_'))
                 f.writeBytes(data)
+                message.value = "Fetched"
                 return f
             }
         } catch (e: Exception) { failure.value = describe(e) }
