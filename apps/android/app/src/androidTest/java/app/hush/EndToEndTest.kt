@@ -1,0 +1,136 @@
+package app.hush
+
+import android.content.ClipboardManager
+import android.content.Context
+import android.util.Log
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.AnnotatedString
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/**
+ * Runs on an emulator against a real hushd on the CI host (reachable at 10.0.2.2). The host side is driven by
+ * tests/ci-emulator.sh: it approves the join when it sees the code this test logs, then sends clips.
+ *
+ * Steps that need the host are marked; everything else runs entirely on the device.
+ */
+class EndToEndTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(inst)
+    private val shots = File(inst.targetContext.getExternalFilesDir(null), "screens").apply { mkdirs() }
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        Thread.sleep(400)
+        check(device.takeScreenshot(File(shots, "$name.png"))) { "screenshot $name failed" }
+    }
+
+    private fun waitText(text: String, ms: Long = 120_000, substring: Boolean = true) =
+        rule.waitUntil(ms) { rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitTag(tag: String, ms: Long = 60_000) =
+        rule.waitUntil(ms) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun joinSyncAndUse() {
+        // First run: the welcome screen, nothing set up yet.
+        waitTag("createIdentity")
+        shot("01-first-run")
+
+        // Join the host's identity by address (the emulator cannot see the host's mDNS).
+        rule.onNodeWithTag("address").performTextInput("10.0.2.2:4433")
+        rule.onNodeWithTag("join").performClick()
+        waitTag("joinCode")
+        val code = rule.onNodeWithTag("joinCode").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        Log.i("HushTest", "HUSH_JOIN_CODE=$code")           // host script compares it with `hush pending`, then approves
+        shot("02-join-code")
+
+        // HOST: approved. The tab bar appears once the device is a member.
+        waitText("Clips", 180_000, substring = false)
+        waitTag("clipList")
+
+        // Keys are wrapped by the Android Keystore: the db key is 32 bytes, so its blob must be 12 (iv) + 32 + 16 (tag) = 60.
+        val keys = File(inst.targetContext.filesDir, "hush/keys")
+        val dbKey = File(keys, "default_db-key")
+        assertTrue("db key file missing: ${keys.list()?.toList()}", dbKey.exists())
+        assertEquals("db key is not stored wrapped", 60L, dbKey.length())
+
+        // HOST: a text clip and an image clip are announced; the image content is not fetched yet.
+        waitText("hello from host")
+        waitText("on demand")
+        shot("03-clips")
+        rule.onAllNodesWithTag("clipImage").assertCountEquals(0)
+
+        // Tapping the image clip fetches it lazily and verifies its hash; it then renders inline.
+        rule.onNodeWithText("pixel.png", substring = true).performClick()
+        rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage").fetchSemanticsNodes().isNotEmpty() }
+        device.pressBack()  // dismiss the share sheet that opens for non-text clips
+        rule.waitForIdle()
+        shot("04-image-fetched")
+
+        // Tapping the text clip puts it on the clipboard.
+        rule.onNodeWithText("hello from host", substring = true).performClick()
+        waitText("Copied", 10_000)
+        assertEquals("hello from host", clipboardText())
+
+        // Passwords synced from the host: open, check masked, check the decrypted value, copy.
+        rule.onNodeWithText("Passwords").performClick()
+        waitText("Example Mail")
+        shot("05-passwords")
+        rule.onNodeWithText("Example Mail").performClick()
+        waitTag("fieldPassword")
+        rule.onNodeWithTag("fieldPassword").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("demo-pass-1")))
+        shot("06-password-detail-masked")
+        rule.onNodeWithTag("copyPassword").performClick()
+        waitText("Clears in 30 seconds", 10_000)
+        assertEquals("demo-pass-1", clipboardText())
+        Thread.sleep(32_000)
+        assertTrue("password still on the clipboard after 30 s: ${clipboardText()}", clipboardText() != "demo-pass-1")
+        device.pressBack()
+
+        // Add a password on the phone; the host script checks it arrived.
+        rule.onNodeWithTag("addPassword").performClick()
+        rule.onNodeWithTag("fieldTitle").performTextInput("Phone Made")
+        rule.onNodeWithTag("fieldUrl").performTextInput("https://phone.example.org")
+        rule.onNodeWithTag("fieldUser").performTextInput("demo-user")
+        rule.onNodeWithTag("fieldPassword").performTextInput("demo-pass-2")
+        rule.onNodeWithTag("savePassword").performClick()
+        waitText("Phone Made")
+        Log.i("HushTest", "HUSH_ADDED_ENTRY=Phone Made")
+
+        // Devices: two devices, one is this phone.
+        rule.onNodeWithText("Devices").performClick()
+        waitText("This device")
+        waitText("Connected", 60_000)
+        shot("07-devices")
+
+        // Settings, then dark mode on Clips.
+        rule.onNodeWithText("Settings").performClick()
+        waitText("Import Apple Passwords CSV")
+        shot("08-settings")
+        rule.onNodeWithText("Clips").performClick()
+        device.executeShellCommand("cmd uimode night yes")
+        Thread.sleep(2000)
+        rule.waitForIdle()
+        shot("09-clips-dark")
+        device.executeShellCommand("cmd uimode night no")
+        Log.i("HushTest", "HUSH_TEST_DONE")
+    }
+
+    private fun clipboardText(): String? {
+        var out: String? = null
+        inst.runOnMainSync {
+            val cm = inst.targetContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            out = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(inst.targetContext)?.toString()
+        }
+        return out
+    }
+}
