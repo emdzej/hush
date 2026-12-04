@@ -14,7 +14,7 @@ struct ClipsView: View {
                 if shown.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "doc.on.clipboard").font(.largeTitle).foregroundStyle(.secondary)
-                        Text(model.clips.isEmpty ? "No clips in the last 24 hours" : "No matches").font(.headline)
+                        Text(model.clips.isEmpty ? String(localized: "No clips in the last 24 hours") : String(localized: "No matches")).font(.headline)
                         if model.clips.isEmpty {
                             Text("Copy something on any of your devices and it shows up here.").foregroundStyle(.secondary)
                         }
@@ -55,25 +55,25 @@ struct ClipsView: View {
         let pb = NSPasteboard.general
         if let s = pb.string(forType: .string), !s.isEmpty {
             if await model.attempt({ try await model.client.clipSend(Data(s.utf8), mime: "text/plain") }) != nil {
-                model.show("Sent to your other devices")
+                model.show(String(localized: "Sent to your other devices"))
                 await model.refresh()
             }
         } else if let png = pb.data(forType: .png) ?? pb.data(forType: .tiff) {
             let mime = pb.data(forType: .png) != nil ? "image/png" : "image/tiff"
             if await model.attempt({ try await model.client.clipSend(png, mime: mime) }) != nil {
-                model.show("Image sent to your other devices")
+                model.show(String(localized: "Image sent to your other devices"))
                 await model.refresh()
             }
         } else {
-            model.show("The clipboard has no text or image to send", error: true)
+            model.show(String(localized: "The clipboard has no text or image to send"), error: true)
         }
     }
 
     private func sendFile() async {
-        guard let url = Files.open(message: "Choose a file to send to your other devices") else { return }
+        guard let url = Files.open(message: String(localized: "Choose a file to send to your other devices")) else { return }
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
         if size > Files.maxClipBytes {
-            model.show("That file is \(Display.size(UInt64(size))); the limit is 100 MB", error: true)
+            model.show(String(localized: "That file is \(Display.size(UInt64(size))); the limit is 100 MB"), error: true)
             return
         }
         guard let data = await model.attempt({ try Data(contentsOf: url) }) else { return }
@@ -125,7 +125,7 @@ struct ClipDetail: View {
                 }
                 Spacer()
                 if clip.secret == true { Badge(text: "secret", tint: .red) }
-                if Display.state(clip) == .deviceOffline { Badge(text: "device offline", tint: .secondary) }
+                if Display.state(clip) == .deviceOffline { Badge(text: String(localized: "device offline"), tint: .secondary) }
             }
             Group {
                 if loading {
@@ -142,7 +142,7 @@ struct ClipDetail: View {
                 if Display.kind(mime: clip.mime) != .text {
                     Button("Save…") { save() }.disabled(content == nil).testID("clip-save")
                 }
-                Button(clip.pinned ? "Unpin" : "Pin") {
+                Button(clip.pinned ? String(localized: "Unpin") : String(localized: "Pin")) {
                     Task {
                         _ = await model.attempt { try await model.client.clipPin(id: clip.id, pinned: !clip.pinned) }
                         await model.refresh()
@@ -171,7 +171,7 @@ struct ClipDetail: View {
         case .file:
             VStack(spacing: 8) {
                 Image(systemName: "doc").font(.system(size: 44)).foregroundStyle(.secondary)
-                Text(clip.name ?? "File").font(.headline)
+                Text(clip.name ?? String(localized: "File")).font(.headline)
                 Text(Display.size(clip.size)).foregroundStyle(.secondary)
             }
         }
@@ -181,17 +181,17 @@ struct ClipDetail: View {
         content = nil; problem = nil; loading = true
         defer { loading = false }
         do { content = try await model.client.clipGet(id: clip.id) }
-        catch { problem = Display.state(clip) == .deviceOffline ? "The device that has this clip is offline. It can be fetched when that device is back." : error.localizedDescription }
+        catch { problem = Display.state(clip) == .deviceOffline ? String(localized: "The device that has this clip is offline. It can be fetched when that device is back.") : error.localizedDescription }
     }
 
     private func copy() {
         guard let c = content else { return }
-        do { try Paster.write(c, to: .general); model.show("Copied") }
+        do { try Paster.write(c, to: .general); model.show(String(localized: "Copied")) }
         catch { model.show(error.localizedDescription, error: true) }
     }
 
     private func save() {
-        guard let c = content, let url = Files.save(suggested: clip.name ?? "clip.\(Paster.mimeExtension(clip.mime))", message: "Save this clip") else { return }
+        guard let c = content, let url = Files.save(suggested: clip.name ?? "clip.\(Paster.mimeExtension(clip.mime))", message: String(localized: "Save this clip")) else { return }
         do { try c.bytes.write(to: url, options: .atomic); model.show("Saved \(url.lastPathComponent)") }
         catch { model.show(error.localizedDescription, error: true) }
     }

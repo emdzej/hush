@@ -1,10 +1,15 @@
 # Aplikacje
 
-Hush to usługa w tle (`hushd`) z wierszem poleceń oraz natywna aplikacja na każdą platformę, która dodaje globalne skróty i małe okna wyboru. Aplikacje są cienkie: synchronizacją i kryptografią zajmuje się usługa.
+Hush to natywna aplikacja na każdą platformę. Każda ma okno do konfiguracji i zarządzania wszystkim (tożsamość, schowek, hasła, urządzenia, ustawienia), a na komputerach także globalne skróty i małe okna wyboru przy kursorze. Aplikacje są cienkie: synchronizacją i kryptografią zajmuje się usługa w tle (`hushd`), dostępna też z wiersza poleceń.
 
 ## macOS
 
-Aplikacja w pasku menu (SwiftUI i AppKit) z globalnymi skrótami i oknem wyboru, które otwiera się **przy kursorze tekstu** w aplikacji, w której piszesz.
+Aplikacja w pasku menu (SwiftUI i AppKit) z oknem zarządzania, globalnymi skrótami i oknem wyboru, które otwiera się **przy kursorze tekstu** w aplikacji, w której piszesz.
+
+<div class="shots">
+<figure><img src="/screens/mac-window-passwords.png" alt="Okno Hush w macOS, strona Hasła" /><figcaption><b>Okno.</b> Schowek, Hasła, Urządzenia i Ustawienia; otwierasz je z paska menu.</figcaption></figure>
+<figure><img src="/screens/mac-window-passwords-dark.png" alt="Ta sama strona w trybie ciemnym" /><figcaption>Dopasowuje się do wyglądu systemu.</figcaption></figure>
+</div>
 
 <div class="shots">
 <figure>
@@ -42,16 +47,18 @@ open build/Hush.app
 
 Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i ochrona. Bez niego okno otwiera się przy wskaźniku myszy, elementy zostają w schowku do ręcznego wklejenia, a hasła nie mogą być wpisywane. Monitorowanie wejścia nie jest potrzebne. Aplikacja jest podpisana lokalnie (ad hoc), co wystarcza do uruchomienia na własnym Macu.
 
+**Nadchodzi z aplikacją budowaną w Xcode** (`apps/macos/project.yml`; napisane i kompiluje się, jeszcze niepodpisane i niezainstalowane): **dostawca AutoFill**, dzięki któremu pola haseł w Safari i innych aplikacjach proponują dane z Hush (najpierw Touch ID lub hasło), **rozszerzenie udostępniania** (Udostępnij → Hush wysyła od razu) oraz Hush jako cel funkcji **Eksportuj dane do innej aplikacji** w Hasłach Apple. Wymagają zespołu deweloperskiego i zarejestrowania tego Maca do podpisywania.
+
 ## iOS i iPadOS
 
-Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze schowkiem i dostawca AutoFill dla haseł. iOS nie ma globalnych skrótów i nie pozwala aplikacjom obserwować schowka w tle, więc na iOS wysyłasz przyciskiem, a wklejasz klawiaturą Hush.
+Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze schowkiem, dostawca AutoFill dla haseł i rozszerzenie udostępniania. iOS nie ma globalnych skrótów i nie pozwala aplikacjom obserwować schowka w tle, więc na iOS wysyłasz przyciskiem albo arkuszem udostępniania, a wklejasz klawiaturą Hush.
 
 <div class="shots phones">
-<figure><img src="/screens/ios-first-run.png" alt="Ekran powitalny Hush: utwórz tożsamość lub dołącz do wykrytego urządzenia" /><figcaption>Pierwsze uruchomienie: utwórz tożsamość albo dołącz do urządzenia znalezionego w sieci.</figcaption></figure>
-<figure><img src="/screens/ios-join-code.png" alt="Sześciocyfrowy kod widoczny podczas oczekiwania na zatwierdzenie" /><figcaption>Ten sam kod pojawia się na urządzeniu, które Cię zatwierdza.</figcaption></figure>
-<figure><img src="/screens/ios-clips.png" alt="Lista elementów schowka z obrazem" /><figcaption>Elementy z Twoich pozostałych urządzeń; treść jest pobierana po otwarciu.</figcaption></figure>
-<figure><img src="/screens/ios-password-detail.png" alt="Wpis z ukrytym hasłem" /><figcaption>Hasła są ukryte; skopiowane znikają ze schowka po 30 sekundach.</figcaption></figure>
-<figure><img src="/screens/ios-devices.png" alt="Lista urządzeń z połączonym MacBookiem Pro" /><figcaption>Twoje urządzenia i stan połączenia.</figcaption></figure>
+<figure><img src="/screens/pl/ios-first-run.png" alt="Ekran powitalny Hush: utwórz tożsamość lub dołącz do wykrytego urządzenia" /><figcaption>Pierwsze uruchomienie: utwórz tożsamość albo dołącz do urządzenia znalezionego w sieci.</figcaption></figure>
+<figure><img src="/screens/pl/ios-join-code.png" alt="Sześciocyfrowy kod widoczny podczas oczekiwania na zatwierdzenie" /><figcaption>Ten sam kod pojawia się na urządzeniu, które Cię zatwierdza.</figcaption></figure>
+<figure><img src="/screens/pl/ios-clips.png" alt="Lista elementów schowka z obrazem" /><figcaption>Elementy z Twoich pozostałych urządzeń; treść jest pobierana po otwarciu.</figcaption></figure>
+<figure><img src="/screens/pl/ios-password-detail.png" alt="Wpis z ukrytym hasłem" /><figcaption>Hasła są ukryte; skopiowane znikają ze schowka po 30 sekundach.</figcaption></figure>
+<figure><img src="/screens/pl/ios-devices.png" alt="Lista urządzeń z połączonym MacBookiem Pro" /><figcaption>Twoje urządzenia i stan połączenia.</figcaption></figure>
 </div>
 
 **Co sprawdzono:** aplikacja buduje się i działa w symulatorze iOS, znalazła Maca przez mDNS, dołączyła do niego z zgodnymi kodami po zatwierdzeniu, zsynchronizowała hasła i pobrała obraz na żądanie zaszyfrowanym połączeniem. Baza jest zaszyfrowana i leży we współdzielonym kontenerze App Group.
@@ -62,7 +69,9 @@ Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze s
 <figure><img src="/screens/ios-keyboard.png" alt="Klawiatura Hush w Safari z ostatnimi elementami jako kafelkami i wstawionym tekstem" /><figcaption>Klawiatura Hush w Safari: dotknij kafelka, aby wstawić tekst. (Pierwsza linia każdego kafelka jest lekko rozmyta, to znany błąd kosmetyczny.)</figcaption></figure>
 </div>
 
-**Czego nie sprawdzono:** **dostawca AutoFill nigdy nie działał**. Symulator nigdy nie zaproponował Hush jako źródła AutoFill, więc ścieżka wypełniania, sprawdzenie Face ID i pasek podpowiedzi są nieprzetestowane; czy to ograniczenie symulatora, czy coś jeszcze do poprawienia, wymaga prawdziwego urządzenia. Testy znalazły jeden prawdziwy błąd: uprawnienie AutoFill było przy aplikacji, a nie przy rozszerzeniu, więc iOS nigdy nie mógł wymienić Hush jako dostawcy. Jest to naprawione. Dotknięcia takie jak kopiowanie, dodawanie, import i eksport były w symulatorze sterowane argumentami uruchomienia, a nie ręcznie. Nie uruchamiano na prawdziwym urządzeniu ani na iPadzie. Współdzielenie sejfu z rozszerzeniami wymaga zespołu deweloperskiego w Xcode.
+**AutoFill wypełnia dane logowania w Safari** (symulator): Hush jest na liście w Autouzupełnianiu i hasłach, pojawia się przy polu hasła i po Face ID wpisuje nazwę użytkownika i hasło. Poprawką było nadanie uprawnienia AutoFill zarówno aplikacji, jak i rozszerzeniu.
+
+**Czego nie sprawdzono:** paska podpowiedzi nad klawiaturą (symulator nie rejestruje danych logowania Hush), **rozszerzenia udostępniania** i **importu z Haseł Apple** (*Eksportuj dane do innej aplikacji*, iOS 26+): oba są zbudowane, mają testy jednostkowe i są zainstalowane na telefonie, ale jeszcze tam niewypróbowane. Sama aplikacja działa na prawdziwym iPhonie i znajduje Maca w sieci; nie uruchamiano jej na iPadzie.
 
 ## Linux
 

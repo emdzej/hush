@@ -28,7 +28,7 @@ struct DevicesView: View {
                             Circle().fill(d.isThis || d.connected ? Color.green : Color.gray.opacity(0.5)).frame(width: 9, height: 9)
                             VStack(alignment: .leading) {
                                 Text(d.name)
-                                Text(d.isThis ? "This device" : (d.connected ? "Connected" : "Offline")).font(.caption).foregroundStyle(Brand.secondaryText)
+                                Text(d.isThis ? String(localized: "This device") : (d.connected ? String(localized: "Connected") : String(localized: "Offline"))).font(.caption).foregroundStyle(Brand.secondaryText)
                             }
                             Spacer()
                             Text(String(d.key.prefix(8))).font(.caption.monospaced()).foregroundStyle(.secondary)

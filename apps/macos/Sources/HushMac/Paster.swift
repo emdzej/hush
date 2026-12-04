@@ -13,7 +13,7 @@ enum Paster {
         case unsupported(String)
         var errorDescription: String? {
             switch self {
-            case .needsAccessibility: return "Allow Hush in System Settings > Privacy & Security > Accessibility to paste and type"
+            case .needsAccessibility: return String(localized: "Allow Hush in System Settings > Privacy & Security > Accessibility to paste and type")
             case .unsupported(let m): return m
             }
         }
@@ -62,7 +62,7 @@ enum Paster {
                 }
             }()
             if type == .tiff, c.mime != "image/tiff" {
-                guard let img = NSImage(data: data), let tiff = img.tiffRepresentation else { throw PasteError.unsupported("Cannot read this image (\(c.mime))") }
+                guard let img = NSImage(data: data), let tiff = img.tiffRepresentation else { throw PasteError.unsupported(String(localized: "Cannot read this image (\(c.mime))")) }
                 pb.setData(tiff, forType: .tiff)
             } else {
                 pb.setData(data, forType: type)

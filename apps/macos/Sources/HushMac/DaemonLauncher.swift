@@ -20,7 +20,8 @@ enum DaemonLauncher {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let p = Process()
         p.executableURL = exe
-        p.arguments = ["--data-dir", dir] + (ProcessInfo.processInfo.environment["HUSHMAC_HUSHD_ARGS"]?.split(separator: " ").map(String.init) ?? [])
+        p.arguments = ["--data-dir", dir] + (HushPaths.groupSocketPath().map { ["--extra-socket", $0] } ?? [])
+            + (ProcessInfo.processInfo.environment["HUSHMAC_HUSHD_ARGS"]?.split(separator: " ").map(String.init) ?? [])
         let log = FileHandle(forWritingAtPath: dir + "/hushd.log") ?? {
             FileManager.default.createFile(atPath: dir + "/hushd.log", contents: nil)
             return FileHandle(forWritingAtPath: dir + "/hushd.log")
@@ -33,7 +34,12 @@ enum DaemonLauncher {
 
     /// Wait for the control socket to answer, starting hushd once if it is absent.
     static func ensureRunning(_ client: HushClient) async -> Bool {
-        if (try? await client.status()) != nil { return true }
+        if (try? await client.status()) != nil {
+            // A hushd started before the extensions existed has no socket in the App Group: restart it once.
+            guard let g = HushPaths.groupSocketPath(), !FileManager.default.fileExists(atPath: g) else { return true }
+            _ = try? await client.quit()
+            for _ in 0..<20 where (try? await client.status()) != nil { try? await Task.sleep(nanoseconds: 150_000_000) }
+        }
         guard start() else { return false }
         for _ in 0..<40 {
             try? await Task.sleep(nanoseconds: 150_000_000)
