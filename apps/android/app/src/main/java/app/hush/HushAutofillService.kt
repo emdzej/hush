@@ -23,10 +23,11 @@ class HushAutofillService : AutofillService() {
         // Do not offer Hush inside Hush itself.
         if (form.packageName == packageName) return callback.onSuccess(null)
 
-        val ids = listOfNotNull(form.username, form.password).toTypedArray<AutofillId>()
+        val ids = listOfNotNull(form.username, form.password, form.otp).toTypedArray<AutofillId>()
         val intent = Intent(this, AutofillAuthActivity::class.java)
             .putExtra(AutofillAuthActivity.EXTRA_USER, form.username)
             .putExtra(AutofillAuthActivity.EXTRA_PASSWORD, form.password)
+            .putExtra(AutofillAuthActivity.EXTRA_OTP, form.otp)
             .putExtra(AutofillAuthActivity.EXTRA_DOMAIN, form.webDomain)
             .putExtra(AutofillAuthActivity.EXTRA_PACKAGE, form.packageName)
         // Mutable: the framework adds the extras Autofill needs to the intent.

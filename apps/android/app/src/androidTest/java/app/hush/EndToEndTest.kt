@@ -125,7 +125,17 @@ class EndToEndTest {
         rule.onNodeWithTag("fieldUrl").performTextInput("https://phone.example.org")
         rule.onNodeWithTag("fieldUser").performTextInput("demo-user")
         rule.onNodeWithTag("fieldPassword").performTextInput("demo-pass-2")
+        rule.onNodeWithTag("fieldOtp").performTextInput("JBSWY3DPEHPK3PXP")
         rule.onNodeWithTag("savePassword").performClick()
+        waitText("Phone Made")
+        // The new login carries a one-time code: the list shows the clock badge, the detail shows a live code.
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("hasOtp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Phone Made").performClick()
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("otpCode").fetchSemanticsNodes().isNotEmpty() }
+        val shownCode = rule.onNodeWithTag("otpCode").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
+        assertTrue("code is not '123 456' shaped: $shownCode", Regex("\\d{3} \\d{3}").matches(shownCode))
+        shot("07b-otp")
+        device.pressBack()
         waitText("Phone Made")
         Log.i("HushTest", "HUSH_ADDED_ENTRY=Phone Made")
 

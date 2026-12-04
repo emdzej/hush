@@ -29,6 +29,9 @@ object Fmt {
     fun numberedWords(phrase: String): List<Pair<Int, String>> =
         phrase.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.mapIndexed { i, w -> (i + 1) to w }
 
+    /** "123456" as "123 456" (six digits split in two, eight as 4 4), as the other apps show it. */
+    fun groupCode(c: String): String = if (c.length in 6..8) c.substring(0, c.length / 2) + " " + c.substring(c.length / 2) else c
+
     /** The text of the "Save to file" recovery phrase export. */
     fun recoveryFile(phrase: String, title: String = "Hush recovery phrase",
                      note: String = "Anyone with these words can rebuild your identity. Keep this file offline."): String =

@@ -105,6 +105,9 @@ class AutofillAuthActivity : ComponentActivity() {
         val pw = intent.getParcelableExtra<AutofillId>(EXTRA_PASSWORD)
         if (user != null) ds.setValue(user, AutofillValue.forText(detail.username))
         if (pw != null) ds.setValue(pw, AutofillValue.forText(detail.password))
+        // A form that asks for a one-time code (platform hint) gets the current code of this login.
+        val otpId = intent.getParcelableExtra<AutofillId>(EXTRA_OTP)
+        if (otpId != null && detail.otp.isNotEmpty()) runCatching { r.vaultCode(e.id) }.getOrNull()?.let { ds.setValue(otpId, AutofillValue.forText(it.code)) }
         setResult(Activity.RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, ds.build()))
         finish()
     }
@@ -114,6 +117,7 @@ class AutofillAuthActivity : ComponentActivity() {
     companion object {
         const val EXTRA_USER = "hush.user"
         const val EXTRA_PASSWORD = "hush.password"
+        const val EXTRA_OTP = "hush.otp"
         const val EXTRA_DOMAIN = "hush.domain"
         const val EXTRA_PACKAGE = "hush.package"
     }

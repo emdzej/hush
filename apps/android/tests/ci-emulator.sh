@@ -79,6 +79,9 @@ adb logcat -d > "$OUT/logcat.txt" || true
 # The password the phone created must have reached the host.
 "$HUSH" vault list | tee "$OUT/host-vault.txt"
 grep -q "Phone Made" "$OUT/host-vault.txt" || { echo "phone-made entry did not sync to host"; exit 1; }
+# Its one-time code reached the host intact: the host computes a 6-digit code from the synced secret.
+"$HUSH" vault code "Phone Made" | tee "$OUT/host-code.txt"
+grep -Eq '[0-9]{3} ?[0-9]{3}' "$OUT/host-code.txt" || { echo "host could not compute the phone-made entry's one-time code"; exit 1; }
 echo "E2E OK (autofill picker: $AF, autofill system dropdown: $DD, polish: $PL)"
 [ "$AF" = ok ] || { echo "AUTOFILL TEST FAILED"; exit 1; }
 [ "$PL" = ok ] || { echo "POLISH TEST FAILED"; exit 1; }
