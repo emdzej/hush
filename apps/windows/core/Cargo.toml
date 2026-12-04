@@ -1,0 +1,10 @@
+[package]
+name = "hush-win-core"
+description = "Pure logic of the Hush Windows app: placement, filtering, key mapping, popup state. No OS dependencies."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+hush-client = { path = "../../../crates/hush-client" }
+png = "0.18"
