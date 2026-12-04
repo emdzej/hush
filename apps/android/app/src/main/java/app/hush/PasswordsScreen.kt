@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import uniffi.hush_ffi.EntryDetail
 import uniffi.hush_ffi.EntrySummary
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,12 +43,13 @@ fun PasswordsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
             val shown = snap.entries.filter { query.isBlank() || "${it.title} ${it.url} ${it.username}".contains(query, ignoreCase = true) }
             LazyColumn(Modifier.testTag("entryList")) {
                 if (snap.entries.isEmpty()) item {
-                    Text("No passwords yet. Add one, or import an Apple Passwords export from Settings.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.pw_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(shown, key = { it.id }) { e ->
                     ListItem(
                         headlineContent = { Text(e.title.ifEmpty { Fmt.host(e.url) }) },
                         supportingContent = { Text(e.username, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        trailingContent = if (e.hasOtp) ({ Icon(Icons.Default.Schedule, stringResource(R.string.otp_has), Modifier.testTag("hasOtp")) }) else null,
                         modifier = Modifier.clickable { openId = e.id },
                     )
                     HorizontalDivider()
@@ -66,6 +68,9 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
     var user by remember { mutableStateOf("") }
     var pw by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var otpCode by remember { mutableStateOf<uniffi.hush_ffi.OtpCode?>(null) }
+    val scope = rememberCoroutineScope()
     var reveal by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val summaries by model.snap.collectAsState()
@@ -73,7 +78,11 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
     // Keep this screen out of screenshots and the recents thumbnail while it holds a password.
     DisposableEffect(Unit) { activity.setSecure(true); onDispose { activity.setSecure(false) } }
     LaunchedEffect(id) {
-        if (id != null) model.detail(id)?.let { d = it; title = it.title; url = it.url; user = it.username; pw = it.password; notes = it.notes }
+        if (id != null) model.detail(id)?.let { d = it; title = it.title; url = it.url; user = it.username; pw = it.password; notes = it.notes; otp = it.otp }
+    }
+    // The live code of a saved login: refetched every second (it also rolls over by itself).
+    LaunchedEffect(id, d?.otp) {
+        if (id != null && !d?.otp.isNullOrEmpty()) while (true) { otpCode = model.code(id); kotlinx.coroutines.delay(1000) }
     }
     androidx.activity.compose.BackHandler(onBack = close)
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
@@ -81,7 +90,7 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
             title = { Text(if (id == null) stringResource(R.string.pw_new) else title.ifEmpty { stringResource(R.string.pw_one) }) },
             navigationIcon = { IconButton(onClick = close) { Icon(Icons.Default.ArrowBack, stringResource(R.string.back)) } },
             actions = {
-                TextButton(onClick = { model.save(id, title, url, user, pw, notes); close() }, enabled = pw.isNotEmpty() && (title.isNotEmpty() || url.isNotEmpty()), modifier = Modifier.testTag("savePassword")) { Text(stringResource(R.string.save)) }
+                TextButton(onClick = { scope.launch { if (model.save(id, title, url, user, pw, notes, otp)) close() } }, enabled = pw.isNotEmpty() && (title.isNotEmpty() || url.isNotEmpty()), modifier = Modifier.testTag("savePassword")) { Text(stringResource(R.string.save)) }
             },
         )
     }) { pad ->
@@ -103,6 +112,24 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
                     }
                 },
             )
+            otpCode?.let { c ->
+                Card {
+                    Text(stringResource(R.string.otp_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(Fmt.groupCode(c.code), style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f).testTag("otpCode"))
+                        androidx.compose.material3.CircularProgressIndicator(progress = { c.remaining.toFloat() / c.period.toFloat() }, modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                        IconButton(onClick = { activity.authenticate { model.copySecret(c.code) } }, Modifier.testTag("copyOtp")) { Icon(Icons.Default.ContentCopy, stringResource(R.string.otp_copy)) }
+                    }
+                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.otp_left, c.remaining.toInt(), c.remaining.toInt()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            OutlinedTextField(
+                otp, { otp = it }, label = { Text(stringResource(R.string.otp_title)) }, placeholder = { Text(stringResource(R.string.otp_placeholder)) }, singleLine = true,
+                visualTransformation = if (reveal || id == null || otp.isEmpty()) VisualTransformation.None else PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth().testTag("fieldOtp"),
+                trailingIcon = if (otp.isNotEmpty()) ({ IconButton(onClick = { otp = ""; otpCode = null }, Modifier.testTag("removeOtp")) { Icon(Icons.Default.Close, stringResource(R.string.otp_remove)) } }) else null,
+            )
+            Text(stringResource(R.string.otp_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.pw_notes)) }, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.pw_note_sensitive),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

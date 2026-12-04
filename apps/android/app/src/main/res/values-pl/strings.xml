@@ -80,6 +80,13 @@
     <string name="set_autofill_how">Ustawienia → Hasła i konta → Usługa autouzupełniania → Hush.</string>
     <string name="set_about">Informacje</string>
     <string name="set_privacy">Nic nie opuszcza Twoich urządzeń. Bez telemetrii.</string>
+    <string name="pw_empty">Nie ma jeszcze haseł. Dodaj hasło albo zaimportuj eksport z Haseł Apple w Ustawieniach.</string>
+    <string name="otp_has">Ma kod jednorazowy</string>
+    <string name="otp_title">Kod jednorazowy</string>
+    <string name="otp_copy">Kopiuj kod</string>
+    <string name="otp_placeholder">link otpauth:// lub klucz konfiguracji</string>
+    <string name="otp_remove">Usuń kod jednorazowy</string>
+    <string name="otp_note">Ze strony konfiguracji uwierzytelniania dwuskładnikowego. Hush pokaże wtedy kod obok tego hasła.</string>
     <string name="set_pass_title">Hasło kopii</string>
     <string name="set_pass_note">Będzie potrzebne do importu kopii. Nie da się go odzyskać.</string>
     <string name="ob_phrase">Fraza odzyskiwania</string>
@@ -120,6 +127,12 @@
     <string name="ime_none">Na tym urządzeniu nie ma jeszcze elementów.</string>
     <string name="ime_tap">Dotknij elementu, aby go wpisać.</string>
     <string name="ime_setup">Najpierw otwórz Hush, aby go skonfigurować.</string>
+    <plurals name="otp_left">
+        <item quantity="one">Została %1$d sekunda</item>
+        <item quantity="few">Zostały %1$d sekundy</item>
+        <item quantity="many">Zostało %1$d sekund</item>
+        <item quantity="other">Zostało %1$d sekundy</item>
+    </plurals>
     <plurals name="set_imported">
         <item quantity="one">Zaimportowano %1$d hasło. Usuń teraz plik CSV: zawiera je jawnym tekstem.</item>
         <item quantity="few">Zaimportowano %1$d hasła. Usuń teraz plik CSV: zawiera je jawnym tekstem.</item>

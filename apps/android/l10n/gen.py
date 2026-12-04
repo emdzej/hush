@@ -61,6 +61,11 @@ S = [
  ("set_autofill", "Autofill and keyboard", "Autouzupełnianie i klawiatura"),
  ("set_autofill_how", "Settings → Passwords & accounts → Autofill service → Hush.", "Ustawienia → Hasła i konta → Usługa autouzupełniania → Hush."),
  ("set_about", "About", None), ("set_privacy", "Nothing leaves your devices. No telemetry.", "Nic nie opuszcza Twoich urządzeń. Bez telemetrii."),
+ ("pw_empty", "No passwords yet. Add one, or import an Apple Passwords export from Settings.",
+  "Nie ma jeszcze haseł. Dodaj hasło albo zaimportuj eksport z Haseł Apple w Ustawieniach."),
+ ("otp_has", "Has a one-time code", None), ("otp_title", "One-time code", None), ("otp_copy", "Copy code", None),
+ ("otp_placeholder", "otpauth:// link or setup key", None), ("otp_remove", "Remove one-time code", None),
+ ("otp_note", "From the site's two-factor setup page. Hush then shows the code next to this login.", None),
  ("set_pass_title", "Passphrase for the backup", None),
  ("set_pass_note", "You will need it to import the backup. It cannot be recovered.", None),
  # onboarding
@@ -98,6 +103,9 @@ S = [
  ("ime_setup", "Open Hush first to set it up.", "Najpierw otwórz Hush, aby go skonfigurować."),
 ]
 P = [  # plurals: key, English one/other, Polish one/few/many/other (CLDR)
+ ("otp_left",
+  {"one": "%1$d second left", "other": "%1$d seconds left"},
+  {"one": "Została %1$d sekunda", "few": "Zostały %1$d sekundy", "many": "Zostało %1$d sekund", "other": "Zostało %1$d sekundy"}),
  ("set_imported",
   {"one": "Imported %1$d password. Delete the CSV file now: it holds it in plain text.", "other": "Imported %1$d passwords. Delete the CSV file now: it holds them in plain text."},
   {"one": "Zaimportowano %1$d hasło. Usuń teraz plik CSV: zawiera je jawnym tekstem.", "few": "Zaimportowano %1$d hasła. Usuń teraz plik CSV: zawiera je jawnym tekstem.",

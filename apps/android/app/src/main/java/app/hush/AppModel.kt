@@ -193,10 +193,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     suspend fun detail(id: String): EntryDetail? =
         try { engine { it.vaultGet(id) } } catch (e: Exception) { failure.value = describe(e); null }
 
-    fun save(id: String?, title: String, url: String, username: String, password: String, notes: String) = viewModelScope.launch {
-        attempt { engine { it.vaultPut(id, title, url, username, password, notes) } }
+    /** Saves a login; false (with the reason shown) if the engine refused it, e.g. an unreadable one-time-code setup. */
+    suspend fun save(id: String?, title: String, url: String, username: String, password: String, notes: String, otp: String): Boolean {
+        var ok = false
+        attempt { engine { it.vaultPut(id, title, url, username, password, notes, otp.trim()) }; ok = true }
         refresh()
+        return ok
     }
+
+    /** The current one-time code of a login, or null if it has none. */
+    suspend fun code(id: String): uniffi.hush_ffi.OtpCode? =
+        try { engine { it.vaultCode(id) } } catch (_: Exception) { null }
 
     fun delete(e: EntrySummary) = viewModelScope.launch { attempt { engine { it.vaultDelete(e.id) } }; refresh() }
 
