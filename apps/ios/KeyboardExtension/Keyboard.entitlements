@@ -4,11 +4,11 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.app.hush</string>
+		<string>group.pl.emdzej.hush</string>
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)app.hush.shared</string>
+		<string>$(AppIdentifierPrefix)pl.emdzej.hush.shared</string>
 	</array>
 </dict>
 </plist>
