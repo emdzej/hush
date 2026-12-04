@@ -1052,6 +1052,11 @@ impl Daemon {
         }
         let revs = self.inner.store.lock().unwrap().revocations()?;
         request(conn, &Req::PushRevocations(revs)).await?;
+        // Only the dialing side runs this sync, so the name goes both ways here, like the ops and clips: a peer
+        // that only ever accepts our connections would otherwise never learn it. Older peers refuse it; fine.
+        if let Some(n) = self.identity_name() {
+            let _ = request(conn, &Req::PushName(n)).await;
+        }
         let ops = self.inner.store.lock().unwrap().load_ops()?;
         request(conn, &Req::PushOps(ops)).await?;
         let mine: Vec<ClipMeta> = self

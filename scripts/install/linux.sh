@@ -90,10 +90,13 @@ RestartSec=3
 [Install]
 WantedBy=graphical-session.target
 U
-  systemctl --user daemon-reload
-  systemctl --user enable hush.service >/dev/null 2>&1
-  # Outside a graphical session (ssh) the target is not active; the service then starts at the next sign-in.
-  systemctl --user start hush.service 2>/dev/null || echo "note: hush.service will start when you next sign in to the desktop"
+  systemctl --user daemon-reload || true
+  if systemctl --user enable hush.service >/dev/null 2>&1; then
+    # Outside a graphical session (ssh) the target is not active; the service then starts at the next sign-in.
+    systemctl --user start hush.service 2>/dev/null || echo "note: hush.service will start when you next sign in to the desktop"
+  else
+    echo "note: could not enable the hush.service user service; the Hush app will start hushd itself"
+  fi
 fi
 
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "note: $BIN is not on your PATH; add it to use the hush command" ;; esac
