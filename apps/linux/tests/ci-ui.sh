@@ -31,7 +31,7 @@ H A vault import "$OUT/seed.csv" >/dev/null; rm -f "$OUT/seed.csv"
 H A send "hello from A" >/dev/null
 
 # --- first run: create an identity (light, then dark)
-for run in "create:B1:4441:" "create:B3:4443:dark" "create:B4:4444:pl"; do
+for run in "create:B1:4441:" "create:B3:4443:dark" "create:B4:4445:pl"; do
   IFS=: read mode dev port theme <<<"$run"
   start $dev "Device $dev" $port || continue
   mkdir -p "$OUT/shots-$dev"
