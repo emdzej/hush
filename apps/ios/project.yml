@@ -37,7 +37,6 @@ targets:
       properties:
         com.apple.security.application-groups: [group.app.hush]
         keychain-access-groups: ["$(AppIdentifierPrefix)app.hush.shared"]
-        com.apple.developer.authentication-services.autofill-credential-provider: true
     info:
       path: Hush/Info.plist
       properties:
@@ -102,6 +101,8 @@ targets:
       properties:
         com.apple.security.application-groups: [group.app.hush]
         keychain-access-groups: ["$(AppIdentifierPrefix)app.hush.shared"]
+        # Checked by iOS on the *extension*: without it Hush is never offered as an AutoFill provider.
+        com.apple.developer.authentication-services.autofill-credential-provider: true
     info:
       path: AutoFillExtension/Info.plist
       properties:
@@ -117,6 +118,21 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.hush.ios.autofill
         APPLICATION_EXTENSION_API_ONLY: YES
         OTHER_LDFLAGS: ["-lresolv", "-framework", "Security", "-framework", "SystemConfiguration", "-framework", "CoreFoundation"]
+
+  # SIMULATOR-ONLY: drives Safari and Settings to exercise the keyboard and AutoFill extensions.
+  # Needs a prepared simulator (see README.md); not part of the normal `test` action.
+  HushUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: HushUITests
+    dependencies:
+      - target: Hush
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.hush.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Hush
 
   HushTests:
     type: bundle.unit-test
@@ -139,3 +155,11 @@ schemes:
       targets: [HushTests]
     run:
       config: Debug
+  # Simulator-only extension tests (Safari + Settings). Run: xcodebuild test -scheme HushUITests ...
+  HushUITests:
+    build:
+      targets:
+        Hush: all
+        HushUITests: [test]
+    test:
+      targets: [HushUITests]
