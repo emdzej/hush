@@ -25,7 +25,7 @@ class AutofillTest {
         device.takeScreenshot(File(shots, "$name.png"))
     }
 
-    @Test fun fillsALoginForm() {
+    @Test fun dropdownOffersHush() {
         device.executeShellCommand("settings put secure autofill_service app.hush/app.hush.HushAutofillService")
         val current = device.executeShellCommand("settings get secure autofill_service").trim()
         assertEquals("app.hush/app.hush.HushAutofillService", current)
@@ -58,6 +58,34 @@ class AutofillTest {
             shot("23-autofill-filled")
             assertEquals("demo@example.org", u)
             assertEquals("demo-pass-1", p)
+        }
+    }
+
+    /**
+     * The part of Autofill that does not depend on the system's dropdown: the gate and picker activity the service
+     * points at. Opened with the field ids of a real form, it lists the synced entry; choosing it ends with RESULT_OK
+     * and a Dataset, which is what the system uses to fill the form.
+     */
+    @Test fun pickerAnswersAFillRequest() {
+        var userId: android.view.autofill.AutofillId? = null
+        var passId: android.view.autofill.AutofillId? = null
+        val form = Intent(inst.targetContext, FillTargetActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ActivityScenario.launch<FillTargetActivity>(form).use { s ->
+            s.onActivity { userId = it.findViewById<EditText>(R.id.fill_user).autofillId; passId = it.findViewById<EditText>(R.id.fill_password).autofillId }
+        }
+        val intent = Intent(inst.targetContext, AutofillAuthActivity::class.java)
+            .putExtra(AutofillAuthActivity.EXTRA_USER, userId).putExtra(AutofillAuthActivity.EXTRA_PASSWORD, passId)
+            .putExtra(AutofillAuthActivity.EXTRA_PACKAGE, "com.example.app")
+        ActivityScenario.launch<AutofillAuthActivity>(intent).use { s ->
+            val row = device.wait(Until.findObject(By.text("Example Mail")), 20_000) ?: run { shot("24-picker-no-list"); error("credential list did not appear") }
+            shot("24-picker-list")
+            row.click()
+            val deadline = System.currentTimeMillis() + 15_000
+            while (s.state != androidx.lifecycle.Lifecycle.State.DESTROYED && System.currentTimeMillis() < deadline) Thread.sleep(200)
+            val r = s.result
+            assertEquals(android.app.Activity.RESULT_OK, r.resultCode)
+            val ds = r.resultData.getParcelableExtra<android.service.autofill.Dataset>(android.view.autofill.AutofillManager.EXTRA_AUTHENTICATION_RESULT)
+            org.junit.Assert.assertNotNull("no Dataset in the result", ds)
         }
     }
 }
