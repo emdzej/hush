@@ -132,6 +132,29 @@ fn keystore(data_dir: &std::path::Path, keychain_group: Option<String>, use_file
     Ok(Arc::new(hush_keystore::FileKeyStore::new(data_dir.join("keys")).map_err(fail)?))
 }
 
+/// Implemented by the Android app over the Android Keystore: encrypts a small secret under a
+/// non-exportable key that never leaves the Keystore. `name` must be bound as associated data.
+#[uniffi::export(with_foreign)]
+pub trait KeyWrapper: Send + Sync {
+    fn wrap(&self, name: String, plain: Vec<u8>) -> Result<Vec<u8>, HushError>;
+    fn unwrap(&self, name: String, wrapped: Vec<u8>) -> Result<Vec<u8>, HushError>;
+}
+
+struct WrapperAdapter(Arc<dyn KeyWrapper>);
+
+impl hush_keystore::SecretWrapper for WrapperAdapter {
+    fn wrap(&self, name: &str, plain: &[u8]) -> Result<Vec<u8>, String> {
+        self.0.wrap(name.to_owned(), plain.to_vec()).map_err(|e| e.to_string())
+    }
+    fn unwrap(&self, name: &str, wrapped: &[u8]) -> Result<Vec<u8>, String> {
+        self.0.unwrap(name.to_owned(), wrapped.to_vec()).map_err(|e| e.to_string())
+    }
+}
+
+fn wrapped_keystore(data_dir: &std::path::Path, w: Arc<dyn KeyWrapper>) -> Res<Arc<dyn KeyStore>> {
+    Ok(Arc::new(hush_keystore::WrappedKeyStore::new(data_dir.join("keys"), Arc::new(WrapperAdapter(w))).map_err(fail)?))
+}
+
 fn clip_info(c: hush_daemon::daemon::ClipSummary) -> ClipInfo {
     ClipInfo {
         id: c.id,
@@ -171,8 +194,27 @@ impl Hush {
         listen_port: u16,
         discovery: bool,
     ) -> Res<Arc<Self>> {
+        let ks = keystore(&PathBuf::from(&data_dir), keychain_group, use_file_keystore)?;
+        Self::start_with(data_dir, device_name, ks, listen_port, discovery)
+    }
+
+    /// Android: secrets are kept in app-private files, each wrapped by `wrapper` (Android Keystore).
+    #[uniffi::constructor]
+    pub fn start_wrapped(
+        data_dir: String,
+        device_name: String,
+        wrapper: Arc<dyn KeyWrapper>,
+        listen_port: u16,
+        discovery: bool,
+    ) -> Res<Arc<Self>> {
+        let ks = wrapped_keystore(&PathBuf::from(&data_dir), wrapper)?;
+        Self::start_with(data_dir, device_name, ks, listen_port, discovery)
+    }
+}
+
+impl Hush {
+    fn start_with(data_dir: String, device_name: String, ks: Arc<dyn KeyStore>, listen_port: u16, discovery: bool) -> Res<Arc<Self>> {
         let dir = PathBuf::from(data_dir);
-        let ks = keystore(&dir, keychain_group, use_file_keystore)?;
         let mut cfg = Config::new(&dir, ks);
         cfg.profile = PROFILE.into();
         cfg.device_name = device_name;
@@ -183,7 +225,10 @@ impl Hush {
         let d = rt.block_on(Daemon::start(cfg))?;
         Ok(Arc::new(Self { rt, d }))
     }
+}
 
+#[uniffi::export]
+impl Hush {
     pub fn shutdown(&self) {
         self.d.shutdown();
     }
@@ -376,8 +421,21 @@ const KEYROT_PREFIX: &[u8; 12] = b"hush.keyrot.";
 impl HushReader {
     #[uniffi::constructor]
     pub fn open(data_dir: String, keychain_group: Option<String>, use_file_keystore: bool) -> Res<Arc<Self>> {
+        let ks = keystore(&PathBuf::from(&data_dir), keychain_group, use_file_keystore)?;
+        Self::open_with(data_dir, ks)
+    }
+
+    /// Android: like `open`, with secrets wrapped by the Android Keystore.
+    #[uniffi::constructor]
+    pub fn open_wrapped(data_dir: String, wrapper: Arc<dyn KeyWrapper>) -> Res<Arc<Self>> {
+        let ks = wrapped_keystore(&PathBuf::from(&data_dir), wrapper)?;
+        Self::open_with(data_dir, ks)
+    }
+}
+
+impl HushReader {
+    fn open_with(data_dir: String, ks: Arc<dyn KeyStore>) -> Res<Arc<Self>> {
         let dir = PathBuf::from(data_dir);
-        let ks = keystore(&dir, keychain_group, use_file_keystore)?;
         let db_key = ks
             .get(&format!("{PROFILE}/db-key"))
             .map_err(fail)?
@@ -388,7 +446,10 @@ impl HushReader {
         me.refresh()?;
         Ok(me)
     }
+}
 
+#[uniffi::export]
+impl HushReader {
     /// Re-read the latest committed state (call when the extension is shown).
     pub fn refresh(&self) -> Res<()> {
         let store = self.store.lock().unwrap();
