@@ -98,7 +98,9 @@ class EndToEndTest {
         // Revealing goes through the device-lock gate (a no-op here: the emulator has no lock screen).
         rule.onNodeWithContentDescription("Reveal").performClick()
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithTag("fieldPassword").fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.EditableText)?.text == "demo-pass-1"
+            rule.onAllNodesWithTag("fieldPassword").fetchSemanticsNodes().firstOrNull()?.config?.let { c ->
+                if (c.contains(SemanticsProperties.EditableText)) c[SemanticsProperties.EditableText].text else null
+            } == "demo-pass-1"
         }
         shot("06b-password-revealed")
         rule.onNodeWithTag("copyPassword").performClick()
