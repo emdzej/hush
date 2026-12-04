@@ -117,7 +117,8 @@ pub fn run(app: Rc<App>, snap_dir: Option<String>) {
         r.check("picker closed after choosing", picker.map(|p| !p.is_visible()).unwrap_or(false), "");
         r.check("target regained focus (never lost it for good)", until(2000, || target.is_active()).await, "");
         let cb_text = App::clipboard().read_text_future().await.ok().flatten().map(|s| s.to_string()).unwrap_or_default();
-        r.check("password never touched the clipboard", cb_text != "fakepw-1", "");
+        // Only meaningful when something was actually typed; otherwise it would pass vacuously.
+        r.check("password never touched the clipboard (only valid if typing worked)", got && cb_text != "fakepw-1", format!("typed={got}"));
 
         // 3. Tab: username, Tab, password across two fields.
         user.set_text("");
