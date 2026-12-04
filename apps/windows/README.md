@@ -7,6 +7,46 @@ It is a thin client: `hushd` (the Rust daemon) does the syncing and the cryptogr
 the local control channel (a named pipe, `\\.\pipe\hush-<hash of the data directory>`). If `hushd` is not
 running, the app starts the one next to it (or on `PATH`).
 
+## The Hush window
+
+Everything can be done from the app, without a terminal. The window opens by itself on first run, from the tray
+(**Open Hush**, or **Review join requests…** when one is waiting), or with `hush-win --window`; `--background` starts
+in the tray only (what "Start Hush when I sign in" registers). It uses the default Windows look: Slint's Fluent
+style with the platform palette, so light and dark follow the system, with standard controls. The brand appears only
+as the app icon and as an accent on join codes and the badge on Devices.
+
+**First run** (shown while the device has no identity):
+
+- **Create identity.** Explains the recovery words, then shows the **24 numbered words**. The words appear in a window
+  that is excluded from screen capture and recording (`WDA_EXCLUDEFROMCAPTURE`) for as long as they are on screen.
+  They are shown **once**; there is no way back from that screen. **Save to file…** (native save dialog, default name
+  `Hush recovery phrase.txt`) writes a plain text file: a title, one warning line (*Anyone with these words can
+  rebuild your identity. Keep this file offline.*) and the 24 numbered words. **Continue** stays disabled until the
+  user ticks "I wrote all 24 words down, or saved them somewhere safe". The words are not kept by the window afterwards.
+- **Join my other devices.** Devices found on the network (mDNS, refreshed every 2 s; only devices that already have
+  an identity are offered) plus an address field for another network or a VPN. It then shows the **6-digit code** in
+  large type with the instruction to approve only if the other device shows exactly that code, and watches for the
+  result. A denied or unanswered request is reported with *Try again*.
+- **I lost all my devices.** Enter the 24 words (spaces, line breaks, commas and `1.` numbering are tolerated); the
+  words are checked against the word list and checksum as you type, with specific feedback (which position is not a
+  recovery word, how many are missing). Restoring brings back the identity, **not the passwords**; the next step is
+  importing a backup.
+
+**Main window:**
+
+- **Clips**: search; badges (text, image, file); *on demand* and *device offline* states; **Send clipboard**, **Send file…**;
+  pin; **Copy** fetches the clip and puts it on the clipboard marked for exclusion from Win+V history and cloud sync.
+- **Passwords**: list and search; details with the password masked, **Reveal** (hides itself after 10 s), **Copy**
+  (cleared from the clipboard after 30 s, marked for exclusion from history); **Add login**, **Edit**, **Delete**
+  (asks first); **Import CSV…** (reminds the user to delete the plain-text file); **Export backup…** (passphrase typed
+  twice, at least 8 characters, encrypted by the daemon); **Import backup…** (wrong passphrase is refused with a reason).
+- **Devices**: this device and the others, connected or offline; **join requests** with name, code and
+  Approve / Deny; **Remove** asks first and says what removal does and does not do (the removed device keeps what it
+  already had). A request that arrives while another page is open raises a notice in the window; the tray icon gets a
+  dot and its tooltip says how many devices are waiting. There is no Windows toast notification.
+- **Settings**: pause / resume recording copies, **Start Hush when I sign in** (per-user `Run` registry key), the
+  shortcuts (fixed in this version) and the version.
+
 ## Hotkeys
 
 | Keys | Action |
