@@ -207,8 +207,8 @@ final class PopupController {
     }
 
     func chooseClip(_ c: ClipSummary) {
-        if Display.state(c) == .deviceOffline { model.message = "\(c.originName) is offline, so this clip cannot be fetched"; return }
-        if !c.cached { model.message = "Fetching from \(c.originName)…" }
+        if Display.state(c) == .deviceOffline { model.message = String(localized: "\(c.originName) is offline, so this clip cannot be fetched"); return }
+        if !c.cached { model.message = String(localized: "Fetching from \(c.originName)…") }
         Task {
             do {
                 let content = try await client.clipGet(id: c.id)
@@ -303,7 +303,7 @@ struct PopupView: View {
     var header: some View {
         HStack(spacing: 10) {
             Image(systemName: model.mode == .clips ? "doc.on.clipboard" : "key.fill").foregroundStyle(.secondary)
-            SearchField(text: $model.query, placeholder: model.mode == .clips ? "Search clips" : "Search logins")
+            SearchField(text: $model.query, placeholder: model.mode == .clips ? String(localized: "Search clips") : String(localized: "Search logins"))
                 .frame(height: 24)
             if let chip = model.chip, model.mode == .passwords {
                 Button { model.dropChip() } label: {
@@ -342,8 +342,8 @@ struct PopupView: View {
         VStack(spacing: 6) {
             Image(systemName: model.mode == .clips ? "tray" : "lock").font(.system(size: 22)).foregroundStyle(.tertiary)
             Text(model.message ?? (model.query.isEmpty
-                 ? (model.mode == .clips ? "Nothing copied in the last 24 hours" : "The vault is empty")
-                 : "No matches"))
+                 ? (model.mode == .clips ? String(localized: "Nothing copied in the last 24 hours") : String(localized: "The vault is empty"))
+                 : String(localized: "No matches")))
                 .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
         }
     }
@@ -353,9 +353,9 @@ struct PopupView: View {
             if let m = model.message, model.count > 0 {
                 Text(m).foregroundStyle(.orange).lineLimit(1)
             } else if model.mode == .clips {
-                Hint("↵", "paste"); Hint("⌘P", "pin"); Hint("1–9", "quick pick"); Hint("esc", "close")
+                Hint("↵", String(localized: "paste")); Hint("⌘P", String(localized: "pin")); Hint("1–9", String(localized: "quick pick")); Hint("esc", String(localized: "close"))
             } else {
-                Hint("↵", "password"); Hint("⇥", "user, then pass"); Hint("⌘U", "user"); Hint("⌘R", "reveal"); Hint("⌘C", "copy")
+                Hint("↵", String(localized: "password")); Hint("⇥", String(localized: "user, then pass")); Hint("⌘U", String(localized: "user")); Hint("⌘R", String(localized: "reveal")); Hint("⌘C", String(localized: "copy"))
             }
             Spacer(minLength: 0)
         }

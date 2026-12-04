@@ -5,3 +5,4 @@ site/.vitepress/dist/
 site/.vitepress/cache/
 assets/candidates/
 .claude/worktrees/
+apps/macos/HushMacApp.xcodeproj/

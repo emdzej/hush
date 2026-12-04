@@ -24,7 +24,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             show(CredentialList(entries: matching.isEmpty ? all : matching, filtered: !matching.isEmpty, site: services.first.map(Fmt.host) ?? "",
                                 pick: { [weak self] id in self?.authenticate { ok in if ok { self?.choose(id) } } }, cancel: { [weak self] in self?.cancel() }))
         } catch {
-            show(Message(text: "Open Hush once to set it up.", cancel: { [weak self] in self?.cancel() }))
+            show(Message(text: String(localized: "Open Hush once to set it up."), cancel: { [weak self] in self?.cancel() }))
         }
     }
 
@@ -36,7 +36,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     override func prepareInterfaceToProvideCredential(for credentialIdentity: ASPasswordCredentialIdentity) {
-        show(Message(text: "Unlocking…", cancel: { [weak self] in self?.cancel() }))
+        show(Message(text: String(localized: "Unlocking…"), cancel: { [weak self] in self?.cancel() }))
         authenticate { [weak self] ok in
             guard let self else { return }
             guard ok, let id = credentialIdentity.recordIdentifier else { return self.cancel() }
@@ -67,7 +67,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             done((err as? LAError)?.code == .passcodeNotSet)
             return
         }
-        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Fill a password from Hush") { ok, _ in
+        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "Fill a password from Hush")) { ok, _ in
             DispatchQueue.main.async { done(ok) }
         }
     }

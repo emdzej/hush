@@ -32,6 +32,9 @@ for b in hushd hush; do
   fi
 done
 
+# Translations: the String Catalog compiled to .lproj tables (Xcode does this for the Xcode-built app).
+xcrun xcstringstool compile App/Localizable.xcstrings --output-directory "$APP/Contents/Resources"
+
 # Icon: iconset from the 1024 px master.
 ICON_SRC="$ROOT/assets/brand/icon-1024.png"
 if [ -f "$ICON_SRC" ]; then
@@ -52,6 +55,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleIdentifier</key><string>app.hush.mac</string>
   <key>CFBundleName</key><string>Hush</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleDisplayName</key><string>Hush</string>
   <key>CFBundleExecutable</key><string>HushMac</string>
   <key>CFBundleIconFile</key><string>Hush</string>

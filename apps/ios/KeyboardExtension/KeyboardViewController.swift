@@ -32,7 +32,7 @@ final class KeyboardViewController: UIInputViewController {
 
         let globe = key(systemImage: "globe") { [weak self] in self?.advanceToNextInputMode() }
         globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
-        let space = key(title: "space") { [weak self] in self?.textDocumentProxy.insertText(" ") }
+        let space = key(title: String(localized: "space")) { [weak self] in self?.textDocumentProxy.insertText(" ") }
         let del = key(systemImage: "delete.left") { [weak self] in self?.textDocumentProxy.deleteBackward() }
         let ret = key(systemImage: "return") { [weak self] in self?.textDocumentProxy.insertText("\n") }
         let bottom = UIStackView(arrangedSubviews: [globe, space, del, ret])
@@ -86,12 +86,12 @@ final class KeyboardViewController: UIInputViewController {
             try reader?.refresh()
             let clips = try reader?.clipList(limit: 12) ?? []
             hint.isHidden = !clips.isEmpty
-            if clips.isEmpty { hint.text = "No clips in the last 24 hours." }
+            if clips.isEmpty { hint.text = String(localized: "No clips in the last 24 hours.") }
             for c in clips { chips.addArrangedSubview(chip(for: c)) }
         } catch {
             reader = nil
             hint.isHidden = false
-            hint.text = "Open Hush once to set it up."
+            hint.text = String(localized: "Open Hush once to set it up.")
         }
     }
 
@@ -105,7 +105,7 @@ final class KeyboardViewController: UIInputViewController {
         cfg.titleAlignment = .leading
         let title: String
         if let text { title = String(text.prefix(60)).replacingOccurrences(of: "\n", with: " ") }
-        else if c.mime.hasPrefix("text/") { title = c.snippet ?? "Open Hush to fetch" }
+        else if c.mime.hasPrefix("text/") { title = c.snippet ?? String(localized: "Open Hush to fetch") }
         else { title = c.name ?? c.mime }
         cfg.title = title
         cfg.subtitle = c.originName
