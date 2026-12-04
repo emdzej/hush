@@ -60,7 +60,7 @@ Comment=Clipboard and passwords between your own devices
 Exec=$BIN/hush-gtk
 Icon=app.hush.linux
 Terminal=false
-Categories=Utility;Security;
+Categories=Utility;
 D
 cat > "$AUTOSTART" <<D
 [Desktop Entry]
