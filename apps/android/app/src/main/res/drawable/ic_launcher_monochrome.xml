@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from the geometry in scripts/icon.py (NODES, EDGES). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M34.16,30.06 L77.73,41.27" android:strokeColor="#FF000000" android:strokeWidth="3.02" android:strokeLineCap="round" />
+    <path android:pathData="M34.16,30.06 L28.12,72.12" android:strokeColor="#FF000000" android:strokeWidth="3.02" android:strokeLineCap="round" />
+    <path android:pathData="M34.16,30.06 L69.96,75.78" android:strokeColor="#FF000000" android:strokeWidth="3.02" android:strokeLineCap="round" />
+    <path android:pathData="M77.73,41.27 L28.12,72.12" android:strokeColor="#FF000000" android:strokeWidth="3.02" android:strokeLineCap="round" />
+    <path android:pathData="M77.73,41.27 L69.96,75.78" android:strokeColor="#FF000000" android:strokeWidth="3.02" android:strokeLineCap="round" />
+    <path android:pathData="M28.12,72.12 L69.96,75.78" android:strokeColor="#FF000000" android:strokeWidth="3.02" android:strokeLineCap="round" />
+    <path android:fillColor="#FF000000" android:pathData="M26.33,30.06 a7.83,7.83 0 1,0 15.66,0 a7.83,7.83 0 1,0 -15.66,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M71.79,41.27 a5.93,5.93 0 1,0 11.86,0 a5.93,5.93 0 1,0 -11.86,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M21.71,72.12 a6.41,6.41 0 1,0 12.81,0 a6.41,6.41 0 1,0 -12.81,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M59.76,75.78 a10.20,10.20 0 1,0 20.40,0 a10.20,10.20 0 1,0 -20.40,0 z" />
+</vector>

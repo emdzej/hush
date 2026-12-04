@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+*.iml
+# produced by build-rust.sh
+app/src/main/jniLibs/
+app/src/main/java/uniffi/
