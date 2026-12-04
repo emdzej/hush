@@ -22,12 +22,20 @@ export HUSH_BIN_DIR="${HUSH_BIN_DIR:-$ROOT/target/release}"
 
 xcodegen generate -q
 SIGN=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration)
-[ -n "${UNSIGNED:-}" ] && SIGN=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=)
+# Unsigned (CI): Xcode does not sign; the bundle is signed ad hoc afterwards, without the App Group and AutoFill
+# entitlements (they need the team), so the extensions are there but macOS will not load them.
+[ -n "${UNSIGNED:-}" ] && SIGN=(CODE_SIGNING_ALLOWED=NO)
 xcodebuild -project HushMacApp.xcodeproj -scheme Hush -configuration Release -derivedDataPath "$DD" \
   "${SIGN[@]}" build -quiet
 
 rm -rf "$OUT/Hush.app"
 mkdir -p "$OUT"
 ditto "$DD/Build/Products/Release/Hush.app" "$OUT/Hush.app"
+if [ -n "${UNSIGNED:-}" ]; then
+  for x in "$OUT/Hush.app/Contents/PlugIns/"*.appex "$OUT/Hush.app/Contents/MacOS/hushd" "$OUT/Hush.app/Contents/MacOS/hush"; do
+    [ -e "$x" ] && codesign --force --options runtime --sign - "$x"
+  done
+  codesign --force --options runtime --sign - "$OUT/Hush.app"
+fi
 codesign --verify --deep --strict "$OUT/Hush.app"
 echo "built $OUT/Hush.app"
