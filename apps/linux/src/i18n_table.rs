@@ -98,7 +98,7 @@ pub static PL: &[(&str, &str)] = &[
     ("Open Hush and compare the code before approving.", "Otwórz Hush i porównaj kod przed zatwierdzeniem."),
     ("Open Hush…", "Otwórz Hush…"),
     ("Or enter an address", "Albo wpisz adres"),
-    ("Other devices on this network find this one automatically. Over a VPN, give them this device's port and your VPN address.", "Inne urządzenia w tej sieci znajdą to samo. Przez VPN podaj im port tego urządzenia i swój adres VPN."),
+    ("Other devices on this network find this one automatically. Over a VPN, give them this device's port and your VPN address.", "Inne urządzenia w tej sieci znajdą to urządzenie same. Przez VPN podaj im port tego urządzenia i swój adres VPN."),
     ("Passphrase for the backup", "Hasło kopii"),
     ("Passphrase of the backup", "Hasło kopii"),
     ("Password", "Hasło"),
