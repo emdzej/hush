@@ -1040,7 +1040,8 @@ impl Daemon {
         if let Resp::Revocations(rs) = request(conn, &Req::PullRevocations).await? {
             self.absorb_revocations(rs);
         }
-        if let Resp::Name(Some(n)) = request(conn, &Req::PullName).await? {
+        // A peer from before identity names does not know this request; carry on with the rest of the sync.
+        if let Ok(Resp::Name(Some(n))) = request(conn, &Req::PullName).await {
             self.absorb_name(n);
         }
         if let Resp::Ops(ops) = request(conn, &Req::PullOps).await? {
