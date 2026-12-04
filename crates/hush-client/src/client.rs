@@ -95,6 +95,86 @@ impl Client {
     pub async fn set_paused(&self, paused: bool) -> Result<(), Error> {
         self.raw(IpcReq::Pause { paused }).await.map(drop)
     }
+
+    // ---- identity and devices ----------------------------------------------------------------
+
+    /// Create a new identity on this device. Returns the 24 recovery words: shown once, never stored.
+    pub async fn init(&self) -> Result<String, Error> {
+        let v = self.raw(IpcReq::Init).await?;
+        v["phrase"].as_str().map(str::to_owned).ok_or_else(|| Error::msg("hushd did not return a recovery phrase"))
+    }
+
+    /// Rebuild the identity from its recovery phrase on a fresh device.
+    pub async fn restore(&self, phrase: &str) -> Result<(), Error> {
+        self.raw(IpcReq::Restore { phrase: phrase.to_owned() }).await.map(drop)
+    }
+
+    pub async fn devices(&self) -> Result<Vec<Device>, Error> {
+        decode(self.raw(IpcReq::Devices).await?)
+    }
+
+    /// Remove a device by name or key prefix: it is revoked and the vault key rotates.
+    pub async fn remove_device(&self, target: &str) -> Result<(), Error> {
+        self.raw(IpcReq::DeviceRemove { target: target.to_owned() }).await.map(drop)
+    }
+
+    pub async fn discovered(&self) -> Result<Vec<Discovered>, Error> {
+        decode(self.raw(IpcReq::Discovered).await?)
+    }
+
+    /// Ask a device to let this one join (`target` is an address or a discovered device's name/key prefix).
+    /// Returns the code both screens must show; approval happens on the other device.
+    pub async fn join(&self, target: &str) -> Result<String, Error> {
+        let v = self.raw(IpcReq::Join { target: target.to_owned() }).await?;
+        v["code"].as_str().map(str::to_owned).ok_or_else(|| Error::msg("hushd did not return a join code"))
+    }
+
+    // ---- vault ------------------------------------------------------------------------------
+
+    pub async fn vault_add(&self, entry: crate::EntryDto) -> Result<String, Error> {
+        let v = self.raw(IpcReq::VaultAdd { entry }).await?;
+        Ok(v["id"].as_str().unwrap_or("").to_owned())
+    }
+
+    /// Replace the entry matched by `query` (an id).
+    pub async fn vault_update(&self, query: &str, entry: crate::EntryDto) -> Result<(), Error> {
+        self.raw(IpcReq::VaultUpdate { query: query.to_owned(), entry }).await.map(drop)
+    }
+
+    pub async fn vault_remove(&self, query: &str) -> Result<(), Error> {
+        self.raw(IpcReq::VaultRm { query: query.to_owned() }).await.map(drop)
+    }
+
+    /// Import an Apple Passwords (or compatible) CSV. Returns how many entries were added.
+    pub async fn import_csv(&self, csv: &[u8]) -> Result<usize, Error> {
+        let v = self.raw(IpcReq::VaultImportCsv { data: B64.encode(csv) }).await?;
+        Ok(v["imported"].as_u64().unwrap_or(0) as usize)
+    }
+
+    /// A passphrase-encrypted backup of every password.
+    pub async fn export_backup(&self, passphrase: &str) -> Result<Vec<u8>, Error> {
+        let v = self.raw(IpcReq::VaultExport { passphrase: passphrase.to_owned() }).await?;
+        B64.decode(v["data"].as_str().unwrap_or("")).map_err(|_| Error::msg("bad backup encoding from hushd"))
+    }
+
+    pub async fn import_backup(&self, backup: &[u8], passphrase: &str) -> Result<usize, Error> {
+        let v = self.raw(IpcReq::VaultImportEncrypted { data: B64.encode(backup), passphrase: passphrase.to_owned() }).await?;
+        Ok(v["imported"].as_u64().unwrap_or(0) as usize)
+    }
+
+    // ---- clips ------------------------------------------------------------------------------
+
+    /// Send something to the other devices. `concealed` makes it a short-lived secret with no preview.
+    pub async fn send_clip(&self, data: &[u8], mime: &str, name: Option<&str>, concealed: bool) -> Result<String, Error> {
+        let v = self
+            .raw(IpcReq::ClipSend { data: B64.encode(data), mime: mime.to_owned(), name: name.map(str::to_owned), concealed })
+            .await?;
+        Ok(v["id"].as_str().unwrap_or("").to_owned())
+    }
+
+    pub async fn pin_clip(&self, id: &str, pinned: bool) -> Result<(), Error> {
+        self.raw(IpcReq::ClipPin { id: id.to_owned(), pinned }).await.map(drop)
+    }
 }
 
 #[cfg(test)]
@@ -142,5 +222,41 @@ mod tests {
         assert_eq!(v, json!({"cmd":"clip_get","id":null,"index":0,"remote_only":true,"copy":false}));
         assert_eq!(serde_json::to_value(IpcReq::Status).unwrap(), json!({"cmd":"status"}));
         assert_eq!(serde_json::to_value(IpcReq::Pause { paused: true }).unwrap(), json!({"cmd":"pause","paused":true}));
+    }
+
+    #[test]
+    fn the_management_requests_have_the_wire_shape_the_daemon_expects() {
+        let v = |r: IpcReq| serde_json::to_value(r).unwrap();
+        assert_eq!(v(IpcReq::Init), json!({"cmd":"init"}));
+        assert_eq!(v(IpcReq::Restore { phrase: "a b".into() }), json!({"cmd":"restore","phrase":"a b"}));
+        assert_eq!(v(IpcReq::Join { target: "10.0.0.2:4433".into() }), json!({"cmd":"join","target":"10.0.0.2:4433"}));
+        assert_eq!(v(IpcReq::DeviceRemove { target: "iPad".into() }), json!({"cmd":"device_remove","target":"iPad"}));
+        assert_eq!(v(IpcReq::VaultRm { query: "ab".into() }), json!({"cmd":"vault_rm","query":"ab"}));
+        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into() };
+        assert_eq!(
+            v(IpcReq::VaultUpdate { query: "ab".into(), entry: e }),
+            json!({"cmd":"vault_update","query":"ab","entry":{"title":"T","url":"u","username":"me","password":"pw","notes":"n"}})
+        );
+        assert_eq!(
+            v(IpcReq::VaultImportEncrypted { data: "AA==".into(), passphrase: "x".into() }),
+            json!({"cmd":"vault_import_encrypted","data":"AA==","passphrase":"x"})
+        );
+    }
+
+    #[test]
+    fn decodes_devices_and_discovered_devices() {
+        let d: Vec<Device> = decode(json!([
+            {"name":"MacBook Pro","key":"19d00a02","issued_ms":5,"this":true},
+            {"name":"iPad","key":"7c0e4b9a","issued_ms":9,"this":false}
+        ]))
+        .unwrap();
+        assert!(d[0].this && !d[1].this);
+        let f: Vec<Discovered> = decode(json!([
+            {"name":"MacBook Pro","key":"aa","net":"n1","addrs":["192.168.1.2:4433"],"ours":false},
+            {"name":"New phone","key":"bb","net":"","addrs":[]}
+        ]))
+        .unwrap();
+        assert_eq!(f[0].addrs, vec!["192.168.1.2:4433".to_owned()]);
+        assert!(f[1].net.is_empty() && !f[1].ours, "older daemons omit `ours`");
     }
 }
