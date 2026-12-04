@@ -35,7 +35,7 @@ h init --name "Alex" >/dev/null
 cat >"$TMP/demo.csv" <<'CSV'
 Title,URL,Username,Password,Notes,OTPAuth
 Example,https://example.com,alex@example.com,correct-horse-battery,,
-Bank,https://bank.example,alex-4821,Vr8#kq2!Lm9z,,
+Bank,https://bank.example,alex-4821,Vr8#kq2!Lm9z,,otpauth://totp/Bank:alex-4821?secret=JBSWY3DPEHPK3PXP&issuer=Bank
 Mail,https://mail.example,alex@mail.example,blue-river-stone-42,,
 Router,http://192.168.1.1,admin,router-demo-pass,,
 CSV
@@ -59,7 +59,7 @@ xcrun simctl privacy "$SIM" grant all pl.emdzej.hush 2>/dev/null || true
 
 shot() { sleep "${2:-2}"; xcrun simctl io "$SIM" screenshot --type=png "$OUT/$1.png" >/dev/null; echo "  $1"; }
 # -demoOnly keeps real devices on this network out of the pictures.
-launch() { xcrun simctl terminate "$SIM" pl.emdzej.hush 2>/dev/null || true; xcrun simctl launch "$SIM" pl.emdzej.hush -demoOnly "MacBook Pro" "${LANG_ARGS[@]}" "$@" >/dev/null; }
+launch() { xcrun simctl terminate "$SIM" pl.emdzej.hush 2>/dev/null || true; xcrun simctl launch "$SIM" pl.emdzej.hush -demoOnly "MacBook Pro" ${LANG_ARGS[@]+"${LANG_ARGS[@]}"} "$@" >/dev/null; }
 
 echo "screenshots:"
 launch

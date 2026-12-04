@@ -28,7 +28,7 @@ Aplikacja w pasku menu (SwiftUI i AppKit) z oknem zarządzania, globalnymi skró
 | ⌥⇧⌘V | Otwórz wybór ze schowka (ostatnie 24 godziny, wyszukiwanie, ⌘P przypina) |
 | ⌥⌘P | Otwórz wybór danych logowania |
 
-W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybierają wiersz, a pisanie wyszukuje. W wyborze danych logowania ↵ wpisuje hasło, ⇥ wpisuje nazwę użytkownika, Tab i hasło, ⌘U tylko nazwę użytkownika, ⌘R pokazuje zaznaczone hasło na 10 sekund, a ⌘C kopiuje je (schowek jest czyszczony po 30 sekundach).
+W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybierają wiersz, a pisanie wyszukuje. W wyborze danych logowania ↵ wpisuje hasło, ⇥ wpisuje nazwę użytkownika, Tab i hasło, ⌘U tylko nazwę użytkownika, ⌘O kod jednorazowy, ⌘R pokazuje zaznaczone hasło na 10 sekund, a ⌘C kopiuje je (schowek jest czyszczony po 30 sekundach).
 
 ### Zachowanie
 
@@ -40,14 +40,13 @@ W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybieraj�
 ### Instalacja
 
 ```sh
-cargo build --release
-cd apps/macos && ./build-app.sh     # tworzy build/Hush.app z hushd i hush w środku
+cd apps/macos && ./build-app.sh     # budowanie w Xcode: build/Hush.app z rozszerzeniami, hushd i hush
 open build/Hush.app
 ```
 
-Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i ochrona. Bez niego okno otwiera się przy wskaźniku myszy, elementy zostają w schowku do ręcznego wklejenia, a hasła nie mogą być wpisywane. Monitorowanie wejścia nie jest potrzebne. Aplikacja jest podpisana lokalnie (ad hoc), co wystarcza do uruchomienia na własnym Macu.
+Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i ochrona > Dostępność (w macOS 27: **Sterowanie urządzeniami i dostęp do danych**). Bez niego okno otwiera się przy wskaźniku myszy, elementy zostają w schowku do ręcznego wklejenia, a hasła nie mogą być wpisywane. Monitorowanie wejścia nie jest potrzebne. Budowanie wymaga Xcode zalogowanego do zespołu deweloperskiego (ustawionego w `apps/macos/project.yml`); `UNSIGNED=1 ./build-app.sh` tworzy aplikację podpisaną lokalnie (ad hoc), w której rozszerzenia nie działają.
 
-**Nadchodzi z aplikacją budowaną w Xcode** (`apps/macos/project.yml`; napisane i kompiluje się, jeszcze niepodpisane i niezainstalowane): **dostawca AutoFill**, dzięki któremu pola haseł w Safari i innych aplikacjach proponują dane z Hush (najpierw Touch ID lub hasło), **rozszerzenie udostępniania** (Udostępnij → Hush wysyła od razu) oraz Hush jako cel funkcji **Eksportuj dane do innej aplikacji** w Hasłach Apple. Wymagają zespołu deweloperskiego i zarejestrowania tego Maca do podpisywania.
+**Podpisane i zainstalowane, jeszcze niewypróbowane:** **dostawca AutoFill**, dzięki któremu pola haseł w Safari i innych aplikacjach proponują dane z Hush (najpierw Touch ID lub hasło), **rozszerzenie udostępniania** (Udostępnij → Hush wysyła od razu) oraz Hush jako cel funkcji **Eksportuj dane do innej aplikacji** w Hasłach Apple. macOS rejestruje oba rozszerzenia; AutoFill włączysz w Ustawieniach systemowych > Ogólne > Autouzupełnianie i hasła.
 
 ## iOS i iPadOS
 

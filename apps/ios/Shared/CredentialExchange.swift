@@ -10,10 +10,11 @@ struct ImportedLogin: Equatable {
     var username: String
     var password: String
     var notes: String
+    /// One-time-code setup (`otpauth://`), empty for none.
+    var otp: String = ""
 }
 
-/// One-time-code secrets are not a vault field yet (TOTP is on the roadmap), so they are kept in the notes as an
-/// `otpauth://` URI rather than dropped.
+/// One-time-code secrets become the login's `otpauth://` setup (a second one, rare, is kept in the notes).
 enum OTPAuth {
     static func uri(secret: Data, issuer: String?, account: String?, digits: Int, period: Int, algorithm: String) -> String {
         let label = [issuer, account].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ":")
@@ -50,15 +51,16 @@ enum CredentialExchange {
         var skipped = 0
         for account in export.accounts {
             for item in account.items {
-                var username = "", password = "", notes: [String] = []
+                var username = "", password = "", otp = "", notes: [String] = []
                 for cred in item.credentials {
                     switch cred {
                     case .basicAuthentication(let b):
                         if username.isEmpty { username = b.userName?.value ?? "" }
                         if password.isEmpty { password = b.password?.value ?? "" }
                     case .totp(let t):
-                        notes.append(OTPAuth.uri(secret: t.secret, issuer: t.issuer, account: t.userName ?? username,
-                                                 digits: Int(t.digits), period: Int(t.period), algorithm: t.algorithm.rawValue))
+                        let uri = OTPAuth.uri(secret: t.secret, issuer: t.issuer, account: t.userName ?? username,
+                                              digits: Int(t.digits), period: Int(t.period), algorithm: t.algorithm.rawValue)
+                        if otp.isEmpty { otp = uri } else { notes.append(uri) }
                     case .note(let n):
                         if !n.content.value.isEmpty { notes.append(n.content.value) }
                     default:
@@ -69,7 +71,7 @@ enum CredentialExchange {
                 let url = item.scope?.urls.first?.absoluteString ?? ""
                 let title = !item.title.isEmpty ? item.title : (item.scope?.urls.first?.host ?? username)
                 out.append(ImportedLogin(title: title, url: url, username: username, password: password,
-                                         notes: notes.joined(separator: "\n")))
+                                         notes: notes.joined(separator: "\n"), otp: otp))
             }
         }
         return (out, skipped)

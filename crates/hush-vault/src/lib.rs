@@ -9,6 +9,8 @@ use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+pub mod totp;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("crypto: {0}")]
@@ -33,6 +35,10 @@ pub struct Entry {
     pub username: String,
     pub password: String,
     pub notes: String,
+    /// One-time-code setup as an `otpauth://totp/...` URI, empty when the login has none. Entries written before
+    /// this field existed decode with it empty.
+    #[serde(default)]
+    pub otp: String,
 }
 
 impl std::fmt::Debug for Entry {
@@ -76,8 +82,8 @@ pub fn import_csv(data: &[u8]) -> Result<Vec<Entry>> {
     let mut rdr = csv::ReaderBuilder::new().flexible(true).from_reader(data);
     let headers = rdr.headers().map_err(|e| Error::Csv(e.to_string()))?.clone();
     let col = |name: &str| headers.iter().position(|h| h.eq_ignore_ascii_case(name));
-    let (title, url, user, pass, notes) =
-        (col("title"), col("url"), col("username"), col("password"), col("notes"));
+    let (title, url, user, pass, notes, otp) =
+        (col("title"), col("url"), col("username"), col("password"), col("notes"), col("otpauth"));
     if pass.is_none() {
         return Err(Error::Csv("no Password column; is this a passwords export?".into()));
     }
@@ -85,7 +91,13 @@ pub fn import_csv(data: &[u8]) -> Result<Vec<Entry>> {
     for rec in rdr.records() {
         let rec = rec.map_err(|e| Error::Csv(e.to_string()))?;
         let get = |i: Option<usize>| i.and_then(|i| rec.get(i)).unwrap_or("").to_owned();
-        let e = Entry { title: get(title), url: get(url), username: get(user), password: get(pass), notes: get(notes) };
+        let mut e = Entry { title: get(title), url: get(url), username: get(user), password: get(pass), notes: get(notes), otp: String::new() };
+        // A setup Hush cannot read is kept in the notes rather than lost.
+        let raw = get(otp);
+        match totp::normalise(&raw, &e.title, &e.username) {
+            Ok(u) => e.otp = u,
+            Err(_) => e.notes = if e.notes.is_empty() { raw } else { format!("{}\n{raw}", e.notes) },
+        }
         if !(e.title.is_empty() && e.url.is_empty() && e.username.is_empty() && e.password.is_empty()) {
             out.push(e);
         }
@@ -137,7 +149,7 @@ mod tests {
     use super::*;
 
     fn e(t: &str, p: &str) -> Entry {
-        Entry { title: t.into(), url: "https://x.test".into(), username: "me".into(), password: p.into(), notes: "n".into() }
+        Entry { title: t.into(), url: "https://x.test".into(), username: "me".into(), password: p.into(), notes: "n".into(), otp: String::new() }
     }
 
     #[test]
@@ -155,13 +167,17 @@ mod tests {
         let csv = "Title,URL,Username,Password,Notes,OTPAuth\n\
                    GitHub,https://github.com,me,\"p,w\"\"1\",\"two\nlines\",\n\
                    ,,,,,\n\
-                   Bank,https://bank.test,acct,s3cret,,otpauth://totp/x\n";
+                   Bank,https://bank.test,acct,s3cret,,otpauth://totp/x?secret=JBSWY3DPEHPK3PXP\n\
+                   Odd,https://odd.test,me,pw,,otpauth://hotp/x?secret=JBSWY3DP\n";
         let v = import_csv(csv.as_bytes()).unwrap();
-        assert_eq!(v.len(), 2, "empty rows are skipped");
+        assert_eq!(v.len(), 3, "empty rows are skipped");
         assert_eq!(v[0].title, "GitHub");
         assert_eq!(v[0].password, "p,w\"1", "quoting and commas survive");
         assert_eq!(v[0].notes, "two\nlines");
         assert_eq!(v[1].username, "acct");
+        assert!(v[1].otp.starts_with("otpauth://totp/Bank:x?secret=JBSWY3DPEHPK3PXP"), "{}", v[1].otp);
+        assert_eq!(v[0].otp, "");
+        assert_eq!((v[2].otp.as_str(), v[2].notes.as_str()), ("", "otpauth://hotp/x?secret=JBSWY3DP"), "unreadable setups land in notes");
     }
 
     #[test]

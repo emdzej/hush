@@ -28,7 +28,7 @@ A menu-bar app (SwiftUI and AppKit) with a management window, global shortcuts a
 | ⌥⇧⌘V | Open the clips picker (last 24 hours, search, ⌘P pins) |
 | ⌥⌘P | Open the credentials picker |
 
-In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and typing searches. In the credentials picker ↵ types the password, ⇥ types the username, a Tab and then the password, ⌘U types only the username, ⌘R reveals the highlighted password for 10 seconds and ⌘C copies it (cleared after 30 seconds).
+In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and typing searches. In the credentials picker ↵ types the password, ⇥ types the username, a Tab and then the password, ⌘U types only the username, ⌘O types the one-time code, ⌘R reveals the highlighted password for 10 seconds and ⌘C copies it (cleared after 30 seconds).
 
 ### How it behaves
 
@@ -40,14 +40,13 @@ In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and ty
 ### Install
 
 ```sh
-cargo build --release
-cd apps/macos && ./build-app.sh     # builds build/Hush.app with hushd and hush inside
+cd apps/macos && ./build-app.sh     # Xcode build: build/Hush.app with its extensions, hushd and hush
 open build/Hush.app
 ```
 
-Grant **Accessibility** in System Settings > Privacy & Security. Without it the picker opens at the pointer, clips are left on the clipboard for you to paste, and passwords cannot be typed. Input Monitoring is not needed. The build is ad-hoc signed, which is enough to run it on your own Mac.
+Grant **Accessibility** in System Settings > Privacy & Security > Accessibility (on macOS 27: **Device Control and Data Access**). Without it the picker opens at the pointer, clips are left on the clipboard for you to paste, and passwords cannot be typed. Input Monitoring is not needed. The build needs Xcode, signed in to a development team (set in `apps/macos/project.yml`); `UNSIGNED=1 ./build-app.sh` makes an ad-hoc signed app without the extensions working.
 
-**Coming with the Xcode-built app** (`apps/macos/project.yml`; written and compiling, not yet signed and installed): an **AutoFill provider** so Safari and other apps' password fields offer Hush logins (Touch ID or your password first), a **Share extension** (Share → Hush sends at once), and Hush as a destination for Apple Passwords' **Export Data to Another App**. They need a development team and this Mac registered for signing.
+**Signed and installed, not yet tried:** an **AutoFill provider** so Safari and other apps' password fields offer Hush logins (Touch ID or your password first), a **Share extension** (Share → Hush sends at once), and Hush as a destination for Apple Passwords' **Export Data to Another App**. macOS registers both extensions; turn on AutoFill in System Settings > General > AutoFill & Passwords.
 
 ## iOS and iPadOS
 

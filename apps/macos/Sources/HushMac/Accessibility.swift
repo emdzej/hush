@@ -131,7 +131,23 @@ enum AX {
         print("ax: windows status=\(lr.rawValue) count=\((wins as? [AnyObject])?.count ?? -1)")
     }
 
+    /// Asks macOS for the permission. This is what adds Hush to the list in System Settings (Accessibility; on
+    /// macOS 27 "Device Control and Data Access"); without it the app is not listed at all.
+    @discardableResult
+    static func request() -> Bool {
+        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+    }
+
+    /// Once per install, on the first launch without the permission: ask, so Hush is listed when the user looks.
+    static func requestOnFirstLaunch() {
+        let key = "askedForAccessibility"
+        guard !trusted, !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        request()
+    }
+
     static func openSettings() {
+        request()
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(u)
         }

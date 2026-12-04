@@ -157,6 +157,9 @@ pub struct EntrySummary {
     pub title: String,
     pub url: String,
     pub username: String,
+    /// The login has a one-time-code setup.
+    #[serde(default)]
+    pub has_otp: bool,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -705,11 +708,21 @@ impl Daemon {
             .filter(|(id, _)| !is_keyrot(id))
             .filter_map(|(id, blob)| {
                 let e = self.open(id, blob)?;
-                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone() })
+                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty() })
             })
             .collect();
         out.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
         Ok(out)
+    }
+
+    /// The current one-time code of a login, computed here from the clock. Never stored, synced or recorded.
+    pub fn vault_code(&self, id: &EntryId) -> Result<hush_vault::totp::Code> {
+        let e = self.vault_get(id)?.ok_or_else(|| Error::msg("no such entry"))?;
+        if e.otp.is_empty() {
+            return Err(Error::msg("this login has no one-time code"));
+        }
+        let t = hush_vault::totp::Totp::parse(&e.otp).map_err(|err| Error::msg(err.to_string()))?;
+        Ok(t.code_now())
     }
 
     pub fn vault_all(&self) -> Result<Vec<Entry>> {
