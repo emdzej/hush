@@ -58,6 +58,21 @@ A SwiftUI app with the Rust engine embedded, a keyboard extension for clips and 
 
 **What has not:** the keyboard and AutoFill extensions are built and embedded, but have only been exercised through their read path, not enabled and used inside other apps. Taps such as copy, add, import and export are written but were driven in the simulator with debug launch arguments rather than by hand. There has been no run on a real device or on iPad. Sharing the vault with the extensions needs a development team in Xcode.
 
-## Windows, Linux and Android
+## Linux
 
-Windows and Linux run the engine and the command line today (tested in CI). The native apps are in progress on the Linux side; the Windows and Android apps have not been started. Linux on Wayland will be a degraded tier: the compositor does not tell applications where the caret is.
+A GTK4 app with a tray icon, global shortcuts and the same two pickers: clips and credentials. Passwords are typed into the field and never go through the clipboard.
+
+<div class="shots">
+<figure>
+<img src="/screens/linux-passwords.png" alt="The Hush credentials picker on Linux, narrowed to one login by the window title chip" />
+<figcaption>The credentials picker, narrowed by the title of the window in front. Captured by the automated test on a Linux machine in CI.</figcaption>
+</figure>
+</div>
+
+**What has been verified**, automatically on GitHub Actions (Ubuntu, X11 with a window manager): a global shortcut opens the picker, Enter types the password into the focused field and focus returns to it, Tab types a username, Tab and the password across two fields, a digit in the clips picker pastes with Ctrl+V, the clipboard never held the password, and the popup appears at a requested position. The Secret Service key store passes its tests against KDE's wallet.
+
+**What has not:** typing and shortcuts through the Wayland portals compile but have never run, because they need a real session and your approval in a dialog. On Wayland the compositor does not reveal where the caret is, so the picker opens at the top centre of the screen. GNOME and KeePassXC are untested, the tray icon was not checked on screen, and the picker takes focus and gives it back instead of being non-activating as on macOS.
+
+## Windows and Android
+
+Windows runs the engine and the command line today (tested in CI, including local control over a named pipe). The Windows app is being built and tested on Windows machines in CI. The Android app has not been started.
