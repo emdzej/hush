@@ -18,6 +18,12 @@ printf 'title,url,username,password\nGitHub,https://github.com,me@example.com,fa
 H vault import "$OUT/seed.csv" >/dev/null; rm -f "$OUT/seed.csv"
 # A plain a11y-enabled session: toolkits only publish accessibility when asked.
 export GTK_A11Y=atspi NO_AT_BRIDGE=0
+# systemd is not running in this session, so start the AT-SPI bus and registry by hand.
+/usr/lib/at-spi-bus-launcher --launch-immediately >"$OUT/atspi-bus.log" 2>&1 &
+sleep 1
+/usr/lib/at-spi2-registryd --use-gnome-session >"$OUT/atspi-reg.log" 2>&1 &
+sleep 1
+export HUSH_SHORTCUTS=x11grab
 if [ "$MODE" = x11 ]; then export GDK_BACKEND=x11; else export GDK_BACKEND=wayland; fi
 echo "bench: mode=$MODE WAYLAND_DISPLAY=$WAYLAND_DISPLAY DISPLAY=$DISPLAY"
 timeout 90 "$APP" --selftest --snapshot-dir "$OUT" 2>&1 | grep -v "Gtk-WARNING\|^$" | tee "$OUT/selftest.log"

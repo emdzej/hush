@@ -32,7 +32,10 @@ pub enum Backend {
 
 /// Try the portal; if it is missing or refuses, try an X11 grab on an X11 session.
 pub async fn start(tx: Sender<Cmd>, x11_session: bool) -> (Backend, String) {
-    match portal(tx.clone()).await {
+    // HUSH_SHORTCUTS=x11grab skips the portal (used by the test bench).
+    let skip_portal = std::env::var("HUSH_SHORTCUTS").map(|v| v == "x11grab").unwrap_or(false);
+    let first = if skip_portal { Err("skipped by HUSH_SHORTCUTS".to_string()) } else { portal(tx.clone()).await };
+    match first {
         Ok(desc) => (Backend::Portal, desc),
         Err(e) => {
             if x11_session {
