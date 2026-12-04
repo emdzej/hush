@@ -50,19 +50,19 @@ export struct WordData {
     w: string,
 }
 
+// Default Windows look: everything comes from the platform (Fluent) palette, which follows the system's
+// light/dark setting. The brand is only the accent colour used for the join codes and the badge on Devices,
+// plus the app icon. There are no custom backgrounds, card fills or tinted text.
 global Theme {
     out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
-    out property <color> bg: dark ? #0d1330 : #f6f4ee;
-    out property <color> panel: dark ? #151c47 : #ffffff;
-    out property <color> panel-alt: dark ? #1b2354 : #efece3;
-    out property <color> line: dark ? #2a3369 : #e1ddd2;
-    out property <color> text: dark ? #f1ece3 : #1c1c28;
-    out property <color> sub: dark ? #a3a9d6 : #62626f;
+    out property <color> text: Palette.foreground;
+    out property <color> sub: Palette.foreground.with-alpha(0.68);
+    out property <color> line: Palette.border;
+    out property <color> hover: Palette.foreground.with-alpha(0.07);
+    out property <color> selected: Palette.accent-background.with-alpha(0.22);
     out property <color> accent: dark ? #f6a935 : #2b2f6b;
-    out property <color> accent-soft: dark ? #3a3320 : #e4e6f7;
     out property <color> danger: dark ? #ff8a80 : #b3261e;
     out property <color> ok: dark ? #7fd18b : #1f7a3a;
-    out property <color> warn-bg: dark ? #3b2f12 : #fff1cf;
 }
 
 // ---- small building blocks ------------------------------------------------------------------------
@@ -81,7 +81,6 @@ component Body inherits Text {
 }
 
 component Card inherits Rectangle {
-    background: Theme.panel;
     border-radius: 12px;
     border-width: 1px;
     border-color: Theme.line;
@@ -111,7 +110,7 @@ component NavItem inherits Rectangle {
     callback clicked();
     height: 40px;
     border-radius: 8px;
-    background: root.active ? Theme.accent-soft : (ta.has-hover ? Theme.panel-alt : transparent);
+    background: root.active ? Theme.selected : (ta.has-hover ? Theme.hover : transparent);
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 12px;
@@ -167,7 +166,6 @@ export component MainWindow inherits Window {
     preferred-height: 680px;
     min-width: 780px;
     min-height: 560px;
-    background: Theme.bg;
     default-font-size: 14px;
 
     // 0 = the app; 1 welcome; 2 create intro; 3 recovery words; 4 join (choose); 5 join (waiting / failed);
@@ -302,7 +300,7 @@ export component MainWindow inherits Window {
         y: 0px;
         height: 38px;
         width: root.width;
-        background: root.banner-error ? Theme.warn-bg : Theme.accent-soft;
+        background: Palette.alternate-background;
         z: 20;
         HorizontalLayout {
             padding-left: 16px;
@@ -418,7 +416,7 @@ export component MainWindow inherits Window {
                         spacing: 12px;
                         Heading { text: "Write down your recovery words"; font-size: 24px; }
                         Rectangle {
-                            background: Theme.warn-bg;
+                            background: Palette.alternate-background;
                             border-radius: 8px;
                             height: 58px;
                             Text {
@@ -439,7 +437,7 @@ export component MainWindow inherits Window {
                                 width: 127px;
                                 height: 31px;
                                 border-radius: 6px;
-                                background: Theme.panel-alt;
+                                background: Theme.hover;
                                 HorizontalLayout {
                                     padding-left: 8px;
                                     spacing: 6px;
@@ -491,7 +489,7 @@ export component MainWindow inherits Window {
                                 height: parent.height;
                                 for f[i] in root.found: Rectangle {
                                     height: 56px;
-                                    background: fa.has-hover ? Theme.panel-alt : transparent;
+                                    background: fa.has-hover ? Theme.hover : transparent;
                                     VerticalLayout {
                                         padding-left: 16px;
                                         padding-right: 16px;
@@ -618,7 +616,7 @@ export component MainWindow inherits Window {
         // ---- sidebar
         Rectangle {
             width: 220px;
-            background: Theme.panel;
+            // the sidebar has no fill: it is the window background
             VerticalLayout {
                 padding: 16px;
                 spacing: 4px;
@@ -747,7 +745,7 @@ export component MainWindow inherits Window {
                                 height: parent.height;
                                 for l[i] in root.logins: Rectangle {
                                     height: 56px;
-                                    background: i == root.login-selected ? Theme.accent-soft : (la.has-hover ? Theme.panel-alt : transparent);
+                                    background: i == root.login-selected ? Theme.selected : (la.has-hover ? Theme.hover : transparent);
                                     VerticalLayout {
                                         padding-left: 16px;
                                         padding-right: 12px;
@@ -822,7 +820,9 @@ export component MainWindow inherits Window {
                     Text { text: "Waiting for your approval"; color: Theme.text; font-size: 16px; font-weight: 700; }
                     for p[i] in root.pending: Rectangle {
                         height: 96px;
-                        background: Theme.warn-bg;
+                        background: Palette.alternate-background;
+                        border-width: 1px;
+                        border-color: Theme.accent;
                         border-radius: 12px;
                         HorizontalLayout {
                             padding: 16px;
@@ -955,7 +955,7 @@ export component MainWindow inherits Window {
             height: root.sheet == 1 ? 560px : (root.sheet == 2 ? 300px : (root.sheet == 3 ? 360px : 330px));
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            background: Theme.panel;
+            background: Palette.alternate-background;
             border-radius: 14px;
             border-width: 1px;
             border-color: Theme.line;
