@@ -228,55 +228,37 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
     })
 }
 
-#[cfg(unix)]
-pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
+/// Serve one client: one JSON request per line in, one JSON reply per line out.
+async fn serve_stream<S>(d: Daemon, stream: S)
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    use tokio::net::UnixListener;
-
-    let _ = std::fs::remove_file(path);
-    let listener = UnixListener::bind(path)?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
-    }
-    loop {
-        let (stream, _) = listener.accept().await?;
-        let d = d.clone();
-        tokio::spawn(async move {
-            let (r, mut w) = stream.into_split();
-            let mut lines = BufReader::new(r).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                let resp = match serde_json::from_str::<IpcReq>(&line) {
-                    Ok(req) => match handle(&d, req).await {
-                        Ok(data) => IpcResp { ok: true, data, error: None },
-                        Err(e) => IpcResp { ok: false, data: Value::Null, error: Some(e.to_string()) },
-                    },
-                    Err(e) => IpcResp { ok: false, data: Value::Null, error: Some(format!("bad request: {e}")) },
-                };
-                let mut out = serde_json::to_vec(&resp).unwrap();
-                out.push(b'\n');
-                if w.write_all(&out).await.is_err() {
-                    break;
-                }
-            }
-        });
+    let (r, mut w) = tokio::io::split(stream);
+    let mut lines = BufReader::new(r).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let resp = match serde_json::from_str::<IpcReq>(&line) {
+            Ok(req) => match handle(&d, req).await {
+                Ok(data) => IpcResp { ok: true, data, error: None },
+                Err(e) => IpcResp { ok: false, data: Value::Null, error: Some(e.to_string()) },
+            },
+            Err(e) => IpcResp { ok: false, data: Value::Null, error: Some(format!("bad request: {e}")) },
+        };
+        let mut out = serde_json::to_vec(&resp).unwrap();
+        out.push(b'\n');
+        if w.write_all(&out).await.is_err() {
+            break;
+        }
     }
 }
 
-#[cfg(not(unix))]
-pub async fn serve(_d: Daemon, _path: &Path) -> Result<()> {
-    Err(Error::msg("local control is not implemented on this platform yet"))
-}
-
-/// Client side, used by the CLI.
-#[cfg(unix)]
-pub async fn call(path: &Path, req: &IpcReq) -> Result<Value> {
+/// Send one request over any stream and read the reply.
+async fn call_stream<S>(stream: S, req: &IpcReq) -> Result<Value>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let stream = tokio::net::UnixStream::connect(path)
-        .await
-        .map_err(|e| Error::msg(format!("cannot reach hushd at {} ({e}); is it running?", path.display())))?;
-    let (r, mut w) = stream.into_split();
+    let (r, mut w) = tokio::io::split(stream);
     let mut line = serde_json::to_vec(req).unwrap();
     line.push(b'\n');
     w.write_all(&line).await?;
@@ -290,7 +272,63 @@ pub async fn call(path: &Path, req: &IpcReq) -> Result<Value> {
     }
 }
 
-#[cfg(not(unix))]
+fn unreachable_msg(path: &Path, e: std::io::Error) -> Error {
+    Error::msg(format!("cannot reach hushd at {} ({e}); is it running?", path.display()))
+}
+
+/// Unix: a socket in the data directory (mode 0600, directory 0700).
+#[cfg(unix)]
+pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    use tokio::net::UnixListener;
+
+    let _ = std::fs::remove_file(path);
+    let listener = UnixListener::bind(path)?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    loop {
+        let (stream, _) = listener.accept().await?;
+        tokio::spawn(serve_stream(d.clone(), stream));
+    }
+}
+
+#[cfg(unix)]
+pub async fn call(path: &Path, req: &IpcReq) -> Result<Value> {
+    let stream = tokio::net::UnixStream::connect(path).await.map_err(|e| unreachable_msg(path, e))?;
+    call_stream(stream, req).await
+}
+
+/// Windows: a named pipe (`\\.\pipe\hush-<hash of data dir>`). Pipes are per-user by default ACL of
+/// the creating account; `reject_remote_clients` keeps them off the network.
+#[cfg(windows)]
+pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
+    use tokio::net::windows::named_pipe::ServerOptions;
+    let name = path.to_string_lossy().into_owned();
+    let mut server = ServerOptions::new().first_pipe_instance(true).reject_remote_clients(true).create(&name)?;
+    loop {
+        server.connect().await?;
+        let connected = server;
+        server = ServerOptions::new().reject_remote_clients(true).create(&name)?;
+        tokio::spawn(serve_stream(d.clone(), connected));
+    }
+}
+
+#[cfg(windows)]
+pub async fn call(path: &Path, req: &IpcReq) -> Result<Value> {
+    use tokio::net::windows::named_pipe::ClientOptions;
+    let name = path.to_string_lossy().into_owned();
+    let client = ClientOptions::new().open(&name).map_err(|e| unreachable_msg(path, e))?;
+    call_stream(client, req).await
+}
+
+#[cfg(not(any(unix, windows)))]
+pub async fn serve(_d: Daemon, _path: &Path) -> Result<()> {
+    Err(Error::msg("local control is not implemented on this platform"))
+}
+
+#[cfg(not(any(unix, windows)))]
 pub async fn call(_path: &Path, _req: &IpcReq) -> Result<Value> {
-    Err(Error::msg("local control is not implemented on this platform yet"))
+    Err(Error::msg("local control is not implemented on this platform"))
 }

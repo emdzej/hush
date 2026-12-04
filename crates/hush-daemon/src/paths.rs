@@ -15,6 +15,14 @@ pub fn default_data_dir() -> PathBuf {
     }
 }
 
+/// Where `hushd` listens for local control: a socket file in the data directory on Unix, a per-data-dir
+/// named pipe on Windows.
 pub fn socket_path(data_dir: &std::path::Path) -> PathBuf {
-    data_dir.join("hushd.sock")
+    if cfg!(windows) {
+        use sha2::{Digest, Sha256};
+        let h = hex::encode(&Sha256::digest(data_dir.to_string_lossy().as_bytes())[..6]);
+        PathBuf::from(format!(r"\\.\pipe\hush-{h}"))
+    } else {
+        data_dir.join("hushd.sock")
+    }
 }
