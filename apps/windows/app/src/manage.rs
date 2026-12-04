@@ -1211,6 +1211,9 @@ impl Manage {
     pub fn t_approve_first(&mut self) {
         self.approve(0)
     }
+    pub fn t_deny_first(&mut self) {
+        self.deny(0)
+    }
     pub fn t_remove_device_named(&mut self, name: &str) -> bool {
         match self.device_rows.iter().position(|d| d.name == name && !d.this_device) {
             Some(i) => {
@@ -1235,6 +1238,46 @@ impl Manage {
     }
     pub fn t_send_file(&mut self, p: std::path::PathBuf) {
         self.send_file_path(p)
+    }
+    pub fn t_send_clipboard(&mut self) {
+        self.send_clipboard()
+    }
+    /// Copy the first listed clip whose title contains `needle`, as the Copy button does.
+    pub fn t_copy_clip_containing(&mut self, needle: &str) -> bool {
+        match self.shown_clips.iter().position(|c| display::title(c).contains(needle)) {
+            Some(i) => {
+                self.clip_copy(i);
+                true
+            }
+            None => false,
+        }
+    }
+    pub fn t_pin_clip_containing(&mut self, needle: &str) -> bool {
+        match self.shown_clips.iter().position(|c| display::title(c).contains(needle)) {
+            Some(i) => {
+                self.clip_pin(i);
+                true
+            }
+            None => false,
+        }
+    }
+    /// Start over for a different daemon: as if the window had just been opened on a device with (or without)
+    /// an identity.
+    pub fn t_reset_onboarding(&mut self, initialized: bool) {
+        self.onboarding = Onboarding::new(initialized);
+        self.win.set_banner(s(""));
+        self.win.set_sheet(0);
+        self.win.set_join_error(s(""));
+        self.win.set_busy(false);
+        self.selected_login = None;
+        self.revealed_login = None;
+        self.clips.clear();
+        self.logins.clear();
+        self.sync_screen();
+        self.poll();
+    }
+    pub fn t_clear_banner(&mut self) {
+        self.win.set_banner(s(""));
     }
 
     /// A pointer click at window coordinates, through Slint's own hit-testing (move, press, release).
