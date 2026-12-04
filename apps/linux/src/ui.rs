@@ -53,8 +53,9 @@ pub const HEIGHT: i32 = ROWS * ROW_H + 96;
 pub fn layer_shell_available() -> bool {
     #[cfg(feature = "layer-shell")]
     {
-        use gtk4_layer_shell::is_supported;
-        return is_supported();
+        // is_supported() asserts on non-Wayland displays, so check the backend first.
+        let wayland = gdk::Display::default().map(|d| d.type_().name().contains("Wayland")).unwrap_or(false);
+        return wayland && gtk4_layer_shell::is_supported();
     }
     #[allow(unreachable_code)]
     false
@@ -378,7 +379,7 @@ fn reveal(state: &Rc<RefCell<State>>, list: &gtk::ListBox, sel: usize, backend: 
 #[cfg(feature = "layer-shell")]
 fn configure_placement(window: &gtk::Window, anchor: Option<Anchor>) {
     use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
-    if !gtk4_layer_shell::is_supported() {
+    if !layer_shell_available() {
         return;
     }
     window.init_layer_shell();
