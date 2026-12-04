@@ -619,7 +619,6 @@ fn app_joins_another_network(r: &mut Report, env: &Env) {
     let s = wait_ui(20_000, |s| s.screen == 5 && s.join_failed);
     r.check("a denied request is reported", s.is_some(), "");
     shot(r, "12-join-denied");
-    let _ = ui_call(|m| m.t_start_join()); // ignored while on the failure screen; Try again is the path
     let _ = ui_call(|m| {
         m.win.invoke_try_again();
     });
@@ -697,7 +696,7 @@ fn restore_from_words(r: &mut Report, env: &Env, words: &[String], net_c: &Optio
     let b = backup.clone();
     let _ = ui_call(move |m| m.t_backup_open(b, "correct horse battery"));
     let _ = ui_call(|m| m.t_backup_run());
-    let s = wait_ui(15_000, |s| s.sheet == 0 && contains_any(&s.banner.split(' ').map(str::to_owned).collect::<Vec<_>>(), "Imported"));
+    let s = wait_ui(15_000, |s| s.sheet == 0 && s.banner.contains("Imported"));
     r.check("the right passphrase restores the logins", s.is_some(), format!("{:?}", state().map(|s| s.banner)));
     let _ = ui_call(|m| m.t_goto(1));
     let s = wait_ui(8_000, |s| s.logins.len() >= 6);
