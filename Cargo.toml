@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/hush-core"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+version = "0.1.0"
+
+[workspace.dependencies]
+chacha20poly1305 = "0.10"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+hkdf = "0.12"
+sha2 = "0.10"
+rand_core = { version = "0.6", features = ["getrandom"] }
+zeroize = { version = "1", features = ["derive"] }
+bip39 = "2"
+argon2 = "0.5"
+serde = { version = "1", features = ["derive"] }
+ciborium = "0.2"
+thiserror = "2"
+proptest = "1"

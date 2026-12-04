@@ -1,0 +1,158 @@
+//! Identity (root key), device keys and device certificates.
+//!
+//! The identity key is derived from 32 bytes of entropy shown to the user as a
+//! 24-word recovery phrase, so it can be rebuilt on a new device.
+
+use crate::{crypto, Error, Result};
+use bip39::Mnemonic;
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use rand_core::{OsRng, RngCore};
+use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
+
+pub type PublicKey = [u8; 32];
+
+const CERT_DOMAIN: &[u8] = b"hush/device-cert/v1";
+const IDENTITY_LABEL: &[u8] = b"hush/identity/ed25519/v1";
+
+pub(crate) fn verify_sig(public: &PublicKey, msg: &[u8], sig: &[u8]) -> Result<()> {
+    let vk = VerifyingKey::from_bytes(public).map_err(|_| Error::BadKey)?;
+    let sig = Signature::from_slice(sig).map_err(|_| Error::BadSignature)?;
+    vk.verify(msg, &sig).map_err(|_| Error::BadSignature)
+}
+
+pub struct Identity {
+    signing: SigningKey,
+}
+
+impl Identity {
+    /// Create a new identity and its recovery phrase (show once, never store).
+    pub fn generate() -> (Self, Zeroizing<String>) {
+        let mut entropy = Zeroizing::new([0u8; 32]);
+        OsRng.fill_bytes(entropy.as_mut());
+        let phrase = Mnemonic::from_entropy(entropy.as_ref())
+            .expect("32 bytes is valid entropy")
+            .to_string();
+        (Self::from_entropy(&entropy), Zeroizing::new(phrase))
+    }
+
+    pub fn from_recovery_phrase(phrase: &str) -> Result<Self> {
+        let m = Mnemonic::parse(phrase).map_err(|_| Error::BadRecoveryPhrase)?;
+        let entropy: Zeroizing<[u8; 32]> = Zeroizing::new(
+            m.to_entropy().as_slice().try_into().map_err(|_| Error::BadRecoveryPhrase)?,
+        );
+        Ok(Self::from_entropy(&entropy))
+    }
+
+    fn from_entropy(entropy: &[u8; 32]) -> Self {
+        let seed = crypto::derive(entropy, IDENTITY_LABEL);
+        Self { signing: SigningKey::from_bytes(seed.as_bytes()) }
+    }
+
+    pub fn public(&self) -> PublicKey {
+        self.signing.verifying_key().to_bytes()
+    }
+
+    /// Certify a device. Called on an already-trusted device after the user approves a join.
+    pub fn issue_cert(&self, device: PublicKey, name: &str, issued_at_ms: u64) -> DeviceCert {
+        let mut cert = DeviceCert {
+            identity: self.public(),
+            device,
+            name: name.to_owned(),
+            issued_at_ms,
+            sig: Vec::new(),
+        };
+        cert.sig = self.signing.sign(&cert.signing_bytes()).to_bytes().to_vec();
+        cert
+    }
+}
+
+pub struct DeviceKey {
+    signing: SigningKey,
+}
+
+impl DeviceKey {
+    pub fn generate() -> Self {
+        Self { signing: SigningKey::generate(&mut OsRng) }
+    }
+    pub fn from_bytes(b: &[u8; 32]) -> Self {
+        Self { signing: SigningKey::from_bytes(b) }
+    }
+    pub fn to_bytes(&self) -> Zeroizing<[u8; 32]> {
+        Zeroizing::new(self.signing.to_bytes())
+    }
+    pub fn public(&self) -> PublicKey {
+        self.signing.verifying_key().to_bytes()
+    }
+    pub fn sign(&self, msg: &[u8]) -> Vec<u8> {
+        self.signing.sign(msg).to_bytes().to_vec()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceCert {
+    pub identity: PublicKey,
+    pub device: PublicKey,
+    pub name: String,
+    pub issued_at_ms: u64,
+    pub sig: Vec<u8>,
+}
+
+impl DeviceCert {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = CERT_DOMAIN.to_vec();
+        ciborium::into_writer(
+            &(&self.identity, &self.device, &self.name, self.issued_at_ms),
+            &mut out,
+        )
+        .expect("serialising to a Vec cannot fail");
+        out
+    }
+
+    /// Verify the cert was signed by `identity`; that is the only root of trust.
+    pub fn verify(&self, identity: &PublicKey) -> Result<()> {
+        if &self.identity != identity {
+            return Err(Error::WrongIdentity);
+        }
+        verify_sig(identity, &self.signing_bytes(), &self.sig)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recovery_phrase_rebuilds_same_identity() {
+        let (id, phrase) = Identity::generate();
+        assert_eq!(phrase.split_whitespace().count(), 24);
+        let again = Identity::from_recovery_phrase(&phrase).unwrap();
+        assert_eq!(id.public(), again.public());
+    }
+
+    #[test]
+    fn bad_phrase_rejected() {
+        assert!(Identity::from_recovery_phrase("not a real phrase").is_err());
+    }
+
+    #[test]
+    fn cert_verifies_only_for_issuer() {
+        let (id, _) = Identity::generate();
+        let (other, _) = Identity::generate();
+        let dev = DeviceKey::generate();
+        let cert = id.issue_cert(dev.public(), "MacBook", 1);
+        assert!(cert.verify(&id.public()).is_ok());
+        assert_eq!(cert.verify(&other.public()), Err(Error::WrongIdentity));
+    }
+
+    #[test]
+    fn tampered_cert_rejected() {
+        let (id, _) = Identity::generate();
+        let mut cert = id.issue_cert(DeviceKey::generate().public(), "MacBook", 1);
+        cert.name = "Evil".into();
+        assert_eq!(cert.verify(&id.public()), Err(Error::BadSignature));
+        let mut swapped = id.issue_cert(DeviceKey::generate().public(), "MacBook", 1);
+        swapped.device = DeviceKey::generate().public();
+        assert_eq!(swapped.verify(&id.public()), Err(Error::BadSignature));
+    }
+}
