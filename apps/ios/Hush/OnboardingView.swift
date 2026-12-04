@@ -23,14 +23,12 @@ struct OnboardingView: View {
                 }
                 .padding()
             }
-            .background(Brand.background)
+            .background { Watermark().ignoresSafeArea() }
             .navigationTitle(model.recoveryPhrase == nil ? "Welcome" : "Recovery phrase")
         }
     }
 
     @ViewBuilder private var welcome: some View {
-        Image("AppIconPreview").resizable().scaledToFit().frame(width: 84).clipShape(RoundedRectangle(cornerRadius: 19))
-            .accessibilityHidden(true)
         Text("Copy here. Paste there. Tell no one.").font(.title2.bold())
         Text("Your clipboard and passwords, shared between your own devices. No server, no account.")
             .foregroundStyle(Brand.secondaryText)
@@ -143,5 +141,23 @@ struct PhraseFile: FileDocument {
     init(configuration: ReadConfiguration) throws { text = "" }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
+}
+
+/// A large, faint device-mesh mark behind the welcome screen: brand presence without a logo on top.
+struct Watermark: View {
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                Brand.background
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .resizable().scaledToFit()
+                    .fontWeight(.ultraLight)
+                    .foregroundStyle(Brand.accent.opacity(0.07))
+                    .frame(width: g.size.width * 1.1)
+                    .offset(x: g.size.width * 0.35, y: g.size.height * 0.28)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
