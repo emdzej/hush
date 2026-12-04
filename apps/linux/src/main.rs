@@ -1,0 +1,434 @@
+//! Hush for Linux: tray, global shortcuts, pickers. A thin client of `hushd`.
+
+mod caret;
+mod inject;
+mod ipc;
+mod model;
+mod selftest;
+mod shortcuts;
+mod tray;
+mod ui;
+
+use gtk4 as gtk;
+use gtk::{gdk, gio, glib, prelude::*};
+use ksni::TrayMethods;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use zeroize_lite::wipe;
+
+/// Commands that drive the app, from shortcuts, the tray, `--cmd`, or the pickers.
+#[derive(Clone, Debug)]
+pub enum Cmd {
+    PasteLatest,
+    Picker(ui::Kind),
+    CopyClip(String),
+    TogglePause,
+    Quit,
+    Act(ui::Action),
+}
+
+mod zeroize_lite {
+    /// Best-effort overwrite of a password buffer we own (the daemon reply is parsed JSON, so
+    /// other copies may exist in freed memory; see README "Known gaps").
+    pub fn wipe(s: &mut String) {
+        unsafe { s.as_bytes_mut().iter_mut().for_each(|b| std::ptr::write_volatile(b, 0)) }
+        s.clear();
+    }
+}
+
+struct IpcBackend(ipc::Client);
+
+impl ui::Backend for IpcBackend {
+    fn clips(&self) -> Result<Vec<ipc::Clip>, String> {
+        self.0.clips(200)
+    }
+    fn entries(&self) -> Result<Vec<ipc::EntrySummary>, String> {
+        self.0.vault_list()
+    }
+    fn pin(&self, id: &str, pinned: bool) -> Result<(), String> {
+        self.0.pin(id, pinned)
+    }
+    fn reveal(&self, id: &str) -> Result<String, String> {
+        self.0.vault_get(id).map(|e| e.password)
+    }
+}
+
+fn flag(args: &[String], f: &str) -> Option<String> {
+    args.iter().position(|a| a == f).and_then(|i| args.get(i + 1).cloned())
+}
+
+pub fn snapshot(window: &gtk::Window, path: &str) {
+    let (w, h) = (window.width(), window.height());
+    let paintable = gtk::WidgetPaintable::new(Some(window));
+    let snap = gtk::Snapshot::new();
+    paintable.snapshot(&snap, w as f64, h as f64);
+    if let (Some(node), Some(native)) = (snap.to_node(), window.native()) {
+        if let Some(r) = native.renderer() {
+            match r.render_texture(node, None).save_to_png(path) {
+                Ok(()) => eprintln!("snapshot saved to {path}"),
+                Err(e) => eprintln!("snapshot failed: {e}"),
+            }
+        }
+    }
+}
+
+fn display_is_x11() -> bool {
+    gdk::Display::default().map(|d| d.type_().name().contains("X11")).unwrap_or(false)
+}
+
+/// Everything the main-thread handlers need.
+struct App {
+    gtk: gtk::Application,
+    client: ipc::Client,
+    rt: Arc<tokio::runtime::Runtime>,
+    tracker: caret::Tracker,
+    injector: Arc<dyn inject::Injector>,
+    tx: async_channel::Sender<Cmd>,
+    tray: RefCell<Option<ksni::Handle<tray::HushTray>>>,
+    open_picker: RefCell<Option<ui::Picker>>,
+    paused: RefCell<bool>,
+}
+
+fn notify(app: &gtk::Application, title: &str, body: &str) {
+    let n = gio::Notification::new(title);
+    n.set_body(Some(body));
+    app.send_notification(None, &n);
+}
+
+impl App {
+    fn clipboard() -> gdk::Clipboard {
+        gdk::Display::default().expect("display").clipboard()
+    }
+
+    fn set_clipboard(content: &ipc::Content, transient: bool) {
+        let cb = Self::clipboard();
+        let provider = if content.mime.starts_with("text/") {
+            gdk::ContentProvider::for_value(&String::from_utf8_lossy(&content.data).to_value())
+        } else {
+            gdk::ContentProvider::for_bytes(&content.mime, &glib::Bytes::from(&content.data[..]))
+        };
+        // Tell clipboard managers not to record this (KDE Klipper, GNOME, Clipman honour it).
+        let hint = gdk::ContentProvider::for_bytes("x-kde-passwordManagerHint", &glib::Bytes::from_static(b"secret"));
+        let _ = if transient { cb.set_content(Some(&gdk::ContentProvider::new_union(&[provider, hint]))) } else { cb.set_content(Some(&provider)) };
+    }
+
+    /// Put `content` on the clipboard, send Ctrl+V, then put back what was there (text only).
+    fn paste_content(self: &Rc<Self>, content: ipc::Content) {
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let cb = Self::clipboard();
+            let previous = cb.read_text_future().await.ok().flatten().map(|s| s.to_string());
+            Self::set_clipboard(&content, true);
+            glib::timeout_future(std::time::Duration::from_millis(80)).await;
+            let inj = this.injector.clone();
+            let r = gio::spawn_blocking(move || inj.play(&inject::steps_for_paste())).await;
+            match r {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => notify(&this.gtk, "Hush: could not paste", &format!("{e}. The clip is on the clipboard; press Ctrl+V.")),
+                Err(_) => {}
+            }
+            glib::timeout_future(std::time::Duration::from_millis(300)).await;
+            if let Some(p) = previous {
+                Self::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: p.into_bytes() }, false);
+            }
+        });
+    }
+
+    fn handle(self: &Rc<Self>, cmd: Cmd) {
+        match cmd {
+            Cmd::Quit => self.gtk.quit(),
+            Cmd::TogglePause => {
+                let now = !*self.paused.borrow();
+                let c = self.client.clone();
+                let this = self.clone();
+                glib::spawn_future_local(async move {
+                    if gio::spawn_blocking(move || c.pause(now)).await.map(|r| r.is_ok()).unwrap_or(false) {
+                        *this.paused.borrow_mut() = now;
+                        this.refresh_tray();
+                    }
+                });
+            }
+            Cmd::PasteLatest => {
+                let (c, this) = (self.client.clone(), self.clone());
+                glib::spawn_future_local(async move {
+                    match gio::spawn_blocking(move || c.newest_remote()).await {
+                        Ok(Ok(content)) => this.paste_content(content),
+                        Ok(Err(e)) => notify(&this.gtk, "Hush", &format!("Nothing to paste: {e}")),
+                        Err(_) => {}
+                    }
+                });
+            }
+            Cmd::CopyClip(id) => {
+                let (c, this) = (self.client.clone(), self.clone());
+                glib::spawn_future_local(async move {
+                    if let Ok(Ok(content)) = gio::spawn_blocking(move || c.clip_content(&id)).await {
+                        Self::set_clipboard(&content, false);
+                        let _ = this;
+                    }
+                });
+            }
+            Cmd::Picker(kind) => self.open_picker(kind),
+            Cmd::Act(a) => self.act(a),
+        }
+    }
+
+    fn open_picker(self: &Rc<Self>, kind: ui::Kind) {
+        if let Some(p) = self.open_picker.borrow_mut().take() {
+            p.window.close();
+        }
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            // Ask AT-SPI where the caret is *before* showing our window (which takes focus).
+            let (tx, rx) = async_channel::bounded(1);
+            let tracker = this.tracker.clone();
+            this.rt.spawn(async move {
+                let r = tokio::time::timeout(std::time::Duration::from_millis(400), tracker.locate()).await.unwrap_or_default();
+                let _ = tx.send(r).await;
+            });
+            let located = rx.recv().await.unwrap_or_default();
+            let (anchor, context) = this.placement(&located);
+            let ctx = if kind == ui::Kind::Passwords { context } else { None };
+            let backend: Rc<dyn ui::Backend> = Rc::new(IpcBackend(this.client.clone()));
+            let tx = this.tx.clone();
+            let p = ui::Picker::open(&this.gtk, kind, backend, anchor, ctx, move |a| {
+                let _ = tx.try_send(Cmd::Act(a));
+            });
+            *this.open_picker.borrow_mut() = Some(p);
+        });
+    }
+
+    /// Where to put the popup, and the context chip text. Coordinates from AT-SPI are only
+    /// trusted on X11 (or with HUSH_TRUST_ATSPI_COORDS=1): a native Wayland client cannot know its
+    /// global position, so its numbers are window-relative and would put the popup in a corner.
+    fn placement(&self, l: &caret::Located) -> (Option<ui::Anchor>, Option<String>) {
+        let trusted = display_is_x11() || std::env::var_os("HUSH_TRUST_ATSPI_COORDS").is_some();
+        let anchor = match l.rect {
+            Some((r, _)) if trusted => {
+                let (x, y, h) = caret::anchor_below(r);
+                Some(ui::Anchor { x, y, line_h: h })
+            }
+            _ => None,
+        };
+        let context = l.window_title.clone().or_else(|| l.app_name.clone());
+        (anchor, context)
+    }
+
+    fn act(self: &Rc<Self>, a: ui::Action) {
+        let this = self.clone();
+        match a.clone() {
+            ui::Action::PasteClip(id) => {
+                let c = self.client.clone();
+                glib::spawn_future_local(async move {
+                    match gio::spawn_blocking(move || c.clip_content(&id)).await {
+                        Ok(Ok(content)) => this.paste_content(content),
+                        Ok(Err(e)) => notify(&this.gtk, "Hush: clip unavailable", &e),
+                        Err(_) => {}
+                    }
+                });
+            }
+            ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) => {
+                let (c, inj, kind) = (self.client.clone(), self.injector.clone(), a.clone());
+                glib::spawn_future_local(async move {
+                    // The secret is requested now, used, and dropped inside the worker.
+                    let r = gio::spawn_blocking(move || -> Result<Option<String>, String> {
+                        let mut e = c.vault_get(&id)?;
+                        let out = match kind {
+                            ui::Action::TypePassword(_) => {
+                                inj.play(&inject::steps_for_text(&e.password))?;
+                                None
+                            }
+                            ui::Action::TypeUserTabPassword(_) => {
+                                inj.play(&inject::steps_for_login(&e.username, &e.password))?;
+                                None
+                            }
+                            ui::Action::TypeUsername(_) => {
+                                inj.play(&inject::steps_for_text(&e.username))?;
+                                None
+                            }
+                            _ => Some(e.password.clone()),
+                        };
+                        wipe(&mut e.password);
+                        Ok(out)
+                    })
+                    .await;
+                    match r {
+                        Ok(Ok(Some(mut pw))) => {
+                            // Clipboard fallback with a short life: cleared after 30 s if unchanged.
+                            Self::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: pw.clone().into_bytes() }, true);
+                            let expect = pw.clone();
+                            wipe(&mut pw);
+                            glib::timeout_future(std::time::Duration::from_secs(30)).await;
+                            let cb = Self::clipboard();
+                            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
+                                let _ = cb.set_content(None::<&gdk::ContentProvider>);
+                            }
+                        }
+                        Ok(Ok(None)) => {}
+                        Ok(Err(e)) => notify(&this.gtk, "Hush: could not type", &e),
+                        Err(_) => {}
+                    }
+                });
+            }
+        }
+    }
+
+    fn refresh_tray(self: &Rc<Self>) {
+        let (c, this) = (self.client.clone(), self.clone());
+        glib::spawn_future_local(async move {
+            let r = gio::spawn_blocking(move || (c.status(), c.clips(5))).await;
+            let Ok((st, clips)) = r else { return };
+            let Some(h) = this.tray.borrow().clone() else { return };
+            let paused = *this.paused.borrow();
+            let (status, warning) = match &st {
+                Ok(s) if !s.initialized => ("No identity yet: run `hush init` or `hush join`".to_string(), None),
+                Ok(s) => (format!("{}: {} of {} devices connected", s.device_name, s.connected, s.devices), None),
+                Err(_) => ("hushd is not running".to_string(), Some(format!("start it with `hushd` ({})", this.client.socket().display()))),
+            };
+            let recent: Vec<(String, String)> = clips.unwrap_or_default().iter().map(|c| (c.id.clone(), model::clip_title(c).chars().take(48).collect())).collect();
+            this.rt.spawn(async move {
+                h.update(move |t| {
+                    t.status = status;
+                    t.warning = warning;
+                    t.paused = paused;
+                    t.recent = recent;
+                })
+                .await;
+            });
+        });
+    }
+}
+
+fn start_hushd_if_needed(client: &ipc::Client) {
+    if client.status().is_ok() {
+        return;
+    }
+    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
+    let candidates = exe_dir.into_iter().map(|d| d.join("hushd")).chain(std::iter::once("hushd".into()));
+    let extra: Vec<String> = std::env::var("HUSHGTK_HUSHD_ARGS").map(|s| s.split_whitespace().map(String::from).collect()).unwrap_or_default();
+    for c in candidates {
+        if std::process::Command::new(&c).args(&extra).stdin(std::process::Stdio::null()).spawn().is_ok() {
+            eprintln!("hush-gtk: started {}", c.display());
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            return;
+        }
+    }
+    eprintln!("hush-gtk: hushd is not running and was not found next to this program or on PATH");
+}
+
+fn run_app(args: Vec<String>) -> glib::ExitCode {
+    let test_mode = args.iter().any(|a| a == "--show" || a == "--selftest");
+    let flags = if test_mode { gio::ApplicationFlags::NON_UNIQUE } else { gio::ApplicationFlags::HANDLES_COMMAND_LINE };
+    let gapp = gtk::Application::builder().application_id("app.hush.linux").flags(flags).build();
+    let state: Rc<RefCell<Option<Rc<App>>>> = Rc::default();
+
+    gapp.connect_startup({
+        let state = state.clone();
+        let args = args.clone();
+        move |gapp| {
+            let client = ipc::Client::new();
+            let show = flag(&args, "--show").is_some();
+            if !show {
+                start_hushd_if_needed(&client);
+            }
+            let rt = Arc::new(tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("runtime"));
+            let (tx, rx) = async_channel::unbounded::<Cmd>();
+            let tracker = caret::Tracker::new();
+            let x11 = display_is_x11();
+            let injector: Arc<dyn inject::Injector> = Arc::from(inject::for_display(x11, ipc::data_dir().join("linux-portal-token")));
+            let app = Rc::new(App { gtk: gapp.clone(), client: client.clone(), rt: rt.clone(), tracker: tracker.clone(), injector, tx: tx.clone(), tray: RefCell::new(None), open_picker: RefCell::new(None), paused: RefCell::new(false) });
+            *state.borrow_mut() = Some(app.clone());
+            // Keep the app alive without a window.
+            std::mem::forget(gapp.hold());
+
+            if !show {
+                let selftest = args.iter().any(|a| a == "--selftest");
+                let (a2, tx2) = (app.clone(), tx.clone());
+                rt.spawn({
+                    let tracker = tracker.clone();
+                    async move {
+                        if !selftest {
+                            let ok = tracker.start().await;
+                            eprintln!("hush-gtk: AT-SPI caret tracking {}", if ok { "on" } else { "unavailable (popup will use the pointer or screen centre)" });
+                        }
+                        let (b, desc) = shortcuts::start(tx2.clone(), x11).await;
+                        eprintln!("hush-gtk: shortcuts via {b:?}: {desc}");
+                        if selftest { return; }
+                        let t = tray::HushTray { tx: tx2, status: "Starting…".into(), paused: false, warning: None, recent: vec![] };
+                        match t.spawn().await {
+                            Ok(h) => {
+                                let _ = h;
+                            }
+                            Err(e) => eprintln!("hush-gtk: no tray ({e})"),
+                        }
+                    }
+                });
+                let _ = a2;
+            }
+
+            let app2 = app.clone();
+            if args.iter().any(|a| a == "--selftest") {
+                selftest::run(app.clone(), flag(&args, "--snapshot-dir"));
+            }
+            glib::spawn_future_local(async move {
+                while let Ok(c) = rx.recv().await {
+                    app2.handle(c);
+                }
+            });
+        }
+    });
+
+    gapp.connect_activate({
+        let state = state.clone();
+        let args = args.clone();
+        move |gapp| {
+            let app = state.borrow().clone().expect("started");
+            if let Some(kind) = flag(&args, "--show") {
+                let kind = if kind == "passwords" { ui::Kind::Passwords } else { ui::Kind::Clips };
+                let anchor = flag(&args, "--anchor").and_then(|s| {
+                    let v: Vec<i32> = s.split(',').filter_map(|p| p.parse().ok()).collect();
+                    (v.len() == 2).then(|| ui::Anchor { x: v[0], y: v[1], line_h: 18 })
+                });
+                let backend: Rc<dyn ui::Backend> = Rc::new(IpcBackend(app.client.clone()));
+                let p = ui::Picker::open(gapp, kind, backend, anchor, flag(&args, "--context"), |a| eprintln!("action: {a:?}"));
+                if let Some(path) = flag(&args, "--snapshot") {
+                    let w = p.window.clone();
+                    glib::timeout_add_local_once(std::time::Duration::from_millis(700), move || snapshot(&w, &path));
+                }
+                if let Some(h) = flag(&args, "--hold").and_then(|s| s.parse::<u64>().ok()) {
+                    let a = gapp.clone();
+                    glib::timeout_add_local_once(std::time::Duration::from_secs(h), move || a.quit());
+                }
+            }
+        }
+    });
+
+    gapp.connect_command_line({
+        let state = state.clone();
+        move |gapp, cl| {
+            let argv: Vec<String> = cl.arguments().iter().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+            gapp.activate();
+            if let (Some(app), Some(c)) = (state.borrow().clone(), flag(&argv, "--cmd")) {
+                match c.as_str() {
+                    "paste" => app.handle(Cmd::PasteLatest),
+                    "clips" => app.handle(Cmd::Picker(ui::Kind::Clips)),
+                    "passwords" => app.handle(Cmd::Picker(ui::Kind::Passwords)),
+                    "quit" => app.handle(Cmd::Quit),
+                    other => eprintln!("hush-gtk: unknown --cmd {other}"),
+                }
+            }
+            0.into()
+        }
+    });
+
+    gapp.run_with_args::<&str>(&[])
+}
+
+fn main() -> glib::ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "-h" || a == "--help") {
+        println!("hush-gtk [--cmd paste|clips|passwords|quit]\n  Runs in the tray. Without --cmd it starts (or just keeps) the app; with --cmd it asks the running\n  instance to do that, so you can bind it to a key in your desktop's keyboard settings.\n  Debug: --show clips|passwords [--anchor X,Y] [--context TEXT] [--snapshot FILE] [--hold SECONDS]");
+        return glib::ExitCode::SUCCESS;
+    }
+    run_app(args)
+}

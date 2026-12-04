@@ -15,15 +15,16 @@ Working today, covered by tests and verified with real processes:
 - **Mutually authenticated QUIC** between devices, pinned to device keys. Unknown devices can only ask to join.
 - **Clips:** copies are announced to your devices immediately; content moves only when you paste, verified against its hash. 24 h retention, pinning, 60 s secrets, pause.
 - **Passwords:** an encrypted vault synced across devices; import an Apple Passwords CSV; passphrase-encrypted export.
-- Keys live in the macOS Keychain (other platforms: an owner-only file store for now).
+- Keys live in the macOS Keychain or, on Linux, the Secret Service (tested against KDE's wallet only; GNOME Keyring and KeePassXC are untested); elsewhere, or when no Secret Service is running, an owner-only file store.
 
 Also in this repository:
 
 - **macOS app** (`apps/macos`): menu-bar app with global hotkeys, pickers at the text caret, pasting clips and *typing* passwords (never via the clipboard). See the screenshots at <https://hush.emdzej.pl/guide/apps>.
 - **Device removal** with vault-key rotation, **recovery** from the 24-word phrase plus an encrypted backup, **images and files** (chunked, up to 100 MB), macOS "concealed clipboard" filtering.
+- **Linux app** (`apps/linux`, GTK4): tray, global shortcuts, pickers, typing passwords. Verified in GitHub Actions on X11 (Xvfb + openbox): shortcut, typing, Tab, paste and placement checks all pass. Wayland portal input and shortcuts, Wayland caret placement and GNOME are compile-only; see `apps/linux/README.md`.
 - **iOS app** (`apps/ios`, `crates/hush-ffi`): builds and runs in the iOS Simulator, joined a real Mac with matching codes, synced passwords and fetched clips. The keyboard and AutoFill extensions are built and embedded but not yet used inside other apps; no real-device or iPad run yet.
 
-Not done yet (see [BRIEF.md](BRIEF.md)): Linux, Windows and Android apps (Linux is in progress on another machine), a native Linux/Windows key store, a settings UI and configurable hotkeys, concealed-flag detection outside macOS, peer-address gossip, and the post-quantum decision.
+Not done yet (see [BRIEF.md](BRIEF.md)): the Windows app (in progress) and the Android app, a native Windows key store, a settings UI and configurable hotkeys, concealed-flag detection outside macOS, peer-address gossip, and the post-quantum decision.
 
 ## Try it
 
@@ -57,7 +58,7 @@ hush vault get github -p
 | Crate | What |
 |---|---|
 | `hush-core` | Crypto, identity, device certificates, hybrid clock, signed last-writer-wins log |
-| `hush-keystore` | OS key store trait: macOS Keychain, memory, owner-only file fallback |
+| `hush-keystore` | OS key store trait: macOS Keychain, Linux Secret Service, memory, owner-only file fallback |
 | `hush-store` | SQLCipher database: op log, clip history, certificates |
 | `hush-net` | QUIC transport authenticated by device keys |
 | `hush-vault` | Entry encryption, Apple Passwords CSV import, encrypted export |
@@ -77,6 +78,6 @@ hush vault get github -p
 ```sh
 cargo test                                          # everything
 cargo test -p hush-daemon -- --ignored mdns         # needs working multicast
-cargo test -p hush-keystore -- --ignored            # touches the real macOS Keychain
+cargo test -p hush-keystore -- --ignored            # touches the real Keychain (macOS) or Secret Service (Linux)
 cd site && pnpm install && pnpm dev                 # the docs site
 ```
