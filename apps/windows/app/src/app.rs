@@ -270,6 +270,7 @@ impl Controller {
             InputEvent::Hotkey(Hotkey::Passwords) => self.toggle(Mode::Passwords),
             InputEvent::Hotkey(Hotkey::PasteNewest) => self.paste_newest_remote(),
             InputEvent::Key(key, mods) => {
+                crate::input::HANDLED.fetch_add(1, Ordering::Relaxed);
                 if self.is_visible() {
                     self.on_key(key, mods);
                 }

@@ -190,9 +190,34 @@ fn translate(vk: u32, scan: u32, m: Mods) -> Key {
     Key::Other
 }
 
+/// Diagnostics for the tests: key-downs the hook saw, how many it swallowed, and the last one (vk << 8 | mods).
+pub static SEEN: AtomicUsize = AtomicUsize::new(0);
+pub static SWALLOWED_N: AtomicUsize = AtomicUsize::new(0);
+pub static LAST: AtomicUsize = AtomicUsize::new(0);
+/// Key events the controller received on the UI thread.
+pub static HANDLED: AtomicUsize = AtomicUsize::new(0);
+
+pub fn diag() -> String {
+    let last = LAST.load(Ordering::Relaxed);
+    format!(
+        "hook saw {} key-downs, swallowed {}, controller handled {}, last vk 0x{:02x} mods c{}a{}s{}w{}",
+        SEEN.load(Ordering::Relaxed),
+        SWALLOWED_N.load(Ordering::Relaxed),
+        HANDLED.load(Ordering::Relaxed),
+        last >> 8,
+        last & 1,
+        last >> 1 & 1,
+        last >> 2 & 1,
+        last >> 3 & 1
+    )
+}
+
 unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let k = &*(lparam as *const KBDLLHOOKSTRUCT);
+        if wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN {
+            SEEN.fetch_add(1, Ordering::Relaxed);
+        }
         // Our own injected input (Ctrl+V, typed passwords) must pass straight through.
         if k.dwExtraInfo != MAGIC {
             let w = wparam as u32;
@@ -207,7 +232,10 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
                         return CallNextHookEx(HOOK.load(Ordering::SeqCst) as _, code, wparam, lparam);
                     }
                     let key = translate(vk, k.scanCode, mods);
+                    let m = (mods.ctrl as usize) | (mods.alt as usize) << 1 | (mods.shift as usize) << 2 | (mods.win as usize) << 3;
+                    LAST.store((vk as usize) << 8 | m, Ordering::Relaxed);
                     if keys::swallow(key, mods, false) {
+                        SWALLOWED_N.fetch_add(1, Ordering::Relaxed);
                         SWALLOWED.lock().unwrap()[vk as usize] = true;
                         emit(InputEvent::Key(key, mods));
                         return 1;
