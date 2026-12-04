@@ -98,8 +98,10 @@ Netflix,https://netflix.com,alex@example.com,Nf-demo-6,,
   $C = Join-Path $Work 'c'
   $env:HUSH_HOME = $C
   $env:PATH = "$bin;$env:PATH"
-  $lp = Start-Process -FilePath $app -ArgumentList @('--launch-test') -PassThru -Wait -NoNewWindow `
+  # Not `-Wait`: that also waits for the hushd the app starts and leaves running, i.e. forever.
+  $lp = Start-Process -FilePath $app -ArgumentList @('--launch-test') -PassThru -NoNewWindow `
         -RedirectStandardOutput (Join-Path $Out 'launch-test.txt') -RedirectStandardError (Join-Path $Out 'launch-test.err.txt')
+  if (-not $lp.WaitForExit(60000)) { Write-Host "launch test did not finish in 60 s"; $lp.Kill(); exit 5 }
   Get-Content (Join-Path $Out 'launch-test.txt') | ForEach-Object { Write-Host $_ }
   Write-Host "launch test exit code: $($lp.ExitCode)"
   try { Hush $C quit | Out-Null } catch { }
