@@ -110,6 +110,8 @@ public struct HushClient {
     public func clipPin(id: String, pinned: Bool) async throws { _ = try await call("clip_pin", ["id": id, "pinned": pinned], as: Empty.self) }
     public func vaultList() async throws -> [EntrySummary] { try await call("vault_list") }
     public func vaultGet(query: String) async throws -> VaultEntry { try await call("vault_get", ["query": query]) }
+    /// The login's current one-time code.
+    public func vaultCode(query: String) async throws -> OtpCode { try await call("vault_code", ["query": query]) }
     public func pause(_ paused: Bool) async throws { _ = try await call("pause", ["paused": paused], as: PauseState.self) }
 
     public struct PauseState: Codable, Equatable { public var paused: Bool }

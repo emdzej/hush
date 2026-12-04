@@ -104,6 +104,28 @@ pub struct EntrySummary {
     pub title: String,
     pub url: String,
     pub username: String,
+    pub has_otp: bool,
+}
+
+/// A login's current one-time code. Computed on the device; never stored.
+#[derive(uniffi::Record)]
+pub struct OtpCode {
+    pub code: String,
+    pub period: u64,
+    /// Seconds until the next code.
+    pub remaining: u64,
+}
+
+fn otp_code(otp: &str) -> Res<OtpCode> {
+    if otp.is_empty() { return Err(fail("this login has no one-time code")); }
+    let c = hush_vault::totp::Totp::parse(otp).map_err(|e| fail(&e.to_string()))?.code_now();
+    Ok(OtpCode { code: c.code, period: c.period, remaining: c.remaining })
+}
+
+/// Check a one-time-code setup as typed (link or bare secret) and return the stored form; empty stays empty.
+#[uniffi::export]
+pub fn otp_normalise(input: String, issuer: String, account: String) -> Res<String> {
+    hush_vault::totp::normalise(&input, &issuer, &account).map_err(|e| fail(&e.to_string()))
 }
 
 #[derive(uniffi::Record)]
@@ -114,6 +136,8 @@ pub struct EntryDetail {
     pub username: String,
     pub password: String,
     pub notes: String,
+    /// `otpauth://totp/...` setup, empty for none.
+    pub otp: String,
 }
 
 /// This device's mDNS/Bonjour record, for platforms that advertise it themselves.
@@ -431,21 +455,28 @@ impl Hush {
             .d
             .vault_list()?
             .into_iter()
-            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username })
+            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username, has_otp: e.has_otp })
             .collect())
+    }
+
+    /// The login's current one-time code (`remaining` seconds left).
+    pub fn vault_code(&self, id: String) -> Res<OtpCode> {
+        otp_code(&self.vault_get(id)?.otp)
     }
 
     pub fn vault_get(&self, id: String) -> Res<EntryDetail> {
         let raw = unhex16(&id)?;
         let e = self.d.vault_get(&raw)?.ok_or_else(|| fail("no such entry"))?;
-        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone() })
+        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone() })
     }
 
     /// Create (`id` None) or replace an entry. Returns its id.
-    pub fn vault_put(&self, id: Option<String>, title: String, url: String, username: String, password: String, notes: String) -> Res<String> {
+    /// `otp` is the one-time-code setup as typed (link or bare secret), or empty.
+    pub fn vault_put(&self, id: Option<String>, title: String, url: String, username: String, password: String, notes: String, otp: String) -> Res<String> {
         let _rt = self.rt.enter(); // broadcasting spawns tasks; callers are arbitrary threads
         let raw: Option<EntryId> = id.as_deref().map(unhex16).transpose()?;
-        let entry = hush_vault::Entry { title, url, username, password, notes };
+        let otp = hush_vault::totp::normalise(&otp, &title, &username).map_err(|e| fail(&e.to_string()))?;
+        let entry = hush_vault::Entry { title, url, username, password, notes, otp };
         Ok(hex::encode(self.d.vault_put(raw, &entry)?))
     }
 
@@ -570,11 +601,16 @@ impl HushReader {
             .filter(|(id, _)| &id[..12] != KEYROT_PREFIX)
             .filter_map(|(id, blob)| {
                 let e = open_entry(&s.keys, id, blob)?;
-                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone() })
+                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty() })
             })
             .collect();
         out.sort_by_key(|e| e.title.to_lowercase());
         Ok(out)
+    }
+
+    /// The login's current one-time code (`remaining` seconds left).
+    pub fn vault_code(&self, id: String) -> Res<OtpCode> {
+        otp_code(&self.vault_get(id)?.otp)
     }
 
     pub fn vault_get(&self, id: String) -> Res<EntryDetail> {
@@ -583,7 +619,7 @@ impl HushReader {
         let s = g.as_ref().ok_or_else(|| fail("not loaded"))?;
         let blob = s.lww.get(&raw).ok_or_else(|| fail("no such entry"))?;
         let e = open_entry(&s.keys, &raw, blob).ok_or_else(|| fail("cannot decrypt this entry yet"))?;
-        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone() })
+        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone() })
     }
 
     /// Recent clips, newest first.
@@ -652,7 +688,7 @@ mod tests {
         let a = start(da.path(), "laptop");
         let b = start(db.path(), "phone");
         assert_eq!(a.init().unwrap().split_whitespace().count(), 24);
-        let id = a.vault_put(None, "GitHub".into(), "https://github.com".into(), "me".into(), "hunter2".into(), "".into()).unwrap();
+        let id = a.vault_put(None, "GitHub".into(), "https://github.com".into(), "me".into(), "hunter2".into(), "".into(), "JBSW Y3DP EHPK 3PXP".into()).unwrap();
 
         let a_port: u16 = a.status().listen.rsplit(':').next().unwrap().parse().unwrap();
         let code = b.join_start(vec![format!("127.0.0.1:{a_port}")]).unwrap();
@@ -665,6 +701,12 @@ mod tests {
 
         let got = wait("vault sync", || b.vault_get(id.clone()).ok());
         assert_eq!(got.password, "hunter2");
+        // The one-time-code setup syncs with the login, in canonical form, and both devices compute the same code.
+        assert!(got.otp.starts_with("otpauth://totp/GitHub:me?secret=JBSWY3DPEHPK3PXP"), "{}", got.otp);
+        let (ca, cb) = (a.vault_code(id.clone()).unwrap(), b.vault_code(id.clone()).unwrap());
+        assert_eq!(ca.code.len(), 6);
+        assert!(ca.code == cb.code || cb.remaining == ca.period, "same code unless the period just turned");
+        assert!(otp_normalise("not a secret!".into(), "".into(), "".into()).is_err());
         assert_eq!(b.devices().unwrap().len(), 2);
 
         // A clip announced on A is fetched lazily on B.
@@ -677,6 +719,8 @@ mod tests {
         // The read-only reader sees B's state without networking.
         let r = HushReader::open(db.path().to_string_lossy().into(), None, true).unwrap();
         assert_eq!(r.vault_list().unwrap().len(), 1);
+        assert!(r.vault_list().unwrap()[0].has_otp);
+        assert_eq!(r.vault_code(id.clone()).unwrap().code.len(), 6, "the AutoFill reader computes codes too");
         assert_eq!(r.vault_get(id).unwrap().username, "me");
         let clips = r.clip_list(10).unwrap();
         assert_eq!(clips.len(), 1);

@@ -134,8 +134,19 @@ enum VaultCmd {
         user: String,
         #[arg(long, default_value = "")]
         notes: String,
+        /// Also prompt for a one-time-code setup (the otpauth:// link or the secret the site shows).
+        #[arg(long)]
+        otp: bool,
     },
     Rm { query: String },
+    /// Print a login's current one-time code and how many seconds it stays valid.
+    Code { query: String },
+    /// Set (prompted, never from arguments) or remove a login's one-time-code setup.
+    Otp {
+        query: String,
+        #[arg(long)]
+        clear: bool,
+    },
     /// Import an Apple Passwords (or compatible) CSV export. Delete the file afterwards.
     Import { file: PathBuf },
     /// Write an encrypted export (prompts for a passphrase).
@@ -406,12 +417,28 @@ async fn run(cli: Cli) -> Result<(), String> {
                 else {
                     println!("{}\n  url:      {}\n  username: {}\n  password: {}", s(&r, "title"), s(&r, "url"), s(&r, "username"), s(&r, "password"));
                     if !s(&r, "notes").is_empty() { println!("  notes:    {}", s(&r, "notes")); }
+                    if !s(&r, "otp").is_empty() { println!("  one-time code: set (hush vault code {})", &s(&r, "id")[..8]); }
                 }
             }
-            VaultCmd::Add { title, url, user, notes } => {
+            VaultCmd::Add { title, url, user, notes, otp } => {
                 let password = rpassword::prompt_password("Password: ").map_err(|e| e.to_string())?;
-                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url, username: user, password, notes } }).await?;
+                let otp = if otp { rpassword::prompt_password("One-time code setup (otpauth:// link or secret): ").map_err(|e| e.to_string())? } else { String::new() };
+                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url, username: user, password, notes, otp } }).await?;
                 println!("added {}", &s(&r, "id")[..8]);
+            }
+            VaultCmd::Code { query } => {
+                let r = rpc(IpcReq::VaultCode { query }).await?;
+                if json { return Ok(out(&r)); }
+                println!("{}  ({}s left)", s(&r, "code"), r["remaining"]);
+            }
+            VaultCmd::Otp { query, clear } => {
+                let e = rpc(IpcReq::VaultGet { query }).await?;
+                let otp = if clear { String::new() } else {
+                    rpassword::prompt_password("One-time code setup (otpauth:// link or secret): ").map_err(|e| e.to_string())?
+                };
+                let entry = EntryDto { title: s(&e, "title"), url: s(&e, "url"), username: s(&e, "username"), password: s(&e, "password"), notes: s(&e, "notes"), otp };
+                rpc(IpcReq::VaultUpdate { query: s(&e, "id"), entry }).await?;
+                println!("{}", if clear { "one-time code removed" } else { "one-time code set" });
             }
             VaultCmd::Rm { query } => { rpc(IpcReq::VaultRm { query }).await?; println!("removed"); }
             VaultCmd::Import { file } => {

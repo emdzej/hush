@@ -97,6 +97,8 @@ Bring your passwords in once, from any device; they reach the others by themselv
 
 Fill them with the credentials picker (⌥⌘P), which types the password into the field rather than putting it on the clipboard, or with AutoFill on iPhone (Settings → AutoFill & Passwords → Hush). The **Passwords** page adds, edits and generates passwords, and makes an encrypted backup (**Export an encrypted backup…**).
 
+**One-time codes.** A login can hold its two-factor setup, so Hush shows the 6-digit code next to the password, counting down. When a site offers an authenticator app, edit the login and paste the `otpauth://` link or the setup key under **One-time code**. On a Mac, **Read QR code** reads the QR from a screenshot on the clipboard (⌃⇧⌘4). On iPhone, **Scan QR code** uses the camera. Codes imported from Apple Passwords come along by themselves. The setup syncs with the login, encrypted like the password; codes are worked out on each device and never go through clip history. ⌥⌘P then ⌘O types the code, and AutoFill offers it on code fields (macOS 15, iOS 18).
+
 <div class="shots">
 <figure><img src="/screens/mac-window-passwords.png" alt="Passwords page on macOS" /><figcaption>Passwords on a Mac.</figcaption></figure>
 <figure><img src="/screens/ios-passwords.png" alt="Passwords on iPhone" /><figcaption>And on iPhone.</figcaption></figure>
@@ -108,6 +110,8 @@ hush vault import passwords.csv     # delete the file afterwards
 hush vault list
 hush vault get github -p            # print only the password
 hush vault add "Example" --url https://example.com --user me
+hush vault otp example              # paste the one-time-code setup (prompted)
+hush vault code example             # the current code and seconds left
 hush vault export backup.hush       # passphrase-encrypted
 ```
 :::

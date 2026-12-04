@@ -97,6 +97,8 @@ Zaimportuj hasła raz, na dowolnym urządzeniu; do pozostałych trafią same.
 
 Wypełniaj je wyborem danych logowania (⌥⌘P), który wpisuje hasło w pole zamiast kłaść je do schowka, albo przez AutoFill na iPhonie (Ustawienia → Autouzupełnianie i hasła → Hush). Strona **Hasła** dodaje, edytuje i generuje hasła oraz robi zaszyfrowaną kopię (**Eksportuj zaszyfrowaną kopię…**).
 
+**Kody jednorazowe.** Hasło może przechowywać konfigurację uwierzytelniania dwuskładnikowego, więc Hush pokazuje 6-cyfrowy kod obok hasła, z odliczaniem. Gdy strona proponuje aplikację uwierzytelniającą, edytuj hasło i wklej link `otpauth://` albo klucz konfiguracji w polu **Kod jednorazowy**. Na Macu **Odczytaj kod QR** odczyta kod ze zrzutu ekranu w schowku (⌃⇧⌘4), na iPhonie **Zeskanuj kod QR** użyje aparatu. Kody zaimportowane z Haseł Apple przychodzą same. Konfiguracja synchronizuje się z hasłem i jest szyfrowana tak samo; kody są wyliczane na każdym urządzeniu i nigdy nie trafiają do historii schowka. ⌥⌘P, a potem ⌘O wpisuje kod, a AutoFill proponuje go w polach na kod (macOS 15, iOS 18).
+
 <div class="shots">
 <figure><img src="/screens/mac-window-passwords.png" alt="Strona Passwords w macOS" /><figcaption>Hasła na Macu.</figcaption></figure>
 <figure><img src="/screens/pl/ios-passwords.png" alt="Hasła na iPhonie" /><figcaption>I na iPhonie.</figcaption></figure>
@@ -108,6 +110,8 @@ hush vault import hasla.csv         # potem usuń plik
 hush vault list
 hush vault get github -p            # tylko hasło
 hush vault add "Example" --url https://example.com --user ja
+hush vault otp example              # wklej konfigurację kodu jednorazowego (pyta o nią)
+hush vault code example             # bieżący kod i ile sekund zostało
 hush vault export kopia.hush        # zaszyfrowane frazą
 ```
 :::

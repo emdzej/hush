@@ -75,13 +75,15 @@ and posting events needs only Accessibility. No Screen Recording, Automation or 
 cd apps/macos
 swift build            # debug build of the app
 swift test             # unit tests (IPC decoding, socket client, geometry, filtering)
-./build-app.sh         # release build, assembles build/Hush.app (icon, Info.plist, hushd and hush from
-                       #   ../../target/release if built, ad-hoc code signature)
+./build-app.sh         # release Xcode build (project.yml via xcodegen): build/Hush.app with the AutoFill
+                       #   and Share extensions, hushd and hush, signed with the team in project.yml
 open build/Hush.app
 ```
 
 `HUSH_BIN_DIR=/path ./build-app.sh` takes `hushd` and `hush` from another directory; `OUT=dist` changes the output.
-The ad-hoc signature is enough to run locally. Distributing it needs a Developer ID signature and notarisation.
+Xcode must be signed in to that team's account. `UNSIGNED=1` makes an ad-hoc signed bundle instead (the
+extensions need the team signature and App Group to load). Distributing it needs a Developer ID signature and
+notarisation.
 
 Accessibility is granted to a specific app identity, so re-signing or moving the bundle may require granting it again.
 
