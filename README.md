@@ -15,7 +15,7 @@ Working today, covered by tests and verified with real processes:
 - **Mutually authenticated QUIC** between devices, pinned to device keys. Unknown devices can only ask to join.
 - **Clips:** copies are announced to your devices immediately; content moves only when you paste, verified against its hash. 24 h retention, pinning, 60 s secrets, pause.
 - **Passwords:** an encrypted vault synced across devices; import an Apple Passwords CSV; passphrase-encrypted export.
-- Keys live in the macOS Keychain (other platforms: an owner-only file store for now).
+- Keys live in the macOS Keychain or, on Linux, the Secret Service (GNOME Keyring, KWallet, KeePassXC); elsewhere, or when no Secret Service is running, an owner-only file store.
 
 Not done yet (see [BRIEF.md](BRIEF.md) for the plan): global hotkeys and the paste popups, native apps
 (macOS, Windows, Linux, iOS, Android), removing a device (key rotation), images and files, honouring
@@ -54,7 +54,7 @@ hush vault get github -p
 | Crate | What |
 |---|---|
 | `hush-core` | Crypto, identity, device certificates, hybrid clock, signed last-writer-wins log |
-| `hush-keystore` | OS key store trait: macOS Keychain, memory, owner-only file fallback |
+| `hush-keystore` | OS key store trait: macOS Keychain, Linux Secret Service, memory, owner-only file fallback |
 | `hush-store` | SQLCipher database: op log, clip history, certificates |
 | `hush-net` | QUIC transport authenticated by device keys |
 | `hush-vault` | Entry encryption, Apple Passwords CSV import, encrypted export |
@@ -74,6 +74,6 @@ hush vault get github -p
 ```sh
 cargo test                                          # everything
 cargo test -p hush-daemon -- --ignored mdns         # needs working multicast
-cargo test -p hush-keystore -- --ignored            # touches the real macOS Keychain
+cargo test -p hush-keystore -- --ignored            # touches the real Keychain (macOS) or Secret Service (Linux)
 cd site && pnpm install && pnpm dev                 # the docs site
 ```

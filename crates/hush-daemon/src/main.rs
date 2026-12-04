@@ -29,7 +29,30 @@ async fn main() {
                 Arc::new(hush_keystore::macos::KeychainStore::new("app.hush"))
             }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "linux")]
+        {
+            let file_store = || -> Arc<dyn KeyStore> { Arc::new(hush_keystore::FileKeyStore::new(data_dir.join("keys")).expect("create key directory")) };
+            let explicit_os = arg(&args, "--keystore").as_deref() == Some("os");
+            // Keys already in the file store belong to an existing identity; switching stores
+            // would orphan them, so keep the file store unless `--keystore os` is explicit.
+            let has_file_keys = std::fs::read_dir(data_dir.join("keys")).map(|mut d| d.next().is_some()).unwrap_or(false);
+            if want_file {
+                file_store()
+            } else if has_file_keys && !explicit_os {
+                eprintln!("note: keys found in {}; keeping the file key store (use --keystore os on a fresh data dir for the Secret Service)", data_dir.join("keys").display());
+                file_store()
+            } else {
+                // The Secret Service client is blocking: build it off the async threads.
+                match tokio::task::spawn_blocking(|| hush_keystore::linux::SecretServiceStore::new("app.hush")).await.expect("key store task") {
+                    Ok(s) => Arc::new(s),
+                    Err(e) => {
+                        eprintln!("note: no usable Secret Service ({e}); using the owner-only file key store");
+                        file_store()
+                    }
+                }
+            }
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         {
             let _ = want_file;
             eprintln!("note: using a file-based key store; a native OS store is not implemented on this platform yet");
