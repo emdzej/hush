@@ -14,6 +14,9 @@ pub mod macos;
 #[cfg(target_os = "linux")]
 pub mod linux;
 
+pub mod wrapped;
+pub use wrapped::{SecretWrapper, WrappedKeyStore};
+
 #[derive(Debug, thiserror::Error)]
 pub enum KeyStoreError {
     #[error("key store backend error: {0}")]
