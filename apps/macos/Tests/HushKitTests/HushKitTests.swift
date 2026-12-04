@@ -277,4 +277,115 @@ final class GeometryTests: XCTestCase {
         XCTAssertFalse(Geometry.usable(CGRect(x: CGFloat.nan, y: 0, width: 1, height: 1)))
         XCTAssertTrue(Geometry.usable(CGRect(x: 10, y: 10, width: 0, height: 14)))
     }
+
+    // MARK: onboarding and management
+
+    func testRecoveryPhraseValidation() {
+        let good = (1...24).map { _ in "anchor" }.joined(separator: " ")
+        XCTAssertEqual(RecoveryPhrase.check(good), .valid)
+        XCTAssertEqual(RecoveryPhrase.check(""), .empty)
+        XCTAssertEqual(RecoveryPhrase.check("anchor velvet orbit"), .tooFew(3))
+        XCTAssertEqual(RecoveryPhrase.check(good + " extra"), .tooMany(25))
+        XCTAssertEqual(RecoveryPhrase.check(good.replacingOccurrences(of: "anchor", with: "anch0r", options: [], range: good.range(of: "anchor"))), .badWord("anch0r"))
+        // A written-out list with numbering, commas and line breaks still counts.
+        let numbered = (1...24).map { "\($0). Anchor," }.joined(separator: "\n")
+        XCTAssertEqual(RecoveryPhrase.check(numbered), .valid)
+        XCTAssertEqual(RecoveryPhrase.normalized(numbered), good)
+        XCTAssertNil(RecoveryPhrase.normalized("anchor velvet"))
+        XCTAssertEqual(RecoveryPhrase.message(.tooFew(3)), "3 of 24 words")
+    }
+
+    func testPassphraseCheck() {
+        XCTAssertEqual(PassphraseCheck.validate("short", "short"), .tooShort)
+        XCTAssertEqual(PassphraseCheck.validate("correct horse", "correct hors"), .mismatch)
+        XCTAssertNil(PassphraseCheck.validate("correct horse", "correct horse"))
+    }
+
+    func testJoinCandidatesOnlyShowReachableDevicesWithANetwork() throws {
+        let json = #"[{"name":"MacBook Pro","key":"bb","net":"6ed1a0cd","addrs":["10.0.0.5:4433"],"ours":false},{"name":"New phone","key":"aa","net":"","addrs":["10.0.0.9:4433"],"ours":false},{"name":"Ghost","key":"cc","net":"6ed1a0cd","addrs":[],"ours":false},{"name":"iPad","key":"dd","net":"6ed1a0cd","addrs":["10.0.0.7:4433"],"ours":false}]"#
+        let all = try HushClient.decoder.decode([DiscoveredDevice].self, from: Data(json.utf8))
+        XCTAssertEqual(Onboarding.joinCandidates(all).map(\.name), ["iPad", "MacBook Pro"], "no network or no address: not joinable; sorted by name")
+    }
+
+    func testAddressValidation() {
+        XCTAssertTrue(Onboarding.isValidAddress("192.168.1.10:4433"))
+        XCTAssertTrue(Onboarding.isValidAddress(" 100.64.0.7:4433 "))
+        XCTAssertTrue(Onboarding.isValidAddress("laptop.local:4433"))
+        XCTAssertFalse(Onboarding.isValidAddress("192.168.1.10"))
+        XCTAssertFalse(Onboarding.isValidAddress("192.168.1.10:0"))
+        XCTAssertFalse(Onboarding.isValidAddress("192.168.1.10:99999"))
+        XCTAssertFalse(Onboarding.isValidAddress(":4433"))
+        XCTAssertFalse(Onboarding.isValidAddress("a b:4433"))
+    }
+
+    func testJoinStateFollowsTheStatus() throws {
+        func st(_ initialized: Bool, _ code: String?) throws -> HushStatus {
+            let c = code.map { "\"\($0)\"" } ?? "null"
+            let j = #"{"device_name":"x","device_key":"k","initialized":\#(initialized),"net_id":null,"listen":"","devices":1,"connected":0,"joining_code":\#(c),"pending_joins":0}"#
+            return try HushClient.decoder.decode(HushStatus.self, from: Data(j.utf8))
+        }
+        XCTAssertEqual(Onboarding.joinState(try st(false, "847 045")), .waiting(code: "847 045"))
+        XCTAssertEqual(Onboarding.joinState(try st(true, nil)), .joined)
+        XCTAssertEqual(Onboarding.joinState(try st(false, nil)), .ended, "asked, no longer waiting, not a member: denied or failed")
+    }
+
+    func testPendingRequestsNotifyOnce() {
+        var t = PendingTracker()
+        let a = PendingJoin(code: "111 111", name: "iPhone", key: "k1")
+        let b = PendingJoin(code: "222 222", name: "iPad", key: "k2")
+        XCTAssertEqual(t.newRequests([a]).map(\.code), ["111 111"])
+        XCTAssertEqual(t.newRequests([a]).count, 0, "already announced")
+        XCTAssertEqual(t.newRequests([a, b]).map(\.code), ["222 222"])
+    }
+
+    func testEntryInputBuildsTheRequestAndNeverPrintsThePassword() throws {
+        let e = EntryInput(title: "Example", url: "https://example.com", username: "alex", password: "s3cret", notes: "")
+        XCTAssertTrue(e.isSavable)
+        XCTAssertFalse(EntryInput(title: "  ", password: "x").isSavable)
+        XCTAssertFalse(EntryInput(title: "x", password: "").isSavable)
+        let line = try HushClient.encode("vault_update", ["query": "ab12", "entry": e.params])
+        let obj = try JSONSerialization.jsonObject(with: line) as! [String: Any]
+        XCTAssertEqual(obj["cmd"] as? String, "vault_update")
+        XCTAssertEqual((obj["entry"] as? [String: String])?["password"], "s3cret")
+        XCTAssertEqual(obj["query"] as? String, "ab12")
+    }
+
+    func testNewReplyShapes() throws {
+        XCTAssertEqual(try HushClient.decodeReply(Data(#"{"ok":true,"data":{"phrase":"a b c"},"error":null}"#.utf8), as: InitResult.self).phrase, "a b c")
+        XCTAssertEqual(try HushClient.decodeReply(Data(#"{"ok":true,"data":{"code":"847 045"},"error":null}"#.utf8), as: JoinResult.self).code, "847 045")
+        XCTAssertEqual(try HushClient.decodeReply(Data(#"{"ok":true,"data":{"imported":6},"error":null}"#.utf8), as: ImportResult.self).imported, 6)
+        let devs = try HushClient.decodeReply(Data(#"{"ok":true,"data":[{"name":"MacBook Pro","key":"19d0","issued_ms":5,"this":true}],"error":null}"#.utf8), as: [DeviceInfo].self)
+        XCTAssertEqual(devs.first?.this, true)
+        // An older daemon without the newer status fields still decodes.
+        let st = try HushClient.decodeReply(Data(#"{"ok":true,"data":{"device_name":"x","device_key":"k","initialized":true,"net_id":"n","listen":"","devices":1,"connected":0,"joining_code":null,"pending_joins":0},"error":null}"#.utf8), as: HushStatus.self)
+        XCTAssertNil(st.paused)
+        let newer = try HushClient.decodeReply(Data(#"{"ok":true,"data":{"device_name":"x","device_key":"k","initialized":true,"net_id":"n","listen":"","devices":1,"connected":0,"joining_code":null,"pending_joins":0,"revoked":false,"paused":true,"key_epoch":2},"error":null}"#.utf8), as: HushStatus.self)
+        XCTAssertEqual(newer.paused, true)
+        XCTAssertEqual(newer.keyEpoch, 2)
+    }
+
+    func testGeneratedPasswords() {
+        let a = PasswordGenerator.generate(length: 20), b = PasswordGenerator.generate(length: 20)
+        XCTAssertEqual(a.count, 20)
+        XCTAssertNotEqual(a, b)
+        XCTAssertTrue(a.contains { PasswordGenerator.lower.contains($0) })
+        XCTAssertTrue(a.contains { PasswordGenerator.upper.contains($0) })
+        XCTAssertTrue(a.contains { PasswordGenerator.digits.contains($0) })
+        XCTAssertTrue(a.contains { PasswordGenerator.symbols.contains($0) })
+        let plain = PasswordGenerator.generate(length: 16, symbols: false)
+        XCTAssertFalse(plain.contains { PasswordGenerator.symbols.contains($0) })
+        XCTAssertEqual(PasswordGenerator.generate(length: 2).count, 4, "never shorter than one of each class")
+    }
+
+    func testRecoveryPhraseExportText() {
+        let phrase = (1...24).map { "word\($0 % 7 == 0 ? "x" : "y")" }.joined(separator: " ")
+        let t = RecoveryPhrase.exportText(phrase)
+        let lines = t.components(separatedBy: "\n")
+        XCTAssertEqual(lines[0], "Hush recovery phrase", "a title line")
+        XCTAssertEqual(lines[1], "Anyone with these words can rebuild your identity. Keep this file offline.", "one warning line")
+        let numbered = lines.filter { $0.range(of: #"^\s*\d+\. \S+$"#, options: .regularExpression) != nil }
+        XCTAssertEqual(numbered.count, 24, "the 24 numbered words")
+        XCTAssertTrue(numbered[0].hasSuffix("wordy") && numbered[6].hasSuffix("wordx"))
+        XCTAssertTrue(numbered[0].hasPrefix(" 1. ") && numbered[23].hasPrefix("24. "), "numbers are aligned")
+    }
 }

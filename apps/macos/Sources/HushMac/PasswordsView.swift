@@ -1,0 +1,334 @@
+import SwiftUI
+import HushKit
+import UniformTypeIdentifiers
+
+struct PasswordsView: View {
+    @ObservedObject var model: AppModel
+    @State private var query = ""
+    @State private var selected: String?
+    @State private var form: LoginForm.Mode?
+    @State private var transfer: Transfer?
+    @State private var csvImported: (count: Int, url: URL)?
+
+    enum Transfer: Identifiable { case export, importBackup(URL)
+        var id: String { switch self { case .export: "export"; case .importBackup: "import" } } }
+
+    private var shown: [EntrySummary] { Display.filter(model.logins, query: query) }
+
+    var body: some View {
+        HSplitView {
+            Group {
+                if shown.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "key").font(.largeTitle).foregroundStyle(.secondary)
+                        Text(model.logins.isEmpty ? "No passwords yet" : "No matches").font(.headline)
+                        if model.logins.isEmpty {
+                            Text("Add one with +, or bring them in from an Apple Passwords export.").foregroundStyle(.secondary)
+                            Button("Import from Apple Passwords…") { Task { await importCSV() } }
+                        }
+                    }
+                    .multilineTextAlignment(.center).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    List(shown, selection: $selected) { e in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.title).lineLimit(1)
+                            Text(e.username).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .padding(.vertical, 2)
+                        .accessibilityLabel("\(e.title), \(e.username)")
+                        .testID("login-\(e.title)")
+                    }
+                    .listStyle(.inset)
+                }
+            }
+            .frame(minWidth: 260, idealWidth: 320, maxWidth: 480)
+            Group {
+                if let id = selected, model.logins.contains(where: { $0.id == id }) {
+                    LoginDetail(id: id, model: model, edit: { form = .edit(id: id) }, deleted: { selected = nil })
+                        .id(id)
+                } else {
+                    Text("Select a login").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(minWidth: 340, maxWidth: .infinity)
+        }
+        .searchable(text: $query, prompt: "Search logins")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { form = .add } label: { Label("Add login", systemImage: "plus") }.testID("login-add")
+                Menu {
+                    Button("Import from Apple Passwords (CSV)…") { Task { await importCSV() } }.testID("import-csv")
+                    Button("Import a Hush backup…") { importBackup() }.testID("import-backup")
+                    Button("Export an encrypted backup…") { transfer = .export }.testID("export-backup")
+                } label: { Label("More", systemImage: "ellipsis.circle") }
+                .testID("logins-more")
+            }
+        }
+        .sheet(item: $form) { mode in
+            LoginFormView(model: model, mode: mode) { id in if let id { selected = id } }
+        }
+        .sheet(item: $transfer) { t in
+            switch t {
+            case .export: ExportSheet(model: model)
+            case .importBackup(let url): ImportBackupSheet(model: model, url: url)
+            }
+        }
+        .alert("Imported \(csvImported?.count ?? 0) logins", isPresented: Binding(get: { csvImported != nil }, set: { if !$0 { csvImported = nil } })) {
+            Button("Move the CSV to the Trash") {
+                if let u = csvImported?.url { try? FileManager.default.trashItem(at: u, resultingItemURL: nil) }
+                csvImported = nil
+            }.testID("csv-trash")
+            Button("Keep it", role: .cancel) { csvImported = nil }.testID("csv-keep")
+        } message: {
+            Text("The CSV holds every password in plain text. Delete it now unless you need it.")
+        }
+    }
+
+    private func importCSV() async {
+        guard let url = Files.open(message: "Choose the CSV exported from Apple Passwords", types: [.commaSeparatedText, .plainText]),
+              let data = await model.attempt({ try Data(contentsOf: url) }),
+              let n = await model.attempt({ try await model.client.importCSV(data) }) else { return }
+        await model.refresh()
+        csvImported = (n, url)
+    }
+
+    private func importBackup() {
+        guard let url = Files.open(message: "Choose a Hush backup (.hush)") else { return }
+        transfer = .importBackup(url)
+    }
+}
+
+// MARK: detail
+
+struct LoginDetail: View {
+    let id: String
+    @ObservedObject var model: AppModel
+    var edit: () -> Void
+    var deleted: () -> Void
+    @State private var entry: VaultEntry?
+    @State private var reveal = false
+    @State private var confirmDelete = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let e = entry {
+                Form {
+                    Section {
+                        LabeledContent("Website") {
+                            HStack {
+                                Text(e.url.isEmpty ? "—" : e.url).textSelection(.enabled)
+                                if let u = URL(string: e.url.contains("://") ? e.url : "https://" + e.url), !e.url.isEmpty {
+                                    Button { NSWorkspace.shared.open(u) } label: { Image(systemName: "arrow.up.right.square") }
+                                        .buttonStyle(.borderless).accessibilityLabel("Open website").testID("login-open")
+                                }
+                            }
+                        }
+                        LabeledContent("Username") {
+                            HStack {
+                                Text(e.username.isEmpty ? "—" : e.username).textSelection(.enabled)
+                                Button { copyPlain(e.username) } label: { Image(systemName: "doc.on.doc") }
+                                    .buttonStyle(.borderless).accessibilityLabel("Copy username").testID("login-copy-user")
+                            }
+                        }
+                        LabeledContent("Password") {
+                            HStack {
+                                if reveal {
+                                    Text(e.password).font(.system(.body, design: .monospaced)).textSelection(.enabled).testID("login-password-revealed")
+                                } else {
+                                    // Masked: the accessibility value must not carry the password.
+                                    Text(Display.mask(max(8, min(e.password.count, 24))))
+                                        .accessibilityLabel("Password, hidden").testID("login-password-masked")
+                                }
+                                Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
+                                    .buttonStyle(.borderless).accessibilityLabel(reveal ? "Hide password" : "Show password").testID("login-reveal")
+                                Button { Paster.copySecret(e.password); model.show("Password copied; it clears in 30 seconds") } label: { Image(systemName: "doc.on.doc") }
+                                    .buttonStyle(.borderless).accessibilityLabel("Copy password").testID("login-copy-password")
+                            }
+                        }
+                    }
+                    if !e.notes.isEmpty {
+                        Section("Notes") { Text(e.notes).textSelection(.enabled) }
+                    }
+                }
+                .formStyle(.grouped)
+                .navigationSubtitle(e.title)
+                HStack {
+                    Button("Edit") { edit() }.testID("login-edit")
+                    Button("Delete…", role: .destructive) { confirmDelete = true }.testID("login-delete")
+                    Spacer()
+                }
+                .padding(14)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: id) { reveal = false; entry = try? await model.client.vaultGet(query: id) }
+        .onChange(of: model.logins) { Task { entry = try? await model.client.vaultGet(query: id) } }
+        .onDisappear { entry = nil; reveal = false }   // let go of the secret as soon as the pane is gone
+        .alert("Delete “\(entry?.title ?? "this login")”?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    if await model.attempt({ try await model.client.vaultRemove(query: id) }) != nil {
+                        await model.refresh(); model.show("Deleted"); deleted()
+                    }
+                }
+            }.testID("login-delete-confirm")
+            Button("Cancel", role: .cancel) {}.testID("login-delete-cancel")
+        } message: {
+            Text("It is removed from all your devices. A backup you made earlier still has it.")
+        }
+    }
+
+    private func copyPlain(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
+        model.show("Copied")
+    }
+}
+
+// MARK: add / edit
+
+struct LoginFormView: View {
+    @ObservedObject var model: AppModel
+    let mode: LoginForm.Mode
+    var done: (String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var input = EntryInput()
+    @State private var showPassword = false
+    @State private var loaded = false
+    @State private var saving = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(mode.isAdd ? "Add a login" : "Edit login").font(.title2.weight(.semibold))
+            Form {
+                TextField("Title", text: $input.title).testID("form-title")
+                TextField("Website", text: $input.url).testID("form-url")
+                TextField("Username", text: $input.username).testID("form-username")
+                HStack {
+                    if showPassword { TextField("Password", text: $input.password).testID("form-password") }
+                    else { SecureField("Password", text: $input.password).testID("form-password") }
+                    Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye") }
+                        .buttonStyle(.plain).accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                    Button("Generate") { input.password = PasswordGenerator.generate(); showPassword = true }
+                        .buttonStyle(.bordered).testID("form-generate")
+                }
+                TextField("Notes", text: $input.notes, axis: .vertical).lineLimit(2...5).testID("form-notes")
+            }
+            .formStyle(.columns)
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).testID("form-cancel")
+                Spacer()
+                Button("Save") { Task { await save() } }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    .disabled(!input.isSavable || saving).testID("form-save")
+            }
+        }
+        .padding(22).frame(width: 460)
+        .task {
+            guard !loaded else { return }
+            loaded = true
+            if case .edit(let id) = mode, let e = try? await model.client.vaultGet(query: id) { input = EntryInput(e) }
+        }
+    }
+
+    private func save() async {
+        saving = true
+        defer { saving = false }
+        let id: String?
+        switch mode {
+        case .add: id = await model.attempt { try await model.client.vaultAdd(input) }
+        case .edit(let existing): id = await model.attempt { try await model.client.vaultUpdate(query: existing, input) }
+        }
+        guard let id else { return }
+        await model.refresh()
+        model.show(mode.isAdd ? "Login added" : "Login saved")
+        done(id)
+        dismiss()
+    }
+}
+
+enum LoginForm {
+    enum Mode: Identifiable {
+        case add, edit(id: String)
+        var id: String { switch self { case .add: "add"; case .edit(let i): "edit-\(i)" } }
+        var isAdd: Bool { if case .add = self { true } else { false } }
+    }
+}
+
+// MARK: backup
+
+struct ExportSheet: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var a = ""
+    @State private var b = ""
+    @State private var busy = false
+
+    private var problem: PassphraseCheck.Problem? { PassphraseCheck.validate(a, b) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Export an encrypted backup").font(.title2.weight(.semibold))
+            Text("The file holds every login, encrypted with this passphrase. Together with your 24 recovery words it restores everything if you lose every device. Nobody can recover the passphrase for you.")
+                .foregroundStyle(.secondary)
+            SecureField("Passphrase", text: $a).textFieldStyle(.roundedBorder).testID("export-pass1")
+            SecureField("Repeat passphrase", text: $b).textFieldStyle(.roundedBorder).testID("export-pass2")
+            if let p = problem, !a.isEmpty || !b.isEmpty {
+                Text(PassphraseCheck.message(p)).font(.callout).foregroundStyle(.red).testID("export-problem")
+            }
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).testID("export-cancel")
+                Spacer()
+                Button("Choose where to save…") { Task { await export() } }
+                    .buttonStyle(.borderedProminent).disabled(problem != nil || busy).testID("export-go")
+            }
+        }
+        .padding(22).frame(width: 460)
+    }
+
+    private func export() async {
+        busy = true
+        defer { busy = false }
+        guard let url = Files.save(suggested: "Hush backup.hush", message: "Save the encrypted backup"),
+              let data = await model.attempt({ try await model.client.exportEncrypted(passphrase: a) }) else { return }
+        if await model.attempt({ try Files.writePrivate(data, to: url) }) != nil {
+            model.show("Saved \(url.lastPathComponent)")
+            dismiss()
+        }
+    }
+}
+
+struct ImportBackupSheet: View {
+    @ObservedObject var model: AppModel
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+    @State private var pass = ""
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Import a backup").font(.title2.weight(.semibold))
+            Text("Enter the passphrase you chose when you made “\(url.lastPathComponent)”. Logins already in Hush are kept; the backup's logins are added.")
+                .foregroundStyle(.secondary)
+            SecureField("Passphrase", text: $pass).textFieldStyle(.roundedBorder).testID("import-pass")
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).testID("import-cancel")
+                Spacer()
+                Button("Import") { Task { await run() } }
+                    .buttonStyle(.borderedProminent).disabled(pass.isEmpty || busy).keyboardShortcut(.defaultAction).testID("import-go")
+            }
+        }
+        .padding(22).frame(width: 460)
+    }
+
+    private func run() async {
+        busy = true
+        defer { busy = false }
+        guard let data = await model.attempt({ try Data(contentsOf: url) }),
+              let n = await model.attempt({ try await model.client.importEncrypted(data, passphrase: pass) }) else { return }
+        await model.refresh()
+        model.show("Imported \(n) logins")
+        dismiss()
+    }
+}

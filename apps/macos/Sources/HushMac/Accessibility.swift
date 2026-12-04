@@ -37,7 +37,8 @@ enum AX {
     private static func value<T>(_ v: CFTypeRef?, _ type: AXValueType, as: T.Type, zero: T) -> T? {
         guard let v = v, CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
         var out = zero
-        return AXValueGetValue(v as! AXValue, type, &out) ? out : nil
+        let ok = withUnsafeMutablePointer(to: &out) { AXValueGetValue(v as! AXValue, type, $0) }
+        return ok ? out : nil
     }
 
     static func frame(of el: AXUIElement) -> CGRect? {
