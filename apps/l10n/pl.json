@@ -422,5 +422,6 @@
       }
     }
   },
-  "menu.edit": "Edycja"
+  "menu.edit": "Edycja",
+  "Allow Hush in System Settings > Privacy & Security > Device Control and Data Access to paste and type": "Zezwól na Hush w Ustawieniach systemowych > Prywatność i ochrona > Sterowanie urządzeniami i dostęp do danych, by wklejać i wpisywać"
 }

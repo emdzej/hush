@@ -241,6 +241,16 @@
         }
       }
     },
+    "Allow Hush in System Settings > Privacy & Security > Device Control and Data Access to paste and type": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zezwól na Hush w Ustawieniach systemowych > Prywatność i ochrona > Sterowanie urządzeniami i dostęp do danych, by wklejać i wpisywać"
+          }
+        }
+      }
+    },
     "Allowed": {
       "localizations": {
         "pl": {
