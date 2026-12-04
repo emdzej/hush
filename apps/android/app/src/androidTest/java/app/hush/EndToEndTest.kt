@@ -56,6 +56,7 @@ class EndToEndTest {
         // HOST: approved. The tab bar appears once the device is a member.
         waitText("Clips", 180_000, substring = false)
         waitTag("clipList")
+        hideKeyboard()
 
         // Keys are wrapped by the Android Keystore: the db key is 32 bytes, so its blob must be 12 (iv) + 32 + 16 (tag) = 60.
         val keys = File(inst.targetContext.filesDir, "hush/keys")
@@ -71,9 +72,12 @@ class EndToEndTest {
 
         // Tapping the image clip fetches it lazily and verifies its hash; it then renders inline.
         rule.onNodeWithText("pixel.png", substring = true).performClick()
+        // Non-text clips open the system share sheet once the content is fetched: wait for it to cover
+        // the app, then close it (the activity is stopped while it is up, so Compose cannot be queried).
+        check(device.wait(androidx.test.uiautomator.Until.gone(androidx.test.uiautomator.By.pkg("app.hush")), 60_000)) { "share sheet never opened (fetch failed?)" }
+        device.pressBack()
+        check(device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg("app.hush")), 30_000)) { "app did not come back" }
         rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage").fetchSemanticsNodes().isNotEmpty() }
-        device.pressBack()  // dismiss the share sheet that opens for non-text clips
-        rule.waitForIdle()
         shot("04-image-fetched")
 
         // Tapping the text clip puts it on the clipboard.
@@ -123,6 +127,16 @@ class EndToEndTest {
         shot("09-clips-dark")
         device.executeShellCommand("cmd uimode night no")
         Log.i("HushTest", "HUSH_TEST_DONE")
+    }
+
+    private fun hideKeyboard() {
+        var shown = false
+        inst.runOnMainSync {
+            val v = rule.activity.window.decorView
+            shown = androidx.core.view.ViewCompat.getRootWindowInsets(v)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        }
+        if (shown) device.pressBack()
+        rule.waitForIdle()
     }
 
     private fun clipboardText(): String? {
