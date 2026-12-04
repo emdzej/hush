@@ -43,14 +43,18 @@ fun ClipsScreen(model: AppModel, snap: Snapshot) {
             }
             items(snap.clips, key = { it.id }) { c ->
                 ClipRow(c, model, Modifier.clickable {
+                    // Text goes to the clipboard; anything else is fetched and shown here, and can then be shared.
+                    scope.launch { model.copy(c) }
+                }, onPin = { model.pin(c) }, onShare = {
                     scope.launch {
                         model.copy(c)?.let { f ->
                             val uri = FileProvider.getUriForFile(ctx, "app.hush.files", f)
-                            val send = Intent(Intent.ACTION_SEND).setType(c.mime).putExtra(Intent.EXTRA_STREAM, uri).apply { clipData = android.content.ClipData.newRawUri("", uri) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            val send = Intent(Intent.ACTION_SEND).setType(c.mime).putExtra(Intent.EXTRA_STREAM, uri)
+                                .apply { clipData = android.content.ClipData.newRawUri("", uri) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             ctx.startActivity(Intent.createChooser(send, null))
                         }
                     }
-                }, onPin = { model.pin(c) })
+                })
                 HorizontalDivider()
             }
         }
@@ -58,7 +62,7 @@ fun ClipsScreen(model: AppModel, snap: Snapshot) {
 }
 
 @Composable
-private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () -> Unit) {
+private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () -> Unit, onShare: () -> Unit) {
     var image by remember(c.id, c.cached) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(c.id, c.cached) {
         if (c.mime.startsWith("image/")) {
@@ -80,6 +84,7 @@ private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () 
             IconButton(onClick = onPin, Modifier.size(28.dp)) {
                 Icon(if (c.pinned) Icons.Default.PushPin else Icons.Outlined.PushPin, if (c.pinned) "Unpin" else "Pin", tint = MaterialTheme.colorScheme.primary)
             }
+            if (!c.mime.startsWith("text/") && c.cached) IconButton(onClick = onShare, Modifier.size(28.dp).testTag("shareClip")) { Icon(Icons.Default.Share, "Share") }
             if (!c.cached) Badge(if (c.online) "on demand" else "offline", c.online)
         }
     }

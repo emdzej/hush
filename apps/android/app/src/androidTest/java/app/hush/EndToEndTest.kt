@@ -70,18 +70,8 @@ class EndToEndTest {
         shot("03-clips")
         rule.onAllNodesWithTag("clipImage").assertCountEquals(0)
 
-        // Tapping the image clip fetches it lazily and verifies its hash; it then renders inline.
+        // Tapping the image clip fetches it lazily (verified against its hash) and it then renders inline.
         rule.onNodeWithText("pixel.png", substring = true).performClick()
-        // Non-text clips open the system share sheet once the content is fetched: wait for it to cover
-        // the app, then close it (the activity is stopped while it is up, so Compose cannot be queried).
-        check(device.wait(androidx.test.uiautomator.Until.gone(androidx.test.uiautomator.By.pkg("app.hush")), 60_000)) { "share sheet never opened (fetch failed?)" }
-        // The sheet may need more than one Back (a first one can only collapse it).
-        var back = false
-        for (i in 1..4) {
-            device.pressBack()
-            if (device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg("app.hush")), 8_000)) { back = true; break }
-        }
-        check(back) { "app did not come back after closing the share sheet" }
         rule.waitUntil(60_000) { rule.onAllNodesWithTag("clipImage").fetchSemanticsNodes().isNotEmpty() }
         shot("04-image-fetched")
 
