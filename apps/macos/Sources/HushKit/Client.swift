@@ -103,9 +103,10 @@ public struct HushClient {
     // MARK: identity and devices
 
     /// Create a new identity. Returns the 24-word recovery phrase: show it once and let it go.
-    public func initIdentity() async throws -> String { try await call("init", as: InitResult.self).phrase }
+    public func initIdentity(name: String = "") async throws -> String { try await call("init", ["name": name], as: InitResult.self).phrase }
+    public func renameIdentity(_ name: String) async throws { _ = try await call("set_identity_name", ["name": name], as: Empty.self) }
     /// Rebuild the identity from its recovery phrase on a fresh device.
-    public func restore(phrase: String) async throws { _ = try await call("restore", ["phrase": phrase], as: Empty.self) }
+    public func restore(phrase: String, name: String = "") async throws { _ = try await call("restore", ["phrase": phrase, "name": name], as: Empty.self) }
     public func discovered() async throws -> [DiscoveredDevice] { try await call("discovered") }
     /// Ask a device (address, or name/key prefix from `discovered`) to let this one join. Returns the code to compare.
     public func join(target: String) async throws -> String { try await call("join", ["target": target], as: JoinResult.self, timeout: 40).code }

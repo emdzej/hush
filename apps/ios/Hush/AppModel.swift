@@ -169,13 +169,14 @@ final class AppModel: ObservableObject {
 
     // MARK: identity and joining
 
-    func createIdentity() async {
-        await attempt { recoveryPhrase = try await engine { try $0.`init`() } }
+    /// `name` is what devices joining this identity see ("Michał", "Family").
+    func createIdentity(name: String) async {
+        await attempt { recoveryPhrase = try await engine { try $0.initNamed(name: name) } }
         await refresh()
     }
 
-    func restore(phrase: String) async {
-        await attempt { try await engine { try $0.restore(phrase: phrase) } }
+    func restore(phrase: String, name: String) async {
+        await attempt { try await engine { try $0.restoreNamed(phrase: phrase, name: name) } }
         await refresh()
     }
 
