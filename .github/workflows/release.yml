@@ -40,9 +40,21 @@ jobs:
           d=hush-linux-x86_64
           mkdir -p "$d"
           cp target/release/hushd target/release/hush apps/linux/target/release/hush-gtk "$d/"
-          cp assets/brand/icon-1024.png "$d/hush.png"
+          mkdir -p "$d/icons" && cp -R apps/linux/data/icons/hicolor "$d/icons/"
+          cp scripts/install/linux.sh "$d/install.sh"
           cp apps/linux/README.md "$d/README.md"
           tar czf "$d.tar.gz" "$d"
+      - name: Install script
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          tar xzf hush-linux-x86_64.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/hush-linux-x86_64/install.sh"
+          "$HOME/.local/bin/hush" --version
+          test -f "$HOME/.local/share/applications/app.hush.linux.desktop"
+          test -f "$HOME/.config/autostart/app.hush.linux.desktop"
+          ls "$HOME/.local/share/icons/hicolor/scalable/apps/app.hush.linux.svg"
+          "$RUNNER_TEMP/hush-linux-x86_64/install.sh" --uninstall
+          test ! -e "$HOME/.local/bin/hushd"
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: "hush-linux-x86_64.tar.gz", if-no-files-found: error }
 
@@ -69,7 +81,19 @@ jobs:
           New-Item -ItemType Directory -Force $d | Out-Null
           Copy-Item target/release/hushd.exe, target/release/hush.exe, apps/windows/target/release/hush-win.exe $d
           Copy-Item apps/windows/README.md "$d/README.md"
+          Copy-Item scripts/install/windows.ps1 "$d/install.ps1"
           Compress-Archive -Path $d -DestinationPath "$d.zip"
+      - name: Install script
+        shell: pwsh
+        run: |
+          Expand-Archive hush-windows-x86_64.zip -DestinationPath "$env:RUNNER_TEMP\pkg"
+          & "$env:RUNNER_TEMP\pkg\hush-windows-x86_64\install.ps1" -NoAutostart
+          $dest = Join-Path $env:LOCALAPPDATA "Programs\Hush"
+          & "$dest\hush.exe" --version
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath("Programs")) "Hush.lnk"))) { throw "no shortcut" }
+          if (-not ([Environment]::GetEnvironmentVariable("Path", "User") -split ";" -contains $dest)) { throw "not on PATH" }
+          & "$env:RUNNER_TEMP\pkg\hush-windows-x86_64\install.ps1" -Uninstall
+          if (Test-Path $dest) { throw "not removed" }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "hush-windows-x86_64.zip", if-no-files-found: error }
 
@@ -114,9 +138,21 @@ jobs:
         run: UNSIGNED=1 apps/macos/build-app.sh
       - name: Package
         run: |
-          ditto -c -k --keepParent apps/macos/build/Hush.app hush-macos-unsigned.zip
+          d=hush-macos-unsigned
+          mkdir -p "$d" && ditto apps/macos/build/Hush.app "$d/Hush.app" && cp scripts/install/macos.sh "$d/install.sh"
+          ditto -c -k --keepParent "$d" "$d.zip"
           d=hush-cli-macos-arm64
-          mkdir -p "$d" && cp target/release/hushd target/release/hush "$d/" && tar czf "$d.tar.gz" "$d"
+          mkdir -p "$d" && cp target/release/hushd target/release/hush "$d/" && cp scripts/install/macos.sh "$d/install.sh"
+          tar czf "$d.tar.gz" "$d"
+      - name: Install script
+        run: |
+          export APPS="$RUNNER_TEMP/Apps" BIN="$RUNNER_TEMP/bin" && mkdir -p "$APPS" "$BIN"
+          ditto -x -k hush-macos-unsigned.zip "$RUNNER_TEMP/pkg"
+          "$RUNNER_TEMP/pkg/hush-macos-unsigned/install.sh"
+          "$BIN/hush" --version
+          codesign --verify --deep "$APPS/Hush.app"
+          "$RUNNER_TEMP/pkg/hush-macos-unsigned/install.sh" --uninstall
+          test ! -e "$APPS/Hush.app" && test ! -e "$BIN/hush"
       - uses: actions/upload-artifact@v4
         with:
           name: macos
