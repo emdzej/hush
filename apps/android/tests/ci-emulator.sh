@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# CI only. Runs on a GitHub runner with an emulator already booted (reactivecircus/android-emulator-runner).
+# Starts a real hushd on loopback-reachable 0.0.0.0:4433 (the emulator sees the host as 10.0.2.2), seeds it,
+# runs the instrumented test, approves the join when the code the app shows matches `hush pending`, then
+# checks what the phone created arrived on the host. Refuses to run outside CI.
+set -euo pipefail
+[[ "${CI:-}" == "true" ]] || { echo "refusing to run outside CI"; exit 2; }
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+OUT="$ROOT/apps/android/build/e2e"; mkdir -p "$OUT"
+export HUSH_HOME="$OUT/host"; mkdir -p "$HUSH_HOME"
+HUSHD="$ROOT/target/release/hushd"; HUSH="$ROOT/target/release/hush"
+PIDS=()
+cleanup() { for p in "${PIDS[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null || true; done; }
+trap cleanup EXIT
+
+"$HUSHD" --data-dir "$HUSH_HOME" --name "CI host" --listen 0.0.0.0:4433 --no-mdns --no-clipboard --keystore file >"$OUT/hushd.log" 2>&1 &
+PIDS+=($!)
+for i in $(seq 1 30); do "$HUSH" status >/dev/null 2>&1 && break; sleep 1; done
+"$HUSH" init > "$OUT/init.txt"
+printf 'Title,URL,Username,Password,Notes,OTPAuth\nExample Mail,https://mail.example.org,demo@example.org,demo-pass-1,,\n' > "$OUT/seed.csv"
+"$HUSH" vault import "$OUT/seed.csv"; rm -f "$OUT/seed.csv"
+python3 - "$OUT/pixel.png" <<'PY'
+import struct, sys, zlib
+w = h = 96
+raw = b"".join(b"\x00" + b"".join(bytes((x * 255 // w, y * 255 // h, 160)) for x in range(w)) for y in range(h))
+def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+PY
+
+adb logcat -c
+adb shell pm list packages | grep -q app.hush
+(adb shell am instrument -w -e class app.hush.EndToEndTest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument.txt" 2>&1; echo done >"$OUT/instrument.done") &
+PIDS+=($!)
+
+# Wait for the code the app shows, compare it with what the host sees, then approve.
+code=""
+for i in $(seq 1 240); do
+  code=$(adb logcat -d -s HushTest:I | sed -n 's/.*HUSH_JOIN_CODE=//p' | tail -1 | tr -d '\r')
+  [[ -n "$code" ]] && break; [[ -f "$OUT/instrument.done" ]] && break; sleep 1
+done
+[[ -n "$code" ]] || { echo "the app never showed a join code"; cat "$OUT/instrument.txt"; exit 1; }
+for i in $(seq 1 60); do "$HUSH" pending 2>/dev/null | grep -q "${code// /}\|$code" && break; sleep 1; done
+"$HUSH" pending | tee "$OUT/pending.txt"
+digits() { tr -dc '0-9' <<<"$1"; }
+host_code=$("$HUSH" pending | grep -oE '[0-9]{3} ?[0-9]{3}' | head -1)
+[[ "$(digits "$host_code")" == "$(digits "$code")" ]] || { echo "CODE MISMATCH: phone=$code host=$host_code"; exit 1; }
+"$HUSH" approve "$host_code"
+echo "approved after matching codes: $code"
+
+# Give the phone a moment to connect, then announce clips from the host.
+sleep 8
+"$HUSH" send "hello from host"
+"$HUSH" send --file "$OUT/pixel.png"
+
+for i in $(seq 1 300); do [[ -f "$OUT/instrument.done" ]] && break; sleep 2; done
+cat "$OUT/instrument.txt"
+mkdir -p "$OUT/screens"; adb pull /sdcard/Android/data/app.hush/files/screens/. "$OUT/screens/" || true
+adb logcat -d > "$OUT/logcat.txt" || true
+grep -q "OK (1 test)" "$OUT/instrument.txt" || { echo "INSTRUMENTED TEST FAILED"; exit 1; }
+
+# The password the phone created must have reached the host.
+"$HUSH" vault list | tee "$OUT/host-vault.txt"
+grep -q "Phone Made" "$OUT/host-vault.txt" || { echo "phone-made entry did not sync to host"; exit 1; }
+echo "E2E OK"
