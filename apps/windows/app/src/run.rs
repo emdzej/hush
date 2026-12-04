@@ -199,8 +199,9 @@ pub fn main() {
     // Debug aid: open a picker without a hotkey, hold it, quit.
     if let Some(which) = args.show.clone() {
         let hold = args.hold_secs;
+        let sh = shared.clone();
         std::thread::spawn(move || {
-            wait_ready(&shared_hwnd());
+            wait_ready(&sh);
             std::thread::sleep(Duration::from_millis(400));
             app::on_ui(move |c| c.present(if which == "passwords" { hush_win_core::keys::Mode::Passwords } else { hush_win_core::keys::Mode::Clips }));
             std::thread::sleep(Duration::from_secs(hold));
@@ -212,8 +213,10 @@ pub fn main() {
 
     if args.uitest {
         let out = args.out.clone().unwrap_or_else(|| std::path::PathBuf::from("uitest-out"));
+        // The controller lives in a UI-thread thread_local; hand this thread its own Arc.
+        let sh = shared.clone();
         std::thread::spawn(move || {
-            wait_ready(&shared_hwnd());
+            wait_ready(&sh);
             let code = uitest::run(out);
             std::process::exit(code);
         });
@@ -230,10 +233,6 @@ pub fn main() {
 
     slint::run_event_loop_until_quit().expect("event loop");
     drop(rt);
-}
-
-fn shared_hwnd() -> Arc<app::Shared> {
-    app::with(|c| c.shared.clone()).expect("controller")
 }
 
 pub fn wait_ready(shared: &Arc<app::Shared>) {
