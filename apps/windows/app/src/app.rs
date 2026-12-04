@@ -209,6 +209,7 @@ impl Controller {
         }
         self.picker.window().request_redraw();
         self.input.set_hook(true);
+        crate::input::install_thread_hook(); // for keys that go to our own windows (see input.rs)
         self.shared.visible.store(true, Ordering::SeqCst);
         self.shared.opened.fetch_add(1, Ordering::SeqCst);
         self.shared.mode_is_passwords.store(mode == Mode::Passwords, Ordering::SeqCst);
@@ -225,6 +226,7 @@ impl Controller {
     pub fn hide(&mut self) {
         let hwnd = self.hwnd();
         self.input.set_hook(false);
+        crate::input::uninstall_thread_hook();
         self.shared.visible.store(false, Ordering::SeqCst);
         if !hwnd.is_null() {
             unsafe { ShowWindow(hwnd, SW_HIDE) };
