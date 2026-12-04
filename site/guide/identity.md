@@ -1,6 +1,6 @@
 # Identity and devices
 
-An **identity** is created on your first device. It is a root key derived from a 24-word **recovery key**, shown once. Every device has its own key and a certificate signed by the identity.
+An **identity** is created on your first device. It is a root key derived from a 24-word **recovery key**. It is shown when the identity is created, and you can show or export it again on any of your devices (`hush recovery-phrase`, or Settings in the apps). Every device has its own key and a certificate signed by the identity.
 
 ## Adding a device
 
