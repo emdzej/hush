@@ -86,3 +86,19 @@ html:not(.dark) .VPHome .VPHero .VPButton.brand { background: var(--hush-amber);
 .VPHome .vp-doc { max-width: 1152px; margin: 0 auto; padding: 24px 24px 64px; }
 .VPHome .vp-doc h2 { border-top: 0; margin-top: 40px; letter-spacing: -0.01em; }
 .VPNavBarTitle .logo { height: 28px; }
+
+/* Space between the hero and the feature cards. */
+.VPHome .VPFeatures { padding-top: 32px; }
+
+/* Light mode: nav stays on the light page; the dark hero becomes a contained rounded panel
+   so the nav text and logo remain readable and the artwork does not bleed into white. */
+html:not(.dark) .VPHome .VPHero.VPHomeHero {
+  margin: calc(var(--vp-nav-height) + 12px) 24px 0;
+  padding-top: 56px;
+  border-radius: 24px;
+  overflow: hidden;
+}
+@media (min-width: 1440px) {
+  html:not(.dark) .VPHome .VPHero.VPHomeHero { margin-left: auto; margin-right: auto; max-width: 1360px; }
+}
+html:not(.dark) .VPHome .vp-doc h2 { color: #1b1f5e; }

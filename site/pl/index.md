@@ -12,17 +12,13 @@ hero:
       text: GitHub
       link: https://github.com/emdzej/hush
 features:
-  - icon: 📋
-    title: Schowek wszędzie
+  - title: Schowek wszędzie
     details: "Skopiuj na jednym urządzeniu, wklej na drugim. Skrót wkleja ostatni element albo otwiera listę z ostatnich 24 godzin: tekst, obrazy i pliki."
-  - icon: 🔑
-    title: Hasła na lata
+  - title: Hasła na lata
     details: "Zaszyfrowany sejf replikowany między Twoimi urządzeniami, z wyborem danych logowania pod skrótem. Import z aplikacji Hasła Apple."
-  - icon: 🛰️
-    title: Zero infrastruktury
+  - title: Zero infrastruktury
     details: "Urządzenia znajdują się w sieci lokalnej lub tailnecie i synchronizują się z szyfrowaniem end-to-end. Nic nie trafia do chmury."
-  - icon: 🔐
-    title: Twoje klucze, magazyn systemu
+  - title: Twoje klucze, magazyn systemu
     details: "Klucze są w Pęku kluczy, Windows Hello, Secret Service albo Android Keystore. Jedyną kopią zapasową jest 24-wyrazowy klucz odzyskiwania."
 ---
 

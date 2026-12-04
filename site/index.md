@@ -12,17 +12,13 @@ hero:
       text: GitHub
       link: https://github.com/emdzej/hush
 features:
-  - icon: 📋
-    title: Clipboard, everywhere
+  - title: Clipboard, everywhere
     details: "Copy on one device, paste on another. A hotkey pastes the latest item or opens a picker of the last 24 hours: text, images and files."
-  - icon: 🔑
-    title: Passwords, long term
+  - title: Passwords, long term
     details: "An encrypted vault replicated across your devices, with a credentials picker on a hotkey. Import from Apple Passwords."
-  - icon: 🛰️
-    title: No infrastructure
+  - title: No infrastructure
     details: "Devices find each other on your LAN or tailnet and sync end-to-end encrypted. Nothing is uploaded anywhere."
-  - icon: 🔐
-    title: Your keys, your OS store
+  - title: Your keys, your OS store
     details: "Keys live in Keychain, Windows Hello, Secret Service or Android Keystore. A 24-word recovery key is the only backup."
 ---
 
