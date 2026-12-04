@@ -380,6 +380,7 @@ fn reveal(state: &Rc<RefCell<State>>, list: &gtk::ListBox, sel: usize, backend: 
 fn configure_placement(window: &gtk::Window, anchor: Option<Anchor>) {
     use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
     if !layer_shell_available() {
+        place_x11_later(window, anchor);
         return;
     }
     window.init_layer_shell();
@@ -404,7 +405,9 @@ fn configure_placement(window: &gtk::Window, anchor: Option<Anchor>) {
 }
 
 #[cfg(not(feature = "layer-shell"))]
-fn configure_placement(_window: &gtk::Window, _anchor: Option<Anchor>) {}
+fn configure_placement(window: &gtk::Window, anchor: Option<Anchor>) {
+    place_x11_later(window, anchor);
+}
 
 pub fn monitor_size() -> (i32, i32) {
     gdk::Display::default()
@@ -412,4 +415,71 @@ pub fn monitor_size() -> (i32, i32) {
         .and_then(|m| m.downcast::<gdk::Monitor>().ok())
         .map(|m| (m.geometry().width(), m.geometry().height()))
         .unwrap_or((1920, 1080))
+}
+
+
+fn is_x11_display() -> bool {
+    gdk::Display::default().map(|d| d.type_().name().contains("X11")).unwrap_or(false)
+}
+
+/// Where to put a popup on X11: the anchor if given (flipped above the line near the bottom
+/// edge, clamped to the screen), otherwise just below the pointer, otherwise nothing (the window
+/// manager decides). Pure so it can be tested.
+pub fn x11_position(anchor: Option<Anchor>, pointer: Option<(i32, i32)>, screen: (i32, i32)) -> Option<(i32, i32)> {
+    let a = anchor.or_else(|| pointer.map(|(x, y)| Anchor { x, y: y + 12, line_h: 12 }))?;
+    let x = a.x.clamp(0, (screen.0 - WIDTH).max(0));
+    let y = if a.y + HEIGHT > screen.1 { (a.y - a.line_h - HEIGHT).max(0) } else { a.y };
+    Some((x, y))
+}
+
+/// X11 gives clients control over their own position only through explicit requests, so move the
+/// window once it is mapped.
+fn place_x11_later(window: &gtk::Window, anchor: Option<Anchor>) {
+    if !is_x11_display() {
+        return;
+    }
+    window.connect_map(move |w| {
+        use gdk4_x11::X11Surface;
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt};
+        let Some(surface) = w.surface().and_then(|s| s.downcast::<X11Surface>().ok()) else { return };
+        let Ok((conn, screen_num)) = x11rb::connect(None) else { return };
+        let root = conn.setup().roots[screen_num].root;
+        let size = (conn.setup().roots[screen_num].width_in_pixels as i32, conn.setup().roots[screen_num].height_in_pixels as i32);
+        let pointer = conn.query_pointer(root).ok().and_then(|c| c.reply().ok()).map(|p| (p.root_x as i32, p.root_y as i32));
+        if let Some((x, y)) = x11_position(anchor, pointer, size) {
+            let _ = conn.configure_window(surface.xid() as u32, &ConfigureWindowAux::new().x(x).y(y));
+            let _ = conn.flush();
+        }
+    });
+}
+
+/// Root-window position of a mapped X11 window (for tests).
+pub fn x11_root_position(window: &gtk::Window) -> Option<(i32, i32)> {
+    use gdk4_x11::X11Surface;
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::ConnectionExt;
+    let surface = window.surface()?.downcast::<X11Surface>().ok()?;
+    let (conn, n) = x11rb::connect(None).ok()?;
+    let root = conn.setup().roots[n].root;
+    let t = conn.translate_coordinates(surface.xid() as u32, root, 0, 0).ok()?.reply().ok()?;
+    Some((t.dst_x as i32, t.dst_y as i32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn x11_positions() {
+        let a = Anchor { x: 300, y: 200, line_h: 18 };
+        assert_eq!(x11_position(Some(a), None, (1920, 1080)), Some((300, 200)));
+        // Too close to the right edge: clamp.
+        assert_eq!(x11_position(Some(Anchor { x: 1900, ..a }), None, (1920, 1080)), Some((1920 - WIDTH, 200)));
+        // No room below: flip above the caret line.
+        assert_eq!(x11_position(Some(Anchor { y: 1000, ..a }), None, (1920, 1080)), Some((300, 1000 - 18 - HEIGHT)));
+        // No anchor: just under the pointer; nothing at all if even that is unknown.
+        assert_eq!(x11_position(None, Some((50, 60)), (1920, 1080)), Some((50, 72)));
+        assert_eq!(x11_position(None, None, (1920, 1080)), None);
+    }
 }
