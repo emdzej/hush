@@ -46,7 +46,7 @@ fun ClipsScreen(model: AppModel, snap: Snapshot) {
                     scope.launch {
                         model.copy(c)?.let { f ->
                             val uri = FileProvider.getUriForFile(ctx, "app.hush.files", f)
-                            val send = Intent(Intent.ACTION_SEND).setType(c.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            val send = Intent(Intent.ACTION_SEND).setType(c.mime).putExtra(Intent.EXTRA_STREAM, uri).apply { clipData = android.content.ClipData.newRawUri("", uri) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             ctx.startActivity(Intent.createChooser(send, null))
                         }
                     }
