@@ -50,7 +50,16 @@ pub fn clip_matches(c: &Clip, query: &str) -> bool {
 /// contain it come first and, if any do, only those are listed until the chip is dropped.
 pub fn entry_matches_context(e: &EntrySummary, ctx: &str) -> bool {
     let c = ctx.trim().to_lowercase();
-    !c.is_empty() && (e.title.to_lowercase().contains(&c) || e.url.to_lowercase().contains(&c))
+    if c.is_empty() {
+        return false;
+    }
+    let title = e.title.trim().to_lowercase();
+    let host = host_of(&e.url).to_lowercase();
+    // "github.com" -> "github"; the label before the public suffix is what window titles carry.
+    let label = host.rsplit('.').nth(1).unwrap_or(&host).to_string();
+    (!title.is_empty() && (c.contains(&title) || title.contains(&c)))
+        || (!host.is_empty() && (c.contains(&host) || host.contains(&c)))
+        || (label.len() >= 3 && c.contains(&label))
 }
 
 pub fn entry_matches(e: &EntrySummary, query: &str) -> bool {
@@ -117,6 +126,16 @@ mod tests {
         assert_eq!(filter_entries(&all, "", None).len(), 2);
         assert_eq!(filter_entries(&all, "", Some("nothing-matches")).len(), 2, "no hit: show everything");
         assert_eq!(filter_entries(&all, "me2", None)[0].title, "Bank");
+    }
+
+    #[test]
+    fn window_titles_match_entries() {
+        let gh = entry("GitHub", "https://github.com/login", "me");
+        let bank = entry("Bank", "https://my.bank.example", "j");
+        assert!(entry_matches_context(&gh, "Sign in to GitHub \u{b7} GitHub \u{2014} Mozilla Firefox"));
+        assert!(!entry_matches_context(&bank, "Sign in to GitHub \u{2014} Mozilla Firefox"));
+        assert!(entry_matches_context(&bank, "Online banking - bank.example"));
+        assert!(!entry_matches_context(&gh, ""));
     }
 
     #[test]
