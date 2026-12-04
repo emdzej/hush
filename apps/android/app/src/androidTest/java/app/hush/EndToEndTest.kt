@@ -92,8 +92,15 @@ class EndToEndTest {
         shot("05-passwords")
         rule.onNodeWithText("Example Mail").performClick()
         waitTag("fieldPassword")
-        rule.onNodeWithTag("fieldPassword").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("demo-pass-1")))
+        // Masked by default: the field exposes bullets, one per character, never the password.
+        rule.onNodeWithTag("fieldPassword").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("\u2022".repeat("demo-pass-1".length))))
         shot("06-password-detail-masked")
+        // Revealing goes through the device-lock gate (a no-op here: the emulator has no lock screen).
+        rule.onNodeWithContentDescription("Reveal").performClick()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("fieldPassword").fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.EditableText)?.text == "demo-pass-1"
+        }
+        shot("06b-password-revealed")
         rule.onNodeWithTag("copyPassword").performClick()
         waitText("Clears in 30 seconds", 10_000)
         assertEquals("demo-pass-1", clipboardText())
