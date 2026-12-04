@@ -1,0 +1,122 @@
+name: release
+# Builds every desktop platform and, for a version tag, attaches the packages to a draft GitHub release.
+#
+#   git tag v0.1.0 && git push origin v0.1.0     build, then a draft release "v0.1.0" with all packages
+#   Actions > release > Run workflow             build only; the packages are this run's artifacts
+#
+# Signing is not done here yet. The macOS package from CI is ad-hoc signed (it runs after right-click > Open,
+# without the AutoFill and Share extensions); scripts/release-mac.sh builds the team-signed app on a Mac and
+# uploads it to the same draft release. Publish the draft when it has everything.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            apps/linux
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libatspi2.0-dev libx11-dev libxtst-dev libssl-dev pkg-config build-essential
+      - name: Engine, CLI and app
+        run: |
+          cargo build --release --locked -p hush-daemon -p hush-cli
+          (cd apps/linux && cargo build --release --locked --no-default-features)
+      - name: Package
+        run: |
+          d=hush-linux-x86_64
+          mkdir -p "$d"
+          cp target/release/hushd target/release/hush apps/linux/target/release/hush-gtk "$d/"
+          cp assets/brand/icon-1024.png "$d/hush.png"
+          cp apps/linux/README.md "$d/README.md"
+          tar czf "$d.tar.gz" "$d"
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "hush-linux-x86_64.tar.gz", if-no-files-found: error }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/windows -> target
+      - name: Engine, CLI and app
+        run: |
+          cargo build --release --locked -p hush-daemon -p hush-cli
+          cd apps/windows
+          cargo build --release --locked -p hush-win
+      - name: Package
+        shell: pwsh
+        run: |
+          $d = "hush-windows-x86_64"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item target/release/hushd.exe, target/release/hush.exe, apps/windows/target/release/hush-win.exe $d
+          Copy-Item apps/windows/README.md "$d/README.md"
+          Compress-Archive -Path $d -DestinationPath "$d.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "hush-windows-x86_64.zip", if-no-files-found: error }
+
+  macos:
+    # Xcode 26+ is needed for the Icon Composer app icon.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tools
+        run: brew install xcodegen
+      - name: App (ad-hoc signed)
+        run: UNSIGNED=1 apps/macos/build-app.sh
+      - name: Package
+        run: |
+          ditto -c -k --keepParent apps/macos/build/Hush.app hush-macos-unsigned.zip
+          d=hush-cli-macos-arm64
+          mkdir -p "$d" && cp target/release/hushd target/release/hush "$d/" && tar czf "$d.tar.gz" "$d"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            hush-macos-unsigned.zip
+            hush-cli-macos-arm64.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* --draft --generate-notes --title "Hush $TAG" --repo "$GITHUB_REPOSITORY"
+          fi
