@@ -389,3 +389,27 @@ final class GeometryTests: XCTestCase {
         XCTAssertTrue(numbered[0].hasPrefix(" 1. ") && numbered[23].hasPrefix("24. "), "numbers are aligned")
     }
 }
+
+final class LocalAddressTests: XCTestCase {
+    func testClassifiesTailnetLanAndSkipsLoopback() {
+        XCTAssertEqual(LocalAddresses.classify("100.64.0.7"), .tailnet)
+        XCTAssertEqual(LocalAddresses.classify("100.127.1.1"), .tailnet)
+        XCTAssertEqual(LocalAddresses.classify("100.128.0.1"), .other)
+        XCTAssertEqual(LocalAddresses.classify("192.168.101.196"), .lan)
+        XCTAssertEqual(LocalAddresses.classify("172.20.0.1"), .lan)
+        XCTAssertEqual(LocalAddresses.classify("10.0.0.2"), .lan)
+        XCTAssertNil(LocalAddresses.classify("127.0.0.1"))
+        XCTAssertNil(LocalAddresses.classify("169.254.3.4"))
+        XCTAssertNil(LocalAddresses.classify("fe80::1"))
+    }
+
+    func testPortAndFormatting() {
+        XCTAssertEqual(LocalAddresses.port(of: "0.0.0.0:4433"), 4433)
+        XCTAssertEqual(LocalAddresses.port(of: "[::]:4433"), 4433)
+        XCTAssertEqual(LocalAddresses.Address(ip: "192.168.1.2", kind: .lan).withPort(4433), "192.168.1.2:4433")
+    }
+
+    func testCurrentHasNoLoopback() {
+        XCTAssertFalse(LocalAddresses.current().contains { $0.ip.hasPrefix("127.") })
+    }
+}

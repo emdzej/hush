@@ -41,12 +41,20 @@ struct DevicesView: View {
             Section("Add another device") {
                 Text("Install Hush on the new device and choose “Join a network”. It finds this Mac by itself on the same network, shows a 6-digit code, and the request appears here for you to approve.")
                     .foregroundStyle(.secondary)
-                if let s = model.status {
-                    LabeledContent("This Mac listens on") { Text(s.listen).font(.body.monospaced()).textSelection(.enabled) }
+                if let s = model.status, let port = LocalAddresses.port(of: s.listen) {
+                    let addrs = LocalAddresses.current()
+                    if addrs.isEmpty {
+                        LabeledContent("This Mac's address") { Text("No network").foregroundStyle(.secondary) }
+                    }
+                    ForEach(addrs) { a in
+                        LabeledContent("This Mac on \(a.kind.rawValue)") {
+                            Text(a.withPort(port)).font(.body.monospaced()).textSelection(.enabled)
+                        }
+                    }
                 }
                 LabeledContent("Connect by address") {
                     HStack {
-                        TextField("100.64.0.7:4433", text: $address).testID("peer-address")
+                        TextField("Other device, host:port", text: $address).testID("peer-address")
                             .frame(maxWidth: 220)
                         Button("Connect") {
                             Task {
