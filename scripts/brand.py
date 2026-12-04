@@ -32,3 +32,9 @@ hero.resize((2400, round(2400*hero.height/hero.width)), Image.LANCZOS).save(f"{p
 og = hero.crop((1250, 0, 1250+1918, 1007)).resize((1200, 630), Image.LANCZOS)
 og.save(f"{pub}/og.png", optimize=True)
 print("ok")
+
+# Light hero (optional 5th arg): same treatment as the dark one.
+if len(sys.argv) > 5:
+    lh = Image.open(sys.argv[5]).convert("RGB")
+    lh.resize((2400, round(2400*lh.height/lh.width)), Image.LANCZOS).save(f"{pub}/hero-light.webp", quality=82, method=6)
+    print("light ok")

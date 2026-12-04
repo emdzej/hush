@@ -41,7 +41,8 @@
   --vp-home-hero-name-background: linear-gradient(120deg, var(--hush-cream) 10%, var(--hush-amber) 95%);
 }
 
-/* Home hero: the generated artwork on the right, headline on the quiet left. */
+/* Home hero: generated artwork on the right, headline on the quiet left. Same layout in both modes;
+   only the artwork and overlay change. */
 .VPHome .VPHero.VPHomeHero {
   position: relative;
   isolation: isolate;
@@ -49,27 +50,30 @@
   padding-bottom: 64px;
   min-height: 460px;
   background:
+    linear-gradient(90deg, #faf7f2 0%, rgba(250, 247, 242, 0.86) 38%, rgba(250, 247, 242, 0) 70%),
+    url('/hero-light.webp') right center / cover no-repeat,
+    #faf7f2;
+}
+.dark .VPHome .VPHero.VPHomeHero {
+  background:
     linear-gradient(90deg, var(--hush-navy-950) 0%, rgba(3, 7, 15, 0.82) 38%, rgba(3, 7, 15, 0) 70%),
     url('/hero.webp') right center / cover no-repeat,
     var(--hush-navy-950);
 }
-.VPHome .VPHero .name,
-.VPHome .VPHero .text { color: var(--hush-cream); }
-.VPHome .VPHero .name { -webkit-text-fill-color: transparent; }
-.VPHome .VPHero .tagline { color: #b8bde6; max-width: 34ch; }
 @media (max-width: 959px) {
   .VPHome .VPHero.VPHomeHero {
+    background:
+      linear-gradient(180deg, rgba(250, 247, 242, 0.6), rgba(250, 247, 242, 0.92)),
+      url('/hero-light.webp') 78% center / cover no-repeat,
+      #faf7f2;
+  }
+  .dark .VPHome .VPHero.VPHomeHero {
     background:
       linear-gradient(180deg, rgba(3, 7, 15, 0.55), rgba(3, 7, 15, 0.9)),
       url('/hero.webp') 78% center / cover no-repeat,
       var(--hush-navy-950);
   }
 }
-/* The hero artwork is dark; keep the hero dark in light mode too, with readable text. */
-html:not(.dark) .VPHome .VPHero .name { background: linear-gradient(120deg, #f1ece3 10%, #f6a935 95%); -webkit-background-clip: text; background-clip: text; }
-html:not(.dark) .VPHome .VPHero .tagline { color: #cfd3f5; }
-html:not(.dark) .VPHome .VPHero .VPButton.alt { color: #f1ece3; background: rgba(255,255,255,0.1); border-color: transparent; }
-html:not(.dark) .VPHome .VPHero .VPButton.brand { background: var(--hush-amber); color: #1a1233; }
 
 /* Feature cards */
 .VPFeature { border-radius: 14px; transition: transform .2s ease, border-color .2s ease; }
@@ -89,16 +93,3 @@ html:not(.dark) .VPHome .VPHero .VPButton.brand { background: var(--hush-amber);
 
 /* Space between the hero and the feature cards. */
 .VPHome .VPFeatures { padding-top: 32px; }
-
-/* Light mode: nav stays on the light page; the dark hero becomes a contained rounded panel
-   so the nav text and logo remain readable and the artwork does not bleed into white. */
-html:not(.dark) .VPHome .VPHero.VPHomeHero {
-  margin: calc(var(--vp-nav-height) + 12px) 24px 0;
-  padding-top: 56px;
-  border-radius: 24px;
-  overflow: hidden;
-}
-@media (min-width: 1440px) {
-  html:not(.dark) .VPHome .VPHero.VPHomeHero { margin-left: auto; margin-right: auto; max-width: 1360px; }
-}
-html:not(.dark) .VPHome .vp-doc h2 { color: #1b1f5e; }
