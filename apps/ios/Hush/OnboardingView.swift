@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct OnboardingView: View {
     @EnvironmentObject var model: AppModel
@@ -89,8 +90,9 @@ struct RecoveryPhrase: View {
     let phrase: String
     @Binding var confirmed: Bool
     let done: () -> Void
+    @State private var saving = false
     var body: some View {
-        Text("Write these 24 words down and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.")
+        Text("Write these 24 words down or save them to a file, and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.")
             .foregroundStyle(Brand.secondaryText)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), spacing: 10) {
             ForEach(Fmt.numberedWords(phrase), id: \.0) { n, w in
@@ -98,7 +100,10 @@ struct RecoveryPhrase: View {
             }
         }
         .padding().background(Brand.card, in: RoundedRectangle(cornerRadius: 14))
-        Toggle("I have written it down", isOn: $confirmed)
+        Button("Save to file…") { saving = true }
+            .fileExporter(isPresented: $saving, document: PhraseFile(text: Fmt.recoveryFile(phrase)),
+                          contentType: .plainText, defaultFilename: "Hush recovery phrase") { _ in }
+        Toggle("I have written it down or saved it", isOn: $confirmed)
         Button("Continue", action: done).buttonStyle(.borderedProminent).disabled(!confirmed)
     }
 }
@@ -113,5 +118,16 @@ struct JoiningCode: View {
             ProgressView("Waiting for approval…")
         }
         .frame(maxWidth: .infinity).padding(.top, 40)
+    }
+}
+
+/// The recovery phrase as a plain-text document, for the system save sheet.
+struct PhraseFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    let text: String
+    init(text: String) { self.text = text }
+    init(configuration: ReadConfiguration) throws { text = "" }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }
