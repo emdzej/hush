@@ -258,6 +258,7 @@ impl Daemon {
             closed: std::sync::atomic::AtomicBool::new(false),
         });
         let d = Daemon { inner };
+        d.refresh_own_cert();
         d.spawn_accept();
         d.spawn_maintain();
         if d.inner.cfg.mdns {
@@ -1052,9 +1053,33 @@ impl Daemon {
         Ok(())
     }
 
+    /// If this device was renamed (the OS computer name changed), certify the new name so the
+    /// other devices list it correctly. Any trusted device holds the identity key, so it can.
+    fn refresh_own_cert(&self) {
+        let me = self.device_key();
+        let name = self.inner.cfg.device_name.clone();
+        let Ok(certs) = self.devices() else { return };
+        let Some(mine) = certs.iter().find(|c| c.device == me) else { return };
+        if mine.name == name {
+            return;
+        }
+        let cert = {
+            let id = self.inner.identity.read().unwrap();
+            let Some(id) = id.as_ref() else { return };
+            id.issue_cert(me, &name, now_ms().max(mine.issued_at_ms + 1))
+        };
+        let _ = self.inner.store.lock().unwrap().put_cert(&cert);
+    }
+
     fn absorb_certs(&self, certs: Vec<DeviceCert>) {
         let Some(idp) = *self.inner.identity_pub.read().unwrap() else { return };
+        let held: HashMap<PublicKey, u64> =
+            self.devices().unwrap_or_default().into_iter().map(|c| (c.device, c.issued_at_ms)).collect();
         for c in certs {
+            // A device may be re-certified under a new name; keep the newest certificate.
+            if held.get(&c.device).is_some_and(|&t| t >= c.issued_at_ms) {
+                continue;
+            }
             if c.verify(&idp).is_ok() && !self.inner.revoked.read().unwrap().contains(&c.device) {
                 let _ = self.inner.store.lock().unwrap().put_cert(&c);
                 self.inner.trusted.write().unwrap().insert(c.device);
