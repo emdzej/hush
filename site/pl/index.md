@@ -22,6 +22,19 @@ features:
     details: "Klucze są w Pęku kluczy, Windows Hello, Secret Service albo Android Keystore. Jedyną kopią zapasową jest 24-wyrazowy klucz odzyskiwania."
 ---
 
+## Zobacz
+
+<div class="shots">
+<figure>
+<img src="/screens/mac-clips.png" alt="Okno wyboru ze schowka Hush w macOS" />
+<figcaption>Ostatnie kopie ze wszystkich urządzeń, tam gdzie piszesz.</figcaption>
+</figure>
+<figure>
+<img src="/screens/mac-passwords.png" alt="Okno wyboru danych logowania Hush w macOS" />
+<figcaption>Dane logowania pozostają ukryte i są wpisywane w pole, nigdy kopiowane.</figcaption>
+</figure>
+</div>
+
 ## Jak podróżuje skopiowany element
 
 <div class="hush-steps">

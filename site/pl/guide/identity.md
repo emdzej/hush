@@ -12,4 +12,4 @@ Pierwsze urządzenie nie musi być potem włączone. W jednej sieci może wspó�
 
 ## Usuwanie urządzenia
 
-Usunięcie urządzenia zmienia klucz sejfu dla pozostałych. Usunięte urządzenie zachowuje to, co zdążyło zsynchronizować.
+`hush remove <urządzenie>` sprawia, że pozostałe urządzenia przestają mu ufać, i rozpoczyna nowy klucz sejfu, którego usunięte urządzenie nie otrzyma. Urządzenia, które były offline, nadrobią zmiany przy następnym połączeniu. Usunięte urządzenie zachowuje to, co zdążyło zsynchronizować, a jeśli jest w tej chwili osiągalne, dowie się o usunięciu.

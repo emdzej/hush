@@ -71,17 +71,17 @@ A decentralised clipboard manager and password manager with equal standing, for 
 2. Transport and discovery: QUIC mutual auth, mDNS, join/approval flow, CLI `peers|join|approve`. **Done.**
 3. Clips: capture, announce/fetch, retention, CLI `send|paste|clips|secret`. **Done (text only).**
 4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
-5. Popup spike: non-activating panel with caret placement on macOS and Windows. **Next.**
-6. Desktop UIs: macOS, then Linux, then Windows; global hotkeys.
-7. Android, then iOS/iPadOS.
+5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit); not yet Windows.**
+6. Desktop UIs: macOS **done** (`apps/macos`); Linux in progress; Windows not started.
+7. iOS/iPadOS: sources written, **not yet built or run**; Android not started.
 
-### Known gaps in the first version
-- No removal of a device (needs vault-key rotation); no restore from the recovery phrase alone.
-- Clips are text only; images and files are designed for but not implemented. "Concealed" clipboard flags are not honoured yet (`hush pause`).
-- Passwords cannot yet be typed into fields; only printed (`hush vault get -p`).
-- Native key stores exist for macOS only; Linux/Windows use an owner-only file store. Local control (`hush` to `hushd`) is Unix-only.
+### Known gaps
+- No Linux, Windows or Android app yet; iOS is unbuilt. Native key stores exist for macOS (and the iOS sources) only; Linux and Windows use an owner-only file store.
+- "Concealed" clipboard flags are honoured on macOS only; elsewhere use `hush pause`. Copied files are read on macOS only.
+- A removed device keeps what it had synced and the identity signing key (every trusted device holds it so any can approve a join). Removal revokes it and rotates the vault key; it does not rotate the identity.
 - Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
 - Clip announcements rely on the authenticated connection and are not individually signed or relayed.
+- No settings UI or configurable hotkeys; content moves through memory (100 MB cap), not streamed to disk.
 
 ## Later
 - **Sharing between identities** on the same network (e.g. send a clip or a login to another person's identity). Details TBD: it needs an explicit, per-item, consented hand-off that never weakens the rule that identities do not see each other's data.

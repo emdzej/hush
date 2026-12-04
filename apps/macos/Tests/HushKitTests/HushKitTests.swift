@@ -166,6 +166,16 @@ final class DisplayTests: XCTestCase {
         XCTAssertEqual(Display.size(5 * 1_048_576), "5.0 MB")
     }
 
+    func testNamedFilesShowTheirNameAndAreSearchable() throws {
+        // `name` arrives from the engine for file clips; older engines omit it (decoded as nil).
+        let json = #"{"id":"a1","origin":"o","origin_name":"iPad","created_ms":1,"mime":"application/pdf","size":2048,"name":"invoice-2026-11.pdf","snippet":null,"cached":false,"pinned":false,"online":true}"#
+        let c = try HushClient.decoder.decode(ClipSummary.self, from: Data(json.utf8))
+        XCTAssertEqual(Display.title(c), "invoice-2026-11.pdf, 2 KB")
+        XCTAssertEqual(Display.filter([c], query: "invoice").count, 1)
+        let old = #"{"id":"a2","origin":"o","origin_name":"iPad","created_ms":1,"mime":"image/png","size":2048,"snippet":null,"cached":true,"pinned":false,"online":true}"#
+        XCTAssertNil(try HushClient.decoder.decode(ClipSummary.self, from: Data(old.utf8)).name)
+    }
+
     func testTitleAndState() {
         XCTAssertEqual(Display.title(clip("a\nb")), "a b")
         XCTAssertEqual(Display.title(clip(nil, mime: "image/png")), "Image, 2 KB")

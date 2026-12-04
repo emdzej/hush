@@ -103,3 +103,10 @@
   border-bottom: 1px solid color-mix(in srgb, var(--vp-c-divider) 70%, transparent);
 }
 .VPNavBar.home.top .content-body { background-color: transparent; }
+
+/* Screenshots */
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin: 20px 0 8px; align-items: start; }
+.shots figure { margin: 0; }
+.shots img { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 10px 34px rgba(8, 12, 40, 0.28); border: 1px solid var(--vp-c-divider); }
+.shots figcaption { margin-top: 10px; font-size: 13px; color: var(--vp-c-text-2); line-height: 1.5; }
+.vp-doc .shots img { margin: 0; }

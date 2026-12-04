@@ -22,16 +22,20 @@ public struct ClipSummary: Codable, Equatable, Identifiable {
     public var createdMs: UInt64
     public var mime: String
     public var size: UInt64
+    /// File name, for file clips.
+    public var name: String?
+    /// Sent as a secret (no preview, short lifetime).
+    public var secret: Bool?
     public var snippet: String?
     public var cached: Bool
     public var pinned: Bool
     public var online: Bool
 
     public init(id: String, origin: String, originName: String, createdMs: UInt64, mime: String, size: UInt64,
-                snippet: String?, cached: Bool, pinned: Bool, online: Bool) {
+                snippet: String?, cached: Bool, pinned: Bool, online: Bool, name: String? = nil, secret: Bool? = nil) {
         self.id = id; self.origin = origin; self.originName = originName; self.createdMs = createdMs
         self.mime = mime; self.size = size; self.snippet = snippet; self.cached = cached
-        self.pinned = pinned; self.online = online
+        self.pinned = pinned; self.online = online; self.name = name; self.secret = secret
     }
 }
 

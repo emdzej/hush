@@ -12,4 +12,4 @@ The first device does not need to be online afterwards. Several identities can s
 
 ## Removing a device
 
-Removing a device rotates the vault key for the rest. The removed device keeps whatever it had already synced.
+`hush remove <device>` makes your other devices stop trusting it and starts a new vault key that the removed device never receives. Devices that were offline catch up the next time they connect. The removed device keeps whatever it had already synced, and it is told it was removed if it is reachable at that moment.

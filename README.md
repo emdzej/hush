@@ -17,10 +17,13 @@ Working today, covered by tests and verified with real processes:
 - **Passwords:** an encrypted vault synced across devices; import an Apple Passwords CSV; passphrase-encrypted export.
 - Keys live in the macOS Keychain (other platforms: an owner-only file store for now).
 
-Not done yet (see [BRIEF.md](BRIEF.md) for the plan): global hotkeys and the paste popups, native apps
-(macOS, Windows, Linux, iOS, Android), removing a device (key rotation), images and files, honouring
-"concealed" clipboard flags, typing passwords into fields, Windows/Linux native key stores and local
-control, peer-address gossip.
+Also in this repository:
+
+- **macOS app** (`apps/macos`): menu-bar app with global hotkeys, pickers at the text caret, pasting clips and *typing* passwords (never via the clipboard). See the screenshots at <https://hush.emdzej.pl/guide/apps>.
+- **Device removal** with vault-key rotation, **recovery** from the 24-word phrase plus an encrypted backup, **images and files** (chunked, up to 100 MB), macOS "concealed clipboard" filtering.
+- **iOS** sources (`apps/ios`, `crates/hush-ffi`): written, **not yet built or run**.
+
+Not done yet (see [BRIEF.md](BRIEF.md)): Linux, Windows and Android apps (Linux is in progress on another machine), a native Linux/Windows key store, a settings UI and configurable hotkeys, concealed-flag detection outside macOS, peer-address gossip, and the post-quantum decision.
 
 ## Try it
 
@@ -65,7 +68,7 @@ hush vault get github -p
 
 - Every trusted device holds the identity signing key and the vault key (both in the OS key store),
   so any device can approve a new one. A compromised device compromises the identity.
-- Removing a device is not implemented yet. Until then, treat a lost device as a lost identity: create a new one.
+- Removing a device (`hush remove`) revokes it and rotates the vault key, but a removed device keeps what it had already synced and still knows the identity signing key. It cannot rejoin without an approval, yet if a device is lost, also change the passwords that mattered.
 - Clip announcements are authenticated by the connection, not individually signed, and are not relayed.
 - TLS uses `ring`, which has no post-quantum key exchange (see BRIEF.md).
 

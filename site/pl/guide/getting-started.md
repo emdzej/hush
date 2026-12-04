@@ -47,6 +47,8 @@ hush clips                          # ostatnie elementy ze wszystkich urządzeń
 hush paste --remote                 # najnowszy element z innego urządzenia
 hush paste --remote --copy          # ...i wstaw do tego schowka
 hush secret "tok_abc123"            # bez podglądu, znika po 60 sekundach
+hush send --file raport.pdf         # obrazy i inne pliki też (do 100 MB)
+hush paste --remote -o raport.pdf   # zapisz plik lub obraz zamiast wypisywać
 hush pause                          # przestań zapisywać lokalne kopie
 ```
 
@@ -62,6 +64,23 @@ hush vault add "Przykład" --url https://example.com --user ja
 hush vault export kopia.hush        # zaszyfrowane frazą
 ```
 
-## Jeszcze nie
+## Usuwanie urządzenia i odzyskiwanie
 
-Globalne skróty i okna wyboru, aplikacje natywne, usuwanie urządzeń, obrazy i pliki, wpisywanie haseł w pola oraz natywne magazyny kluczy w Windows i Linuksie. Aktualną listę znajdziesz w [README](https://github.com/emdzej/hush#readme).
+```sh
+hush remove tablet        # nazwa lub początek klucza, z `hush devices`
+```
+
+Żadne z Twoich urządzeń nie ufa już usuniętemu, a nowe hasła używają świeżego klucza, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc po utracie urządzenia usuń je i zmień ważne hasła.
+
+Jeśli stracisz **wszystkie** urządzenia, potrzebujesz dwóch rzeczy: 24-wyrazowej frazy odzyskiwania i kopii zrobionej przez `hush vault export`.
+
+```sh
+hush restore                           # pyta o 24 słowa; ta sama tożsamość co wcześniej
+hush vault import-encrypted kopia.hush
+```
+
+Sama fraza odtwarza tożsamość, nie dane, bo żaden serwer nie przechowuje kopii.
+
+## Aplikacje
+
+Na macOS jest aplikacja w pasku menu z globalnymi skrótami i oknami wyboru przy kursorze; zobacz [Aplikacje](/pl/guide/apps). Wszystko powyższe działa też z wiersza poleceń w macOS, Linuksie i Windowsie.

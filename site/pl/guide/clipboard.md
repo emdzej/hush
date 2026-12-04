@@ -9,6 +9,6 @@ Skróty wklejają ostatni element z dowolnego urządzenia albo otwierają listę
 
 ## Przechowywanie
 
-Historia jest trzymana domyślnie przez **24 godziny** (do zmiany). Przypięte elementy zostają. Obsługiwane są tekst, obrazy i pliki; pliki mają limit (domyślnie 100 MB).
+Historia jest trzymana domyślnie przez **24 godziny** (do zmiany). Przypięte elementy zostają. Obsługiwane są tekst, obrazy i pliki; element może mieć domyślnie do 100 MB, a duża treść jest przesyłana kawałkami po 4 MiB.
 
-Elementy oznaczone jako poufne przez aplikację, która je skopiowała (robi tak większość menedżerów haseł), nigdy nie są zapisywane. Możesz też wykluczyć wybrane aplikacje.
+W macOS elementy oznaczone przez aplikację jako poufne, przejściowe lub generowane automatycznie (robi tak większość menedżerów haseł) nigdy nie są zapisywane. Inne platformy nie odczytują jeszcze tych flag, więc przy wrażliwych danych użyj `hush pause`. To, co wyślesz przez `hush secret`, nie ma podglądu i wygasa po 60 sekundach.

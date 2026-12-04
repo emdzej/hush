@@ -32,6 +32,7 @@ public enum Display {
     /// First line of what the row shows: the preview if there is one, else the type and size.
     public static func title(_ c: ClipSummary) -> String {
         if let s = c.snippet, !s.isEmpty { return s.replacingOccurrences(of: "\n", with: " ") }
+        if let n = c.name, !n.isEmpty { return "\(n), \(size(c.size))" }
         switch kind(mime: c.mime) {
         case .text: return "Text, \(size(c.size))"
         case .image: return "Image, \(size(c.size))"
@@ -63,7 +64,7 @@ public enum Display {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !q.isEmpty else { return clips }
         return clips.filter { c in
-            [c.snippet ?? "", c.originName, c.mime].contains { $0.lowercased().contains(q) }
+            [c.snippet ?? "", c.name ?? "", c.originName, c.mime].contains { $0.lowercased().contains(q) }
         }
     }
 

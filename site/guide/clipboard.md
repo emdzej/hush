@@ -9,6 +9,6 @@ Hotkeys paste the latest item from any device, or open a picker of recent copies
 
 ## Retention
 
-History is kept for **24 hours** by default (configurable). Pinned items stay. Text, images and files are supported; files are capped (100 MB by default).
+History is kept for **24 hours** by default (configurable). Pinned items stay. Text, images and files are supported; clips are capped at 100 MB by default, and large content moves in 4 MiB pieces.
 
-Items marked concealed by the app that copied them (most password managers do this) are never recorded, and you can deny-list apps.
+On macOS, items that the copying app marks as concealed, transient or auto-generated (most password managers do this) are never recorded. Other platforms do not read those flags yet, so use `hush pause` while handling anything sensitive. Anything you send with `hush secret` has no preview and expires after 60 seconds.

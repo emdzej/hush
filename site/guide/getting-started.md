@@ -47,6 +47,8 @@ hush clips                          # recent clips from every device
 hush paste --remote                 # newest clip from another device
 hush paste --remote --copy          # ...and put it on this clipboard
 hush secret "tok_abc123"            # no preview, gone after 60 seconds
+hush send --file report.pdf         # images and other files work too (up to 100 MB)
+hush paste --remote -o report.pdf   # save a file or image instead of printing it
 hush pause                          # stop recording local copies
 ```
 
@@ -62,6 +64,23 @@ hush vault add "Example" --url https://example.com --user me
 hush vault export backup.hush       # passphrase-encrypted
 ```
 
-## Not yet
+## Removing a device, and recovery
 
-Global hotkeys and popups, the native apps, removing a device, images and files, typing passwords into fields, and native key stores on Windows and Linux. See the [README](https://github.com/emdzej/hush#readme) for the current list.
+```sh
+hush remove tablet        # name or key prefix, from `hush devices`
+```
+
+The device is no longer trusted by any of your devices and new passwords use a fresh key it never receives. It keeps whatever it had already synced, so remove a lost device and change the passwords that mattered.
+
+If you lose **every** device, you need two things: the 24-word recovery phrase and a backup made with `hush vault export`.
+
+```sh
+hush restore                           # prompts for the 24 words; same identity as before
+hush vault import-encrypted backup.hush
+```
+
+The phrase alone restores your identity, not your data, because there is no server holding a copy.
+
+## Apps
+
+On macOS there is a menu-bar app with global shortcuts and pickers at the caret; see [Apps](/guide/apps). Everything above also works from the command line on macOS, Linux and Windows.

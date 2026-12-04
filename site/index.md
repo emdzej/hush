@@ -22,6 +22,19 @@ features:
     details: "Keys live in Keychain, Windows Hello, Secret Service or Android Keystore. A 24-word recovery key is the only backup."
 ---
 
+## See it
+
+<div class="shots">
+<figure>
+<img src="/screens/mac-clips.png" alt="The Hush clips picker on macOS" />
+<figcaption>Recent copies from every device, at the spot where you are typing.</figcaption>
+</figure>
+<figure>
+<img src="/screens/mac-passwords.png" alt="The Hush credentials picker on macOS" />
+<figcaption>Logins stay masked and are typed into the field, never copied.</figcaption>
+</figure>
+</div>
+
 ## How a copy travels
 
 <div class="hush-steps">
