@@ -76,4 +76,67 @@ itself: it expects a seeded daemon. It drives the **real** hotkeys, keyboard hoo
 against a real target window and writes `selftest-report.json` plus screenshots. Every check is reported as pass,
 fail or *skipped with the reason*; nothing that could not run is counted as passed.
 
-RESULTS_PLACEHOLDER
+### Screenshots (from the runner, neutral demo data)
+
+![The clips picker, opened at the caret of Notepad](screenshots/clips-picker.png)
+![The credentials picker](screenshots/credentials-picker.png)
+
+### Verified on a real Windows runner
+
+Run [47344897732](https://github.com/emdzej/hush/actions/runs/47344897732) on `windows-latest`: Windows Server 2025
+Datacenter, build 26100, an interactive desktop session (session 2, 1024x768, 100% scaling), target app Notepad
+(`Edit` control). **56 checks passed, 0 failed, 0 skipped**, plus the launch test below.
+
+- The release build and the 37 `hush-win-core` unit tests, on Windows.
+- The three hotkeys register, and the Slint picker window is created with the software renderer (no GPU needed).
+- `hushd` is reached over the named pipe; the seeded network (two real daemons, joined and connected) is read.
+- **Focus:** opening either picker through the real hotkey does not change `GetForegroundWindow()`.
+- **Window styles:** `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST` are set, and the display affinity is
+  `WDA_EXCLUDEFROMCAPTURE` (and back on after a screenshot).
+- **Placement:** Notepad reports a caret; the picker opens exactly below it (caret bottom 147, picker top 153 = 6 px
+  gap) with its left edge on the caret, at the position the layout code computed.
+- **Keyboard hook:** installed only while a picker is visible and gone after it closes; Up/Down move the selection;
+  typed characters reach the picker's search and **not** the Notepad behind it; the list filters; Backspace; Esc closes
+  and does not reach Notepad; pressing the hotkey again closes the picker.
+- **Pasting:** choosing a clip pastes it into Notepad; **the user's clipboard is restored afterwards** (text, and an
+  image with its `PNG`/`CF_DIBV5` formats); the picker closes and focus stays where it was.
+- **Typing:** Enter types the password into Notepad, Tab types username + Tab + password, Ctrl+U types only the
+  username; **the clipboard sequence number does not change while a password is typed**.
+- **Ctrl+Alt+V** pastes the newest clip from another device and restores the clipboard.
+- **Context chip:** a window titled "GitHub - Sign in to GitHub" narrows the logins to the two GitHub ones with a chip;
+  Backspace on an empty search shows all six again. Ctrl+R reveals/hides the highlighted password only.
+- **Copy:** Ctrl+C puts the password on the clipboard marked with the three exclusion formats, and it is **cleared
+  after the timeout** (shortened to 3 s for the test; the default is 30 s). This check found a real bug on the first
+  attempt, now fixed.
+- **Clipboard formats written:** text as `CF_UNICODETEXT`; PNG as `PNG` + `CF_DIBV5`; a file as `CF_HDROP` with its real
+  name on disk; all three carry `ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory` and
+  `CanUploadToCloudClipboard`.
+- **Screenshots** of both pickers are taken with `PrintWindow` and are not blank.
+- **hushd is started when absent:** with no daemon running, `hush-win --launch-test` found `hushd.exe` on `PATH`,
+  started it and reached it over the new pipe.
+- The tray icon was created (the call succeeded on that desktop).
+
+The runs that led here are part of the record: 47329120867 (the self-test hung on a `Mutex` I locked twice in one
+expression; fixed), 47334666357 (46 checks, all passed), 47338384024 (found that a copied password was not cleared
+after the timeout; fixed), 47342880899 (cancelled: my PowerShell waited for the `hushd` the launch test starts).
+
+### NOT verified
+
+- **Real hardware and real input:** only one runner image, one (en-US) keyboard layout, and synthetic input from
+  `SendInput`. AltGr layouts (Ctrl+Alt collisions), dead keys, IMEs and on-screen keyboards are untested (the code
+  handles `VK_PACKET`, but it was not exercised).
+- **Other apps as the target:** only Notepad. Browsers, Electron, Office, terminals, remote desktops and elevated
+  windows (UIPI) are untested, so which of them report a caret (and so where the picker lands) is unknown.
+- **Scaling and monitors:** only 100% on one monitor. Per-monitor DPI, mixed-DPI and multi-monitor placement are
+  covered by unit tests of the geometry only. Slint's own scale factor versus the picker's physical size at other
+  DPIs has not been looked at.
+- **Tray menu:** the icon is created, but the menu's contents and its actions (copy a clip, approve/deny, pause,
+  quit) were not clicked, and the icon was not looked at on the taskbar.
+- **Pasting images and files into an app:** the clipboard formats are verified, but Notepad cannot receive an image or
+  a file, so an actual paste of one was not seen.
+- **Whether Windows honours the markers:** we verify the exclusion formats are on the clipboard, not that Win+V
+  history or cloud clipboard then skip the item.
+- **Windows 10, ARM64, 32-bit**, installers, code signing (SmartScreen), autostart, and use as a daily driver.
+- **Focus at start-up:** the picker window is created once when the app starts, which briefly takes focus; the code
+  hands focus back to the previous window, but nothing was in the foreground to be stolen from in CI.
+
