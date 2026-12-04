@@ -11,6 +11,9 @@ use zeroize::Zeroizing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub mod macos;
 
+#[cfg(target_os = "linux")]
+pub mod linux;
+
 #[derive(Debug, thiserror::Error)]
 pub enum KeyStoreError {
     #[error("key store backend error: {0}")]
@@ -53,7 +56,7 @@ impl KeyStore for MemoryKeyStore {
 }
 
 /// Plain files, owner-only (0600) on Unix. This is a *fallback* for platforms without a native
-/// backend yet (Linux Secret Service and Windows DPAPI are tracked separately); it protects against
+/// backend yet (Windows DPAPI is tracked separately; on Linux it is used when no Secret Service is running); it protects against
 /// other users but not against malware running as you.
 pub struct FileKeyStore {
     dir: std::path::PathBuf,

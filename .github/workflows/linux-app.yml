@@ -1,0 +1,50 @@
+name: linux-app
+on:
+  push:
+    branches: [linux]
+    paths: ["apps/linux/**", "crates/hush-keystore/**", ".github/workflows/linux-app.yml"]
+  workflow_dispatch:
+
+jobs:
+  gtk-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            apps/linux
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libatspi2.0-dev libx11-dev libxtst-dev \
+            xvfb openbox dbus-x11 at-spi2-core libssl-dev pkg-config build-essential
+      - name: Build hushd and hush
+        run: cargo build -p hush-daemon -p hush-cli
+      - name: Build the app
+        working-directory: apps/linux
+        run: cargo build --no-default-features   # layer-shell is not packaged on 24.04; it is X11 here anyway
+      - name: Unit tests
+        working-directory: apps/linux
+        run: cargo test --no-default-features
+      - name: Self-test under Xvfb (XTest typing, shortcuts, focus, AT-SPI)
+        env:
+          CI: "1"
+        run: |
+          mkdir -p selftest-out
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            openbox >/dev/null 2>&1 &
+            sleep 2
+            dbus-run-session -- apps/linux/tests/ci-selftest.sh "$PWD/selftest-out"
+          '
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-selftest
+          path: selftest-out
+          if-no-files-found: warn
