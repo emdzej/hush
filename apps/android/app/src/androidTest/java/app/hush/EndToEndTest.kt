@@ -111,7 +111,14 @@ class EndToEndTest {
         device.pressBack()
 
         // Add a password on the phone; the host script checks it arrived.
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("addPassword").fetchSemanticsNodes().isNotEmpty() }
+        shot("07-before-add")
         rule.onNodeWithTag("addPassword").performClick()
+        try {
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("fieldTitle").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            shot("07-add-failed"); rule.onRoot().printToLog("HushTest"); throw e
+        }
         rule.onNodeWithTag("fieldTitle").performTextInput("Phone Made")
         rule.onNodeWithTag("fieldUrl").performTextInput("https://phone.example.org")
         rule.onNodeWithTag("fieldUser").performTextInput("demo-user")
