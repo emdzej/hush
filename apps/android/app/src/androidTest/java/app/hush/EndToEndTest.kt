@@ -167,7 +167,7 @@ class EndToEndTest {
 
     /** Reads through the focused activity: Android only lets the foreground app read the clipboard. */
     private fun clipboardText(): String? {
-        repeat(25) {
+        repeat(100) { // the system clipboard preview can hold window focus for several seconds
             var out: String? = null
             inst.runOnMainSync {
                 val act = rule.activity
