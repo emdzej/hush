@@ -156,12 +156,18 @@ class EndToEndTest {
         rule.waitForIdle()
     }
 
+    /** Reads through the focused activity: Android only lets the foreground app read the clipboard. */
     private fun clipboardText(): String? {
-        var out: String? = null
-        inst.runOnMainSync {
-            val cm = inst.targetContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            out = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(inst.targetContext)?.toString()
+        repeat(25) {
+            var out: String? = null
+            inst.runOnMainSync {
+                val act = rule.activity
+                val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                out = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()
+            }
+            if (out != null) return out
+            Thread.sleep(200)
         }
-        return out
+        return null
     }
 }
