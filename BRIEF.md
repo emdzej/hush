@@ -75,6 +75,9 @@ A decentralised clipboard manager and password manager with equal standing, for 
 6. Desktop UIs: macOS, then Linux, then Windows.
 7. Android, then iOS/iPadOS.
 
+## Later
+- **Sharing between identities** on the same network (e.g. send a clip or a login to another person's identity). Details TBD: it needs an explicit, per-item, consented hand-off that never weakens the rule that identities do not see each other's data.
+
 ## Open
 - Windows UI: Slint (chosen) vs WinUI 3, revisit after the popup spike.
 - Names: `hush`/`hushd` on GitHub, crates.io, Homebrew; domain.

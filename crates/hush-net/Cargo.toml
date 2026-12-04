@@ -1,0 +1,13 @@
+[package]
+name = "hush-net"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+hush-core = { version = "0.1.0", path = "../hush-core" }
+quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }
+rcgen = "0.14.10"
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-util", "time", "net"] }
+x509-parser = "0.18.1"

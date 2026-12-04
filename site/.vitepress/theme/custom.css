@@ -1,0 +1,88 @@
+/* Palette taken from the app icon and hero: navy, indigo, violet, cream, one amber accent. */
+:root {
+  --hush-navy-950: #03070f;
+  --hush-navy-900: #070b1f;
+  --hush-navy-800: #0d1330;
+  --hush-indigo-700: #2b2f6b;
+  --hush-indigo-500: #4a52b0;
+  --hush-violet: #1e1345;
+  --hush-cream: #f1ece3;
+  --hush-amber: #f6a935;
+
+  --vp-c-brand-1: #3a3fa0;
+  --vp-c-brand-2: #4a52b0;
+  --vp-c-brand-3: #2b2f6b;
+  --vp-c-brand-soft: rgba(74, 82, 176, 0.14);
+  --vp-button-brand-bg: #2b2f6b;
+  --vp-button-brand-hover-bg: #3a3fa0;
+  --vp-button-brand-active-bg: #1b1f5e;
+  --vp-button-brand-text: #fff;
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #2b2f6b 20%, #d98a14 90%);
+}
+
+.dark {
+  --vp-c-bg: var(--hush-navy-900);
+  --vp-c-bg-alt: var(--hush-navy-950);
+  --vp-c-bg-elv: var(--hush-navy-800);
+  --vp-c-bg-soft: var(--hush-navy-800);
+  --vp-c-divider: #1d2450;
+  --vp-c-gutter: #05081a;
+
+  --vp-c-brand-1: var(--hush-amber);
+  --vp-c-brand-2: #ffbd57;
+  --vp-c-brand-3: #e0901f;
+  --vp-c-brand-soft: rgba(246, 169, 53, 0.14);
+  --vp-button-brand-bg: var(--hush-amber);
+  --vp-button-brand-hover-bg: #ffbd57;
+  --vp-button-brand-active-bg: #e0901f;
+  --vp-button-brand-text: #1a1233;
+  --vp-button-alt-bg: rgba(255, 255, 255, 0.06);
+  --vp-home-hero-name-background: linear-gradient(120deg, var(--hush-cream) 10%, var(--hush-amber) 95%);
+}
+
+/* Home hero: the generated artwork on the right, headline on the quiet left. */
+.VPHome .VPHero.VPHomeHero {
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--vp-nav-height) + 48px);
+  padding-bottom: 64px;
+  min-height: 460px;
+  background:
+    linear-gradient(90deg, var(--hush-navy-950) 0%, rgba(3, 7, 15, 0.82) 38%, rgba(3, 7, 15, 0) 70%),
+    url('/hero.webp') right center / cover no-repeat,
+    var(--hush-navy-950);
+}
+.VPHome .VPHero .name,
+.VPHome .VPHero .text { color: var(--hush-cream); }
+.VPHome .VPHero .name { -webkit-text-fill-color: transparent; }
+.VPHome .VPHero .tagline { color: #b8bde6; max-width: 34ch; }
+@media (max-width: 959px) {
+  .VPHome .VPHero.VPHomeHero {
+    background:
+      linear-gradient(180deg, rgba(3, 7, 15, 0.55), rgba(3, 7, 15, 0.9)),
+      url('/hero.webp') 78% center / cover no-repeat,
+      var(--hush-navy-950);
+  }
+}
+/* The hero artwork is dark; keep the hero dark in light mode too, with readable text. */
+html:not(.dark) .VPHome .VPHero .name { background: linear-gradient(120deg, #f1ece3 10%, #f6a935 95%); -webkit-background-clip: text; background-clip: text; }
+html:not(.dark) .VPHome .VPHero .tagline { color: #cfd3f5; }
+html:not(.dark) .VPHome .VPHero .VPButton.alt { color: #f1ece3; background: rgba(255,255,255,0.1); border-color: transparent; }
+html:not(.dark) .VPHome .VPHero .VPButton.brand { background: var(--hush-amber); color: #1a1233; }
+
+/* Feature cards */
+.VPFeature { border-radius: 14px; transition: transform .2s ease, border-color .2s ease; }
+.VPFeature:hover { transform: translateY(-3px); border-color: var(--vp-c-brand-1); }
+.dark .VPFeature { background: linear-gradient(160deg, var(--hush-navy-800), #0a0f28); }
+
+/* Home body sections */
+.hush-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 24px 0 8px; }
+.hush-steps > div { border: 1px solid var(--vp-c-divider); border-radius: 14px; padding: 18px 20px; background: var(--vp-c-bg-soft); }
+.hush-steps b { display: block; font-size: 15px; margin-bottom: 6px; }
+.hush-steps .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; margin-bottom: 10px; font-weight: 700; font-size: 13px; background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); }
+.hush-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.hush-pills span { padding: 5px 14px; border-radius: 999px; font-size: 13px; border: 1px solid var(--vp-c-divider); background: var(--vp-c-bg-soft); }
+.VPHome .vp-doc { max-width: 1152px; margin: 0 auto; padding: 24px 24px 64px; }
+.VPHome .vp-doc h2 { border-top: 0; margin-top: 40px; letter-spacing: -0.01em; }
+.VPNavBarTitle .logo { height: 28px; }
