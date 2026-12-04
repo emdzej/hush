@@ -1,5 +1,5 @@
 name: release
-# Builds every desktop platform and, for a version tag, attaches the packages to a draft GitHub release.
+# Builds Linux, Windows, macOS and Android and, for a version tag, attaches the packages to a draft GitHub release.
 #
 #   git tag v0.1.0 && git push origin v0.1.0     build, then a draft release "v0.1.0" with all packages
 #   Actions > release > Run workflow             build only; the packages are this run's artifacts
@@ -73,6 +73,33 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "hush-windows-x86_64.zip", if-no-files-found: error }
 
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Engine and bindings
+        run: |
+          cargo install cargo-ndk --locked
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          apps/android/build-rust.sh
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      # No release key yet: this is the debug-signed APK, installable by sideloading.
+      - name: APK
+        working-directory: apps/android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Package
+        run: cp apps/android/app/build/outputs/apk/debug/app-debug.apk hush-android-debug.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: "hush-android-debug.apk", if-no-files-found: error }
+
   macos:
     # Xcode 26+ is needed for the Icon Composer app icon.
     runs-on: macos-26
@@ -100,7 +127,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows, macos]
+    needs: [linux, windows, macos, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
