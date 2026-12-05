@@ -15,6 +15,11 @@ struct WifiDetail: View {
     @State private var share: WifiShare?
     @State private var joining = false
 
+    init(id: String, entry: VaultEntry, network: WifiNetwork, model: AppModel, share: WifiShare? = nil) {
+        self.id = id; self.entry = entry; self.network = network; self.model = model
+        _share = State(initialValue: share)
+    }
+
     var body: some View {
         Form {
             Section {
@@ -68,7 +73,7 @@ struct WifiDetail: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: id) { share = try? await model.client.vaultWifi(query: id) }
+        .task(id: id) { if share == nil { share = try? await model.client.vaultWifi(query: id) } }
         .onDisappear { share = nil; reveal = false }
     }
 

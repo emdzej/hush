@@ -120,4 +120,21 @@ final class RenderTests: XCTestCase {
         let m = model(); m.section = .passwords
         assertDrawn(try render(RootView(model: m, startDaemon: {}), dark: true, name: "main-passwords-dark"), "dark passwords")
     }
+
+    /// A demo network (not a real one), its QR code made here by Core Image since no hushd runs in the test.
+    func testWifiDetail() throws {
+        let entry = VaultEntry(id: "w1", title: "Home", url: "", username: "", password: "correct-horse-42", notes: "",
+                               wifi: WifiNetwork(ssid: "Home", security: .wpa, hidden: false))
+        let text = "WIFI:T:WPA;S:Home;P:correct-horse-42;;"
+        let f = CIFilter(name: "CIQRCodeGenerator", parameters: ["inputMessage": Data(text.utf8), "inputCorrectionLevel": "M"])!
+        let img = f.outputImage!
+        let rep = NSBitmapImageRep(ciImage: img)
+        let n = rep.pixelsWide
+        var bits = ""
+        for y in 0..<n { for x in 0..<n { bits += (rep.colorAt(x: x, y: y)?.brightnessComponent ?? 1) < 0.5 ? "1" : "0" } }
+        let share = WifiShare(ssid: "Home", security: "wpa", hidden: false, password: entry.password, qr: text, qrSize: n, qrModules: bits)
+        let m = model()
+        let view = WifiDetail(id: "w1", entry: entry, network: entry.wifi!, model: m, share: share).frame(width: 520, height: 640)
+        assertDrawn(try render(view, size: CGSize(width: 520, height: 640), name: "wifi-detail"), "Wi-Fi detail")
+    }
 }
