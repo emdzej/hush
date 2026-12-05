@@ -16,6 +16,10 @@ struct SettingsView: View {
     @State private var passphrase2 = ""
     @State private var exportDoc: BackupFile?
     @State private var exporting = false
+    @State private var exportName = "hush-backup.hush"
+    @State private var importingBackup = false
+    @State private var restoreData: Data?
+    @State private var restoreWords = ""
     @State private var newName = ""
     #if DEBUG
     private var readerReport: String { ReaderCheck.report() }
@@ -48,8 +52,13 @@ struct SettingsView: View {
                     Toggle("Show previews on my other devices", isOn: Binding(get: { model.status?.previews ?? false }, set: { v in Task { await model.setPreviews(v) } }))
                 } footer: { Text("When on, your other devices see the first 80 characters of text you send from here at once. When off, they see only that it is text and its size until you paste it there.") }
                 Section {
+                    LabeledContent("Last backup", value: model.status?.lastBackupMs.map { Date(timeIntervalSince1970: Double($0) / 1000).formatted(date: .abbreviated, time: .shortened) } ?? String(localized: "None yet"))
+                    Button("Save a backup…") {
+                        Task { if let d = await model.backupData() { exportName = backupFileName(); exportDoc = BackupFile(data: d); exporting = true } }
+                    }
+                    Button("Restore from a backup…") { importingBackup = true }
                     Button("Export passwords (encrypted)…") { askExport = true }
-                } header: { Text("Backup") } footer: { Text("A backup plus your 24-word recovery phrase restores everything if you lose every device.") }
+                } header: { Text("Backup") } footer: { Text("Every day Hush keeps a backup on this iPhone that only your 24 recovery words open; the iPhone's own backup includes it. Save one elsewhere as well, in case you lose this iPhone. An encrypted export opens with a passphrase instead.") }
                 Section("AutoFill and keyboard") {
                     Text("Settings → General → AutoFill & Passwords → turn on Hush.\nSettings → General → Keyboard → Keyboards → add Hush Clips.")
                         .font(.footnote).foregroundStyle(Brand.secondaryText)
@@ -72,14 +81,32 @@ struct SettingsView: View {
                 SecureField("Repeat it", text: $passphrase2)
                 Button("Export") {
                     let p = passphrase; passphrase = ""; passphrase2 = ""
-                    Task { if let d = await model.exportEncrypted(passphrase: p) { exportDoc = BackupFile(data: d); exporting = true } }
+                    Task { if let d = await model.exportEncrypted(passphrase: p) { exportName = "hush-backup.hush"; exportDoc = BackupFile(data: d); exporting = true } }
                 }
                 .disabled(passphrase.count < 8 || passphrase != passphrase2)
                 Button("Cancel", role: .cancel) { passphrase = ""; passphrase2 = "" }
             } message: {
                 Text("At least 8 characters, typed twice. You will need it to import the backup. It cannot be recovered.")
             }
-            .fileExporter(isPresented: $exporting, document: exportDoc, contentType: .data, defaultFilename: "hush-backup.hush") { _ in exportDoc = nil }
+            .fileExporter(isPresented: $exporting, document: exportDoc, contentType: .data, defaultFilename: exportName) { _ in exportDoc = nil }
+            .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.data]) { r in
+                guard case .success(let url) = r else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                restoreData = try? Data(contentsOf: url)
+            }
+            // The recovery words open the backup; the passwords missing here come back (H3).
+            .alert("Restore from a backup", isPresented: Binding(get: { restoreData != nil }, set: { if !$0 { restoreData = nil; restoreWords = "" } })) {
+                TextField("Your 24 recovery words", text: $restoreWords).autocorrectionDisabled().textInputAutocapitalization(.never)
+                Button("Restore") {
+                    let (w, d) = (restoreWords, restoreData); restoreWords = ""; restoreData = nil
+                    if let d { Task { if let n = await model.restoreBackup(phrase: w, data: d) { model.message = String(localized: "\(n) passwords restored") } } }
+                }
+                .disabled(restoreWords.split(whereSeparator: \.isWhitespace).count != 24)
+                Button("Cancel", role: .cancel) { restoreData = nil; restoreWords = "" }
+            } message: {
+                Text("Passwords that are missing come back; those you still have, or deleted since, are left as they are.")
+            }
         }
     }
 }

@@ -412,6 +412,28 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    /// A backup that only the recovery phrase opens, to save somewhere else (H3). Hush also keeps one a day here.
+    func backupData() async -> Data? {
+        guard await authenticate(String(localized: "Save a backup of every password")) else { return nil }
+        do { return try await engine { try $0.backupData() } } catch { failure = describe(error); return nil }
+    }
+
+    /// Bring back the passwords in a backup, opened with the recovery phrase. Returns how many came back.
+    func restoreBackup(phrase: String, data: Data) async -> UInt32? {
+        do {
+            let n = try await engine { try $0.restoreBackup(phrase: phrase, data: data) }
+            await refresh()
+            return n
+        } catch { failure = describe(error); return nil }
+    }
+
+    /// Two devices removed each other: a removal the recovery phrase signs settles it (H1).
+    func remove(_ d: DeviceInfo, phrase: String) async {
+        guard await authenticate(String(localized: "Remove “\(d.name)” from your devices")) else { return }
+        await attempt { try await engine { try $0.removeDeviceWithPhrase(key: d.key, phrase: phrase) } ; message = String(localized: "\(d.name) removed") }
+        await refresh()
+    }
+
     func exportEncrypted(passphrase: String) async -> Data? {
         guard await authenticate(String(localized: "Export every password")) else { return nil }
         do { return try await engine { try $0.exportEncrypted(passphrase: passphrase) } } catch { failure = describe(error); return nil }
