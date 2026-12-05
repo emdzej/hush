@@ -382,7 +382,8 @@ impl App {
                 Ok(s) => (fmt(tr("%@: %lld of %lld devices connected"), &[&s.device_name, &s.connected, &s.devices]), None),
                 Err(_) => (tr("hushd is not running").to_string(), Some(fmt(tr("start it with `hushd` (%@)"), &[&this.client.socket().display()]))),
             };
-            let recent: Vec<(String, String)> = clips.unwrap_or_default().iter().map(|c| (c.id.clone(), model::clip_title(c).chars().take(48).collect())).collect();
+            let now = glib::real_time() as u64 / 1000;
+            let recent: Vec<(String, String)> = clips.unwrap_or_default().iter().map(|c| (c.id.clone(), model::clip_tray_label(c, now))).collect();
             this.rt.spawn(async move {
                 h.update(move |t| {
                     t.status = status;

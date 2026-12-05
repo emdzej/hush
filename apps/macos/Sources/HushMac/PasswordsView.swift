@@ -138,7 +138,9 @@ struct LoginDetail: View {
                         LabeledContent("Website") {
                             HStack {
                                 Text(e.url.isEmpty ? "—" : e.url).textSelection(.enabled)
-                                if let u = URL(string: e.url.contains("://") ? e.url : "https://" + e.url), !e.url.isEmpty {
+                                // Web addresses only: an entry synced from another device must not launch any other URL handler (L30).
+                                if let u = URL(string: e.url.contains("://") ? e.url : "https://" + e.url), !e.url.isEmpty,
+                                   let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http" {
                                     Button { NSWorkspace.shared.open(u) } label: { Image(systemName: "arrow.up.right.square") }
                                         .buttonStyle(.borderless).accessibilityLabel("Open website").testID("login-open")
                                 }

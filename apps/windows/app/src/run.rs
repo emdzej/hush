@@ -77,6 +77,8 @@ fn native_hwnd(p: &Picker) -> Option<HWND> {
 }
 
 pub fn main() {
+    // Files left from pastes in an earlier run (L20).
+    crate::clipboard::prune_paste_dir(std::time::Duration::from_secs(600));
     let args = parse_args();
     util::init_dpi();
     // The UI language follows Windows (HUSH_LANG=pl or =en overrides it, for testing).
