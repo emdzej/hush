@@ -38,6 +38,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("com.google.zxing:core:3.5.3") // reads a Wi-Fi QR code from a picked image
     // UniFFI's Kotlin bindings call the engine through JNA.
     implementation("net.java.dev.jna:jna:5.15.0@aar")
 
