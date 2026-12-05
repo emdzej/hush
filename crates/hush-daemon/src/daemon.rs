@@ -79,6 +79,11 @@ impl Config {
     }
 }
 
+/// How long an mDNS advertisement id and network token last.
+const ADVERT_WINDOW_SECS: u64 = 900;
+/// How long after seeing a device without an identity this one shows its names.
+const JOINER_NEAR_MS: u64 = 10 * 60 * 1000;
+
 /// Most devices kept in the list of devices seen on the network.
 const MAX_DISCOVERED: usize = 256;
 
@@ -219,6 +224,12 @@ pub struct Inner {
     pub(crate) discovered: Mutex<HashMap<String, Discovered>>,
     /// Open connections from untrusted devices, by address.
     untrusted: Mutex<HashMap<std::net::IpAddr, usize>>,
+    /// The random advertisement id and the window it was made for.
+    advert_id: Mutex<(u64, String)>,
+    /// When a device without an identity (one that may want to join) was last seen advertising.
+    joiner_seen_ms: std::sync::atomic::AtomicU64,
+    /// Addresses of our own devices found by their token, and when each was last dialled.
+    tried_addrs: Mutex<HashMap<SocketAddr, u64>>,
     /// While set, local copies are not recorded or announced.
     pub paused: std::sync::atomic::AtomicBool,
     closed: std::sync::atomic::AtomicBool,
@@ -226,12 +237,29 @@ pub struct Inner {
 
 #[derive(Clone, Debug)]
 pub struct Discovered {
+    /// Empty while the device does not show its name (see [`Daemon::advertisement`]).
     pub name: String,
     /// The identity's name as the device advertises it (unverified until joined); empty if none.
     pub identity_name: String,
+    /// A random id for this advertisement, not the device key; it changes every 15 minutes.
     pub key: String,
+    /// The rotating network token (hex), empty before the device has an identity.
     pub net: String,
     pub addrs: Vec<SocketAddr>,
+    /// Set by the engine: the token is this identity's, so the device is one of ours.
+    pub ours: bool,
+}
+
+/// What this device puts in its mDNS (or Bonjour) record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Advert {
+    /// Random per 15-minute window: the record's instance name and its `key` value.
+    pub id: String,
+    /// The network token, empty before an identity.
+    pub net: String,
+    /// Empty unless a device that wants to join is nearby (or this one has no identity yet).
+    pub name: String,
+    pub identity_name: String,
 }
 
 #[derive(Clone)]
@@ -408,6 +436,9 @@ impl Daemon {
             join_granted: std::sync::atomic::AtomicBool::new(false),
             discovered: Mutex::new(HashMap::new()),
             untrusted: Mutex::new(HashMap::new()),
+            advert_id: Mutex::new((u64::MAX, String::new())),
+            joiner_seen_ms: std::sync::atomic::AtomicU64::new(0),
+            tried_addrs: Mutex::new(HashMap::new()),
             paused: std::sync::atomic::AtomicBool::new(false),
             closed: std::sync::atomic::AtomicBool::new(false),
         });
@@ -897,22 +928,74 @@ impl Daemon {
         &self.inner.cfg.data_dir
     }
 
+    /// Devices that show a name: those a person can pick to join. Our own devices, found by their token, are
+    /// dialled instead of listed.
     pub fn discovered(&self) -> Vec<Discovered> {
-        self.inner.discovered.lock().unwrap().values().cloned().collect()
+        self.inner.discovered.lock().unwrap().values().filter(|d| !d.name.is_empty()).cloned().collect()
+    }
+
+    /// What to advertise on the local network (L1). No fixed identifier: the id is random and changes every 15
+    /// minutes, and the network appears as a token only this identity's devices can recognise. Names, which a person
+    /// needs to pick a network to join, are shown only while a device that could join is nearby, or while this one
+    /// has no identity yet.
+    pub fn advertisement(&self) -> Advert {
+        let window = now_ms() / 1000 / ADVERT_WINDOW_SECS;
+        let id = {
+            let mut g = self.inner.advert_id.lock().unwrap();
+            if g.0 != window {
+                *g = (window, hex::encode(SecretKey::generate().as_bytes()));
+            }
+            g.1.clone()
+        };
+        let net = self.net_token(window).map(hex::encode).unwrap_or_default();
+        let joiner_near = now_ms().saturating_sub(self.inner.joiner_seen_ms.load(std::sync::atomic::Ordering::Relaxed)) < JOINER_NEAR_MS;
+        let show = !self.initialized() || joiner_near;
+        Advert {
+            id,
+            net,
+            name: if show { self.inner.cfg.device_name.clone() } else { String::new() },
+            identity_name: if show { self.identity_name().map(|n| n.name).unwrap_or_default() } else { String::new() },
+        }
+    }
+
+    /// The mDNS network token for a 15-minute window, from the newest vault key (or the one before it).
+    fn net_token_with(key: &SecretKey, window: u64) -> [u8; 16] {
+        let h = Sha256::new().chain_update(b"hush/mdns-net/v1").chain_update(key.as_bytes()).chain_update(window.to_be_bytes()).finalize();
+        h[..16].try_into().expect("16 bytes")
+    }
+
+    fn net_token(&self, window: u64) -> Option<[u8; 16]> {
+        self.inner.identity_pub.read().unwrap().as_ref()?;
+        let (_, key) = self.current_key().ok()?;
+        Some(Self::net_token_with(&key, window))
+    }
+
+    /// Whether an advertised token is this identity's (this window or the next or previous; the two newest keys).
+    fn net_token_matches(&self, token: &str) -> bool {
+        let Ok(t) = hex::decode(token) else { return false };
+        if self.inner.identity_pub.read().unwrap().is_none() {
+            return false;
+        }
+        let window = now_ms() / 1000 / ADVERT_WINDOW_SECS;
+        let keys: Vec<SecretKey> = self.inner.vault_keys.read().unwrap().values().rev().take(2).cloned().collect();
+        keys.iter().any(|k| [window.saturating_sub(1), window, window + 1].iter().any(|w| Self::net_token_with(k, *w)[..] == t[..]))
     }
 
     /// Record a device seen on the network, by our own mDNS browser or by the platform's (Bonjour on
-    /// iOS). Devices in our network are also remembered as peers so they get dialled. Our own
+    /// iOS). One of ours (by its token) is dialled; the TLS handshake then shows which device it is. Our own
     /// advertisement is ignored.
-    pub fn note_discovered(&self, rec: Discovered) {
-        if rec.key == hex::encode(self.device_key()) {
+    pub fn note_discovered(&self, mut rec: Discovered) {
+        if rec.key == self.inner.advert_id.lock().unwrap().1 {
             return;
         }
-        let ours = self.status().net_id.is_some_and(|n| n == rec.net);
-        let peer = ours.then(|| hex::decode(&rec.key).ok().and_then(|v| PublicKey::try_from(v).ok())).flatten();
-        let (name, addrs) = (rec.name.clone(), rec.addrs.clone());
+        rec.ours = !rec.net.is_empty() && self.net_token_matches(&rec.net);
+        if rec.net.is_empty() {
+            // A device with no identity: it may be about to join, so this one shows its names for a while.
+            self.inner.joiner_seen_ms.store(now_ms(), std::sync::atomic::Ordering::Relaxed);
+        }
+        let (ours, addrs) = (rec.ours, rec.addrs.clone());
         {
-            // Bounded: every device on the network can advertise, and as many times as it likes under new keys.
+            // Bounded: every device on the network can advertise, and as many times as it likes under new ids.
             let mut list = self.inner.discovered.lock().unwrap();
             if !list.contains_key(&rec.key) && list.len() >= MAX_DISCOVERED {
                 if let Some(k) = list.keys().next().cloned() {
@@ -921,8 +1004,20 @@ impl Daemon {
             }
             list.insert(rec.key.clone(), rec);
         }
-        if let Some(k) = peer {
-            self.note_peer(k, name, addrs);
+        if ours {
+            let connected: Vec<SocketAddr> = self.inner.conns.lock().unwrap().values().map(|c| c.remote_address()).collect();
+            let now = now_ms();
+            let due: Vec<SocketAddr> = {
+                let mut tried = self.inner.tried_addrs.lock().unwrap();
+                tried.retain(|_, t| now.saturating_sub(*t) < 60_000);
+                addrs.into_iter().filter(|a| !connected.contains(a) && tried.insert(*a, now).is_none()).collect()
+            };
+            for a in due {
+                let d = self.clone();
+                tokio::spawn(async move {
+                    let _ = tokio::time::timeout(Duration::from_secs(5), d.dial(a)).await;
+                });
+            }
         }
     }
 
@@ -1793,6 +1888,15 @@ impl Daemon {
         let conn = peer.conn.clone();
         let key = peer.key;
         self.register(key, conn.clone());
+        if over_link.is_none() {
+            // Remember where it answered, so it is dialled again later (devices found by token have no key in their
+            // advertisement to remember them by).
+            let mut known = self.inner.known.lock().unwrap();
+            let p = known.entry(key).or_insert_with(|| PeerInfo { name: String::new(), addrs: Vec::new() });
+            if !p.addrs.contains(&addr) {
+                p.addrs.push(addr);
+            }
+        }
         let d = self.clone();
         tokio::spawn(async move { d.serve(peer).await });
         self.sync(&conn).await

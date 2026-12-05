@@ -451,12 +451,11 @@ impl Hush {
     }
 
     pub fn discovered(&self) -> Vec<DiscoveredInfo> {
-        let ours = self.d.status().net_id;
         self.d
             .discovered()
             .into_iter()
             .map(|x| DiscoveredInfo {
-                ours: ours.as_deref() == Some(x.net.as_str()),
+                ours: x.ours,
                 name: x.name,
                 identity_name: x.identity_name,
                 key: x.key,
@@ -475,7 +474,8 @@ impl Hush {
             return;
         }
         let addrs = parse_discovered_addrs(&addrs);
-        self.d.note_discovered(hush_daemon::daemon::Discovered { name, identity_name, key, net, addrs });
+        let _rt = self.rt.enter(); // one of ours is dialled at once, from a task
+        self.d.note_discovered(hush_daemon::daemon::Discovered { name, identity_name, key, net, addrs, ours: false });
     }
 
     /// A device reported by `note_discovered` stopped advertising.
@@ -484,18 +484,12 @@ impl Hush {
     }
 
     /// What to advertise for this device when the platform does the advertising (iOS Bonjour).
-    /// Matches the engine's own mDNS record: instance name, port and TXT `key`, `net`, `name`, `idn`.
+    /// Matches the engine's own mDNS record: instance name, port and TXT `key` (a random id), `net` (a rotating
+    /// token), `name`, `idn` (both empty unless a device that may join is nearby). Changes every 15 minutes.
     pub fn advertisement(&self) -> Option<Advertisement> {
         let port = self.d.local_addr().ok()?.port();
-        let s = self.d.status();
-        Some(Advertisement {
-            instance: s.device_key[..16].to_owned(),
-            port,
-            key: s.device_key,
-            net: s.net_id.unwrap_or_default(),
-            name: s.device_name,
-            identity_name: s.identity_name.unwrap_or_default(),
-        })
+        let ad = self.d.advertisement();
+        Some(Advertisement { instance: ad.id[..16].to_owned(), port, key: ad.id, net: ad.net, name: ad.name, identity_name: ad.identity_name })
     }
 
     /// Ask the device at any of `addrs` ("ip:port") to let this one join. Returns the code to compare.
@@ -975,12 +969,22 @@ mod tests {
         let b = start(db.path(), "phone");
         a.init().unwrap();
 
+        // Nothing fixed is advertised: a random id, a token instead of the network id, and no names while nobody
+        // nearby could join.
+        let quiet = a.advertisement().unwrap();
+        assert_eq!(quiet.key.len(), 64);
+        assert_ne!(quiet.key, a.status().device_key);
+        assert_eq!(quiet.instance, quiet.key[..16]);
+        assert!(!quiet.net.is_empty() && Some(quiet.net.clone()) != a.status().net_id);
+        assert_eq!((quiet.name.as_str(), quiet.identity_name.as_str()), ("", ""));
+        let bad = b.advertisement().unwrap();
+        assert_eq!(bad.net, "", "no identity yet, no net");
+        assert_eq!(bad.name, "phone", "a device with no identity shows its name");
+
+        // A sees a device with no identity nearby, so it shows its names for a while.
+        a.note_discovered(bad.name.clone(), bad.key.clone(), bad.net.clone(), String::new(), vec![]);
         let ad = a.advertisement().unwrap();
-        assert_eq!(ad.key, a.status().device_key);
-        assert_eq!(ad.instance, ad.key[..16]);
-        assert_eq!(Some(ad.net.clone()), a.status().net_id);
         assert_eq!(ad.name, "laptop");
-        assert_eq!(b.advertisement().unwrap().net, "", "no identity yet, no net");
 
         // B (not yet joined) lists A, and can join it with the addresses it was given.
         let addr = format!("127.0.0.1:{}", ad.port);
@@ -988,6 +992,9 @@ mod tests {
         let seen = b.discovered();
         assert_eq!(seen.len(), 1);
         assert_eq!((seen[0].name.as_str(), seen[0].addrs.clone(), seen[0].ours), ("laptop", vec![addr.clone()], false));
+        // A record without a name is not offered for joining.
+        b.note_discovered(String::new(), "11".repeat(32), quiet.net.clone(), String::new(), vec![addr.clone()]);
+        assert_eq!(b.discovered().len(), 1);
 
         // Our own advertisement and malformed keys are ignored.
         let me = b.advertisement().unwrap();
@@ -1003,11 +1010,10 @@ mod tests {
         b.join_confirm(true).unwrap();
         wait("joined", || b.status().initialized.then_some(()));
 
-        // A learns of B only through a reported discovery (no add_peer) and dials it.
+        // A learns of B only through a reported discovery (no add_peer): it recognises the token and dials it.
         let bd = b.advertisement().unwrap();
-        assert_eq!(bd.net, ad.net, "after joining, B advertises A's network");
+        assert_eq!(bd.net, a.advertisement().unwrap().net, "after joining, B shows the same token as A");
         a.note_discovered(bd.name, bd.key.clone(), bd.net, String::new(), vec![format!("127.0.0.1:{}", bd.port)]);
-        assert!(a.discovered().iter().any(|x| x.key == bd.key && x.ours));
         wait("link", || (a.status().connected > 0 && b.status().connected > 0).then_some(()));
 
         b.forget_discovered(ad.key);

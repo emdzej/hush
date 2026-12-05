@@ -2,8 +2,9 @@ import Foundation
 import Darwin
 
 /// The `_hush._udp` TXT record, exactly as the engine's own mDNS writes it
-/// (crates/hush-daemon/src/discovery.rs): `key` (device key, hex), `net` (network id, empty before
-/// joining), `name` (device name) and `idn` (identity name, may be empty or absent).
+/// (crates/hush-daemon/src/discovery.rs): `key` (a random id, 64 hex digits, renewed every 15 minutes), `net` (a
+/// rotating network token, empty before joining), `name` (device name) and `idn` (identity name). The names are
+/// empty unless a device that may join is nearby; such records still come through, so ours can be dialled.
 /// Pure value code, no networking, so it is unit-tested.
 struct HushTXT: Equatable {
     static let serviceType = "_hush._udp"
@@ -13,13 +14,12 @@ struct HushTXT: Equatable {
     var name: String
     var identityName: String
 
-    /// Decode from text values (`NWTXTRecord.dictionary`). Needs a 64-hex-digit `key` and a `name`;
-    /// a missing `net` or `idn` reads as empty, as an empty value does.
+    /// Decode from text values (`NWTXTRecord.dictionary`). Needs a 64-hex-digit `key`; a missing `net`,
+    /// `name` or `idn` reads as empty, as an empty value does.
     init?(_ txt: [String: String]) {
         let t = Dictionary(txt.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
-        guard let key = t["key"]?.lowercased(), key.count == 64, key.allSatisfy(\.isHexDigit),
-              let name = t["name"], !name.isEmpty else { return nil }
-        self.init(key: key, net: t["net"] ?? "", name: name, identityName: t["idn"] ?? "")
+        guard let key = t["key"]?.lowercased(), key.count == 64, key.allSatisfy(\.isHexDigit) else { return nil }
+        self.init(key: key, net: t["net"] ?? "", name: t["name"] ?? "", identityName: t["idn"] ?? "")
     }
 
     /// Decode from raw values (`NetService.dictionary(fromTXTRecord:)`).

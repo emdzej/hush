@@ -113,7 +113,7 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             json!({})
         }
         Peers => json!(d.peers().into_iter().map(|(name, key, connected, addrs)| json!({"name": name, "key": key, "connected": connected, "addrs": addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>()})).collect::<Vec<_>>()),
-        Discovered => json!(d.discovered().into_iter().map(|x| json!({"name": x.name, "identity_name": x.identity_name, "key": x.key, "net": x.net, "addrs": x.addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>(), "ours": d.status().net_id.as_deref() == Some(x.net.as_str())})).collect::<Vec<_>>()),
+        Discovered => json!(d.discovered().into_iter().map(|x| json!({"name": x.name, "identity_name": x.identity_name, "key": x.key, "net": x.net, "addrs": x.addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>(), "ours": x.ours})).collect::<Vec<_>>()),
         PeerAdd { addr } => {
             d.add_peer(addr.parse().map_err(|_| Error::msg("expected host:port as an IP address and port"))?);
             json!({})
