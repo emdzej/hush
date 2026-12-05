@@ -1222,17 +1222,42 @@ impl Daemon {
             .filter_map(|(_, v)| ciborium::from_reader::<KeySeal, _>(v).ok())
             .filter(|k| k.to == me)
             .collect();
-        let held = self.inner.vault_keys.read().unwrap().keys().copied().collect::<std::collections::BTreeSet<u32>>();
+        let held: BTreeMap<u32, [u8; 32]> = self.inner.vault_keys.read().unwrap().iter().map(|(e, k)| (*e, *k.as_bytes())).collect();
         let mut found = Vec::new();
-        for k in seals.into_iter().filter(|k| !held.contains(&k.epoch)) {
-            if let Ok(pt) = self.inner.enc.open(&keyseal_aad(k.epoch, &me), &k.blob) {
-                if let Ok(arr) = <[u8; 32]>::try_from(&pt[..]) {
+        let mut replaced = Vec::new();
+        for k in seals {
+            let Ok(pt) = self.inner.enc.open(&keyseal_aad(k.epoch, &me), &k.blob) else { continue };
+            let Ok(arr) = <[u8; 32]>::try_from(&pt[..]) else { continue };
+            match held.get(&k.epoch) {
+                None => found.push((k.epoch, arr)),
+                // Two devices rotated in the same second and chose the same epoch with different keys (M2). The
+                // seal that wins in the log is the same on every device, so everyone takes that key.
+                Some(mine) if *mine != arr => {
                     found.push((k.epoch, arr));
+                    replaced.push((k.epoch, SecretKey::from_bytes(*mine)));
+                }
+                Some(_) => {}
+            }
+        }
+        // Entries sealed with a key being replaced are read with it first and written again afterwards, under the
+        // current key, so they stay readable everywhere.
+        let mut rewrite = Vec::new();
+        if !replaced.is_empty() {
+            let lww = self.inner.lww.lock().unwrap();
+            for (id, blob) in lww.live().filter(|(id, _)| !is_internal(id)) {
+                let Some(epoch) = blob.get(..4).and_then(|b| b.try_into().ok()).map(u32::from_be_bytes) else { continue };
+                if let Some((_, old)) = replaced.iter().find(|(e, _)| *e == epoch) {
+                    if let Ok(e) = hush_vault::open_entry(old, id, &blob[4..]) {
+                        rewrite.push((*id, e));
+                    }
                 }
             }
         }
         if !found.is_empty() {
             let _ = self.add_vault_keys(found);
+        }
+        for (id, e) in rewrite {
+            let _ = self.vault_put(Some(id), &e);
         }
     }
 
@@ -1646,18 +1671,27 @@ impl Daemon {
         self.inner.link_hub.frame_in(id, frame);
     }
 
-    /// What this device shows on links so its other devices recognise it (rotates; None before an identity).
-    pub fn presence_token(&self) -> Option<[u8; 8]> {
-        let idp = (*self.inner.identity_pub.read().unwrap())?;
-        Some(hush_net::link::presence_token(&idp, now_ms() / 1000))
+    /// The secret behind the link token: derived from a vault key, so only current members know it. A removal
+    /// rotates the vault key, and with it the token a removed device could recognise (M13).
+    fn presence_secret(key: &SecretKey) -> [u8; 32] {
+        Sha256::new().chain_update(b"hush/link-presence-key/v2").chain_update(key.as_bytes()).finalize().into()
     }
 
-    /// Whether a device on a link showed this identity's token: worth connecting to.
+    /// What this device shows on links so its other devices recognise it (rotates; None before an identity).
+    pub fn presence_token(&self) -> Option<[u8; 8]> {
+        self.inner.identity_pub.read().unwrap().as_ref()?;
+        let (_, key) = self.current_key().ok()?;
+        Some(hush_net::link::presence_token(&Self::presence_secret(&key), now_ms() / 1000))
+    }
+
+    /// Whether a device on a link showed this identity's token: worth connecting to. The two newest keys are tried,
+    /// so a device that has not yet heard of a rotation is still recognised.
     pub fn presence_matches(&self, token: &[u8]) -> bool {
-        match *self.inner.identity_pub.read().unwrap() {
-            Some(idp) => hush_net::link::presence_matches(&idp, now_ms() / 1000, token),
-            None => false,
+        if self.inner.identity_pub.read().unwrap().is_none() {
+            return false;
         }
+        let keys: Vec<SecretKey> = self.inner.vault_keys.read().unwrap().values().rev().take(2).cloned().collect();
+        keys.iter().any(|k| hush_net::link::presence_matches(&Self::presence_secret(k), now_ms() / 1000, token))
     }
 
     fn spawn_maintain(&self) {

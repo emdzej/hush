@@ -100,6 +100,12 @@ async fn run(d: Daemon) -> Result<(), String> {
 /// Not already linked or being linked, and not a stranger seen in the last 15 minutes.
 fn worth_trying(state: &Arc<Mutex<State>>, id: &PeripheralId) -> bool {
     let mut g = state.lock().unwrap();
+    // Forget what no longer matters, so every device that ever passed by does not stay in memory (L14).
+    g.busy.retain(|_, t| t.elapsed() < Duration::from_secs(30));
+    g.strangers.retain(|_, t| t.elapsed() < Duration::from_secs(900));
+    if g.strangers.len() > 1024 {
+        g.strangers.clear();
+    }
     if g.by_device.contains_key(id) || g.busy.get(id).is_some_and(|t| t.elapsed() < Duration::from_secs(30)) {
         return false;
     }

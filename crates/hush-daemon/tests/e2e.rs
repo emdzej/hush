@@ -384,6 +384,9 @@ async fn removed_device_loses_access_to_new_data_and_peers_follow() {
 
     let before = a.vault_put(None, &entry("before", "old-pw")).unwrap();
     eventually("C has it", || async { c.vault_get(&before).unwrap() }).await;
+    // What C can compute with what it holds: the Bluetooth token its devices show right now.
+    let token_c_knows = c.presence_token().unwrap();
+    assert_eq!(a.presence_token(), Some(token_c_knows));
 
     a.remove_device(&c.device_key()).await.unwrap();
     assert_eq!(a.devices().unwrap().len(), 2);
@@ -396,6 +399,10 @@ async fn removed_device_loses_access_to_new_data_and_peers_follow() {
     let epoch = a.status().key_epoch.unwrap();
     assert!(epoch > 0);
     eventually("B has the new key", || async { (b.status().key_epoch == Some(epoch)).then_some(()) }).await;
+    // The token follows the vault key: A and B still recognise each other, C cannot recognise them (M13).
+    let token_now = a.presence_token().unwrap();
+    assert_ne!(token_now, token_c_knows);
+    assert!(b.presence_matches(&token_now));
     let after = b.vault_put(None, &entry("after", "new-pw")).unwrap();
     eventually("A reads B's new entry", || async { a.vault_get(&after).unwrap() }).await;
     // C, still running, learned of its removal and erased its passwords: keys, entries and all.
@@ -851,4 +858,22 @@ async fn strangers_cannot_flood_the_join_list_or_send_large_messages() {
     let _ = s.finish();
     let got = tokio::time::timeout(Duration::from_secs(5), hush_net::frame::read_msg::<Resp>(&mut r)).await;
     assert!(!matches!(got, Ok(Ok(Resp::JoinNonce(_)))), "a 1 MB request must not be served");
+}
+
+#[tokio::test]
+async fn two_devices_rotating_in_the_same_second_end_up_with_one_key() {
+    let (a, _da) = new_device("laptop").await;
+    let (b, _db) = new_device("phone").await;
+    pair(&a, &b).await;
+    eventually("connected", || async { (a.status().connected > 0 && b.status().connected > 0).then_some(()) }).await;
+    // Back to back, before either hears of the other's: both pick the same epoch with different keys.
+    let ea = a.rotate_vault_key().unwrap();
+    let eb = b.rotate_vault_key().unwrap();
+    let ia = a.vault_put(None, &entry("from-a", "pw-a")).unwrap();
+    let ib = b.vault_put(None, &entry("from-b", "pw-b")).unwrap();
+    eprintln!("epochs {ea} {eb}");
+    // Whichever key wins, each device reads what the other wrote under the losing one.
+    eventually("A reads B's entry", || async { a.vault_get(&ib).ok().flatten().filter(|e| e.password == "pw-b") }).await;
+    eventually("B reads A's entry", || async { b.vault_get(&ia).ok().flatten().filter(|e| e.password == "pw-a") }).await;
+    assert_eq!(a.status().key_epoch, b.status().key_epoch);
 }
