@@ -245,6 +245,7 @@ public struct DeviceInfo: Codable, Equatable, Identifiable {
 public struct InitResult: Codable, Equatable { public var phrase: String }
 public struct JoinResult: Codable, Equatable { public var code: String }
 public struct ImportResult: Codable, Equatable { public var imported: Int }
+public struct RestoreResult: Codable, Equatable { public var restored: Int }
 public struct PathResult: Codable, Equatable { public var path: String }
 public struct ExportResult: Codable, Equatable { public var data: String }
 public struct IdResult: Codable, Equatable { public var id: String }

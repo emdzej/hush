@@ -65,7 +65,7 @@ struct MainView: View {
         } detail: {
             VStack(spacing: 0) {
                 if model.status?.removalConflict == true {
-                    Label("Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: in Terminal, run hush remove followed by the device you no longer trust, and --with-phrase.", systemImage: "exclamationmark.triangle.fill")
+                    Label("Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: in Devices, remove the one you no longer trust.", systemImage: "exclamationmark.triangle.fill")
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.orange.opacity(0.12)).foregroundStyle(.orange)
                         .testID("conflict-banner")
