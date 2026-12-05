@@ -35,6 +35,39 @@ impl Peer {
 impl Node {
     /// Bind a UDP socket. `policy` is applied to every peer, inbound and outbound.
     pub fn bind(addr: SocketAddr, device: &DeviceKey, policy: Policy) -> Result<Self> {
+        let (server_cfg, client_cfg) = configs(device, policy)?;
+        let mut endpoint = quinn::Endpoint::server(server_cfg, addr).map_err(|e| Error::Io(e.to_string()))?;
+        endpoint.set_default_client_config(client_cfg);
+        Ok(Self { endpoint, key: device.public() })
+    }
+
+    /// A second endpoint over non-IP links ([`crate::link`]): the same keys and policy, tuned for slow links
+    /// (fixed 1200-byte datagrams, a patient idle timeout, keep-alives so a quiet link is not dropped).
+    pub fn bind_link(hub: crate::link::LinkHub, device: &DeviceKey, policy: Policy) -> Result<Self> {
+        let (mut server_cfg, mut client_cfg) = configs(device, policy)?;
+        let mut t = quinn::TransportConfig::default();
+        t.initial_mtu(crate::link::LINK_MTU).min_mtu(crate::link::LINK_MTU).mtu_discovery_config(None);
+        t.max_idle_timeout(Some(std::time::Duration::from_secs(60).try_into().expect("60 s fits")));
+        t.keep_alive_interval(Some(std::time::Duration::from_secs(15)));
+        t.initial_rtt(std::time::Duration::from_millis(300));
+        let t = Arc::new(t);
+        server_cfg.transport_config(t.clone());
+        client_cfg.transport_config(t);
+        let mut endpoint = quinn::Endpoint::new_with_abstract_socket(
+            quinn::EndpointConfig::default(),
+            Some(server_cfg),
+            Arc::new(hub),
+            Arc::new(quinn::TokioRuntime),
+        )
+        .map_err(|e| Error::Io(e.to_string()))?;
+        endpoint.set_default_client_config(client_cfg);
+        Ok(Self { endpoint, key: device.public() })
+    }
+}
+
+/// TLS 1.3 both ways, pinned to device keys by `policy`; the same for every endpoint of this device.
+fn configs(device: &DeviceKey, policy: Policy) -> Result<(quinn::ServerConfig, quinn::ClientConfig)> {
+    {
         let (cert, key) = device_cert(device)?;
         let verifier = PinVerifier::new(policy);
         let versions = &[&rustls::version::TLS13];
@@ -59,13 +92,12 @@ impl Node {
         let server_cfg = quinn::ServerConfig::with_crypto(Arc::new(
             QuicServerConfig::try_from(server).map_err(|e| Error::Tls(e.to_string()))?,
         ));
-        let mut endpoint = quinn::Endpoint::server(server_cfg, addr).map_err(|e| Error::Io(e.to_string()))?;
-        endpoint.set_default_client_config(quinn::ClientConfig::new(Arc::new(
-            QuicClientConfig::try_from(client).map_err(|e| Error::Tls(e.to_string()))?,
-        )));
-        Ok(Self { endpoint, key: device.public() })
+        let client_cfg = quinn::ClientConfig::new(Arc::new(QuicClientConfig::try_from(client).map_err(|e| Error::Tls(e.to_string()))?));
+        Ok((server_cfg, client_cfg))
     }
+}
 
+impl Node {
     pub fn local_addr(&self) -> Result<SocketAddr> {
         self.endpoint.local_addr().map_err(|e| Error::Io(e.to_string()))
     }
@@ -143,6 +175,55 @@ mod tests {
         assert_eq!(reply, "echo:ping");
         peer.conn.close(0u32.into(), b"done");
         let _ = t(server).await;
+    }
+
+    /// Two endpoints joined by a fake radio: 185-byte frames (a typical BLE MTU), and every 13th frame lost.
+    #[tokio::test]
+    async fn peers_talk_over_a_lossy_small_frame_link() {
+        use crate::link::{link_addr, LinkHub};
+        let (a, b) = (DeviceKey::generate(), DeviceKey::generate());
+        let (ha, mut out_a) = LinkHub::new();
+        let (hb, mut out_b) = LinkHub::new();
+        // A sees the link to B as id 1; B sees the same link (to A) as id 2.
+        ha.link_up(1, 185);
+        hb.link_up(2, 185);
+        let (ha2, hb2) = (ha.clone(), hb.clone());
+        tokio::spawn(async move {
+            let mut n = 0u32;
+            while let Some(o) = out_a.recv().await {
+                n += 1;
+                if n % 13 != 0 { hb2.frame_in(2, &o.frame); }
+            }
+        });
+        tokio::spawn(async move {
+            let mut n = 0u32;
+            while let Some(o) = out_b.recv().await {
+                n += 1;
+                if n % 13 != 0 { ha2.frame_in(1, &o.frame); }
+            }
+        });
+        let na = Node::bind_link(ha, &a, trust(&[b.public()])).unwrap();
+        let nb = Node::bind_link(hb, &b, trust(&[a.public()])).unwrap();
+        let big: Vec<u8> = (0..20_000u32).map(|i| (i * 7) as u8).collect();
+        let expect = big.clone();
+        let server = tokio::spawn(async move {
+            let peer = nb.accept().await.unwrap().unwrap();
+            assert_eq!(peer.key, a.public());
+            let (mut send, mut recv) = peer.conn.accept_bi().await.unwrap();
+            let msg: Vec<u8> = read_msg(&mut recv).await.unwrap();
+            assert_eq!(msg, expect);
+            write_msg(&mut send, &"got it".to_string()).await.unwrap();
+            send.finish().unwrap();
+            peer.conn.closed().await;
+        });
+        let peer = tokio::time::timeout(Duration::from_secs(30), na.connect(link_addr(1))).await.expect("handshake timed out").unwrap();
+        assert_eq!(peer.key, b.public(), "the link is authenticated like any other connection");
+        let (mut send, mut recv) = peer.conn.open_bi().await.unwrap();
+        write_msg(&mut send, &big).await.unwrap();
+        let reply: String = tokio::time::timeout(Duration::from_secs(30), read_msg(&mut recv)).await.expect("reply timed out").unwrap();
+        assert_eq!(reply, "got it");
+        peer.conn.close(0u32.into(), b"done");
+        let _ = tokio::time::timeout(Duration::from_secs(5), server).await;
     }
 
     #[tokio::test]
