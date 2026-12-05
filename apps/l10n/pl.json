@@ -598,5 +598,15 @@
         "other": "%lld urządzenia czeka na zatwierdzenie: otwórz Hush"
       }
     }
-  }
+  },
+  "WPA": "WPA",
+  "WEP": "WEP",
+  "Show QR code": "Pokaż kod QR",
+  "Import saved networks": "Importuj zapisane sieci",
+  "Delete this network?": "Usunąć tę sieć?",
+  "Enter the network name first.": "Najpierw wpisz nazwę sieci.",
+  "Joining %@…": "Łączenie z siecią %@…",
+  "Joined %@.": "Połączono z siecią %@.",
+  "Could not join: %@": "Nie udało się połączyć: %@",
+  "Wi-Fi networks imported: %lld, skipped: %lld": "Zaimportowane sieci Wi-Fi: %1$lld, pominięte: %2$lld"
 }
