@@ -176,13 +176,31 @@ unsafe fn mark_transient() -> Result<(), String> {
     set_bytes(register("CanUploadToCloudClipboard"), &zero)
 }
 
+/// File clips are pasted from here, and kept only long enough for the app they went into to read them (L20).
+pub fn paste_dir() -> std::path::PathBuf {
+    std::env::temp_dir().join("hush-paste")
+}
+
+/// Removes pasted files older than `age` (zero: all of them). Run before each file paste and at start.
+pub fn prune_paste_dir(age: std::time::Duration) {
+    let Ok(rd) = std::fs::read_dir(paste_dir()) else { return };
+    let now = std::time::SystemTime::now();
+    for e in rd.flatten() {
+        let old = e.metadata().and_then(|m| m.modified()).map(|m| now.duration_since(m).unwrap_or_default() >= age).unwrap_or(true);
+        if old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// Put a clip on the clipboard for a paste: text as text, PNG as PNG + DIBV5, anything else as a file.
 /// `transient` marks it as a hand-off (a paste) that history and cloud sync should skip; a deliberate
 /// "copy this" from the tray passes false.
 pub fn write_clip(c: &ClipContent, transient: bool) -> Result<(), String> {
     let drop_file = |c: &ClipContent| -> Result<std::path::PathBuf, String> {
-        let dir = std::env::temp_dir().join("hush-paste");
+        let dir = paste_dir();
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        prune_paste_dir(std::time::Duration::from_secs(600));
         // Keep the real name when there is one (without any path), else an id-based one.
         let name = c
             .name

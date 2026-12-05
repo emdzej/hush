@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        Paster.pruneTemp(olderThan: 600) // left from a previous run (L8)
         MainMenu.install()
         main.capturable = flags.capturable
         main.startDaemon = { [weak self] in self?.startDaemon() }
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
+    func applicationWillTerminate(_ n: Notification) { Paster.pruneTemp(olderThan: 0) } // pasted file clips (L8)
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { openMain(); return true }
 
     // MARK: actions

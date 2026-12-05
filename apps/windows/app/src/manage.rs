@@ -57,6 +57,8 @@ pub struct Manage {
     revealed_login: Option<String>,
     /// Bumped whenever the shown login changes, so an old one-time-code ticker stops.
     otp_ticket: u64,
+    /// `otp_ticket`, readable from the code task, so it stops when the login changes or goes (L18).
+    otp_live: std::sync::Arc<std::sync::atomic::AtomicU64>,
     pending: Vec<PendingJoin>,
     device_rows: Vec<logic::DeviceRow>,
     confirm: Option<Confirm>,
@@ -135,6 +137,7 @@ impl Manage {
             selected_login: None,
             revealed_login: None,
             otp_ticket: 0,
+            otp_live: Default::default(),
             pending: vec![],
             device_rows: vec![],
             confirm: None,
@@ -734,6 +737,7 @@ impl Manage {
         self.win.set_detail_qr(slint::Image::default());
         self.win.set_detail_qr_shown(false);
         self.otp_ticket += 1;
+        self.otp_live.store(self.otp_ticket, std::sync::atomic::Ordering::Relaxed);
         self.apply_capture();
         // The password comes along but is dropped at once: only what is not secret is kept for display.
         let client = self.client.clone();
@@ -894,13 +898,24 @@ impl Manage {
     /// Show the login's one-time code and count it down; fetch the next one when it runs out.
     fn start_otp(&mut self, id: String) {
         self.otp_ticket += 1;
+        self.otp_live.store(self.otp_ticket, std::sync::atomic::Ordering::Relaxed);
         let ticket = self.otp_ticket;
         let client = self.client.clone();
+        let live = self.otp_live.clone();
         self.rt.spawn(async move {
+            let current = || live.load(std::sync::atomic::Ordering::Relaxed) == ticket;
+            let mut failures = 0;
             loop {
+                if !current() { return; }
                 let c = match client.vault_code(&id).await {
-                    Ok(c) => c,
-                    Err(_) => { tokio::time::sleep(Duration::from_secs(5)).await; continue; }
+                    Ok(c) => { failures = 0; c }
+                    Err(_) => {
+                        // The login was deleted or its code removed: stop after a few tries rather than forever.
+                        failures += 1;
+                        if failures >= 3 { return; }
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        continue;
+                    }
                 };
                 let mut left = c.remaining;
                 let code = display_code(&c.code);

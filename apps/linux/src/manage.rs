@@ -175,7 +175,7 @@ fn set_autostart(on: bool) -> std::io::Result<()> {
     std::fs::create_dir_all(p.parent().unwrap())?;
     std::fs::write(
         &p,
-        format!("[Desktop Entry]\nType=Application\nName=Hush\nComment=Clipboard and passwords between your own devices\nExec={} --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n", exe.display()),
+        format!("[Desktop Entry]\nType=Application\nName=Hush\nComment=Clipboard and passwords between your own devices\nExec={} --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n", model::desktop_exec_arg(&exe.to_string_lossy())),
     )
 }
 
@@ -1031,19 +1031,27 @@ impl Manager {
         }
         if let Some(id) = id.clone() {
             // Refresh once a second while the dialog is open; it stops when the window is gone.
+            // The request runs on a worker, never on the GTK main thread, and one at a time (L18).
             let (this, o, cr, cl, ll, rg, wk) = (self.clone(), otp.clone(), code_row.clone(), code_label.clone(), left_label.clone(), ring.clone(), win.downgrade());
+            let busy = Rc::new(std::cell::Cell::new(false));
             let tick = move || -> glib::ControlFlow {
                 let Some(_w) = wk.upgrade() else { return glib::ControlFlow::Break };
                 if o.text().is_empty() { cr.set_visible(false); return glib::ControlFlow::Continue }
-                match this.client.vault_code(&id) {
-                    Ok(c) => {
-                        cl.set_label(&model::group_code(&c.code));
-                        ll.set_label(&plural("%lld seconds left", c.remaining));
-                        rg.set_fraction(c.remaining as f64 / c.period.max(1) as f64);
-                        cr.set_visible(true);
+                if busy.replace(true) { return glib::ControlFlow::Continue }
+                let (client, id, busy, cr, cl, ll, rg) = (this.client.clone(), id.clone(), busy.clone(), cr.clone(), cl.clone(), ll.clone(), rg.clone());
+                glib::spawn_future_local(async move {
+                    let r = gio::spawn_blocking(move || client.vault_code(&id)).await;
+                    busy.set(false);
+                    match r {
+                        Ok(Ok(c)) => {
+                            cl.set_label(&model::group_code(&c.code));
+                            ll.set_label(&plural("%lld seconds left", c.remaining));
+                            rg.set_fraction(c.remaining as f64 / c.period.max(1) as f64);
+                            cr.set_visible(true);
+                        }
+                        _ => cr.set_visible(false),
                     }
-                    Err(_) => cr.set_visible(false),
-                }
+                });
                 glib::ControlFlow::Continue
             };
             tick();
