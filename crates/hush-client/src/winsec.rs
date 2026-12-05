@@ -117,3 +117,34 @@ pub fn owned_by_current_user(handle: HANDLE) -> io::Result<bool> {
         Ok(same)
     }
 }
+
+/// Write `data` to a new file (replacing any old one) that only this user can open: the recovery phrase and backups
+/// (L16). The file is created with the owner-only descriptor, so it is never readable by others, even briefly.
+pub fn write_private(path: &std::path::Path, data: &[u8]) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, WriteFile, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL};
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    let sec = OwnerOnly::new()?;
+    // CREATE_ALWAYS keeps an existing file's descriptor: remove it first so the new one applies.
+    let _ = std::fs::remove_file(path);
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    unsafe {
+        let h = CreateFileW(wide.as_ptr(), GENERIC_WRITE, 0, &sec.attrs, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, std::ptr::null_mut());
+        if h.is_null() || h as isize == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut done = 0usize;
+        while done < data.len() {
+            let chunk = (data.len() - done).min(1 << 30) as u32;
+            let mut n = 0u32;
+            if WriteFile(h, data.as_ptr().add(done), chunk, &mut n, std::ptr::null_mut()) == 0 {
+                let e = io::Error::last_os_error();
+                CloseHandle(h);
+                return Err(e);
+            }
+            done += n as usize;
+        }
+        CloseHandle(h);
+    }
+    Ok(())
+}
