@@ -184,6 +184,14 @@ public struct HushClient {
     public func join(target: String) async throws -> String { try await call("join", ["target": target], as: JoinResult.self, timeout: 40).code }
     public func devices() async throws -> [DeviceInfo] { try await call("devices") }
     public func removeDevice(target: String) async throws { _ = try await call("device_remove", ["target": target], as: Empty.self, timeout: 150) }
+    /// Remove a device with a removal the recovery phrase signs: settles two devices that removed each other (H1).
+    public func removeDevice(target: String, phrase: String) async throws {
+        _ = try await call("device_remove", ["target": target, "phrase": phrase], as: Empty.self, timeout: 150)
+    }
+    /// Bring back the passwords in a backup file, opened with the recovery phrase. Returns how many came back.
+    public func restoreBackup(phrase: String, data: Data) async throws -> Int {
+        try await call("restore_backup", ["phrase": phrase, "data": data.base64EncodedString()], as: RestoreResult.self, timeout: 120).restored
+    }
     public func addPeer(address: String) async throws { _ = try await call("peer_add", ["addr": address], as: Empty.self) }
 
     // MARK: clips

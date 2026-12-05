@@ -73,6 +73,16 @@
         }
       }
     },
+    "%lld passwords restored": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywrócone hasła: %lld"
+          }
+        }
+      }
+    },
     "%lld seconds left": {
       "localizations": {
         "en": {
@@ -2499,6 +2509,16 @@
         }
       }
     },
+    "Recovery words": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Słowa odzyskiwania"
+          }
+        }
+      }
+    },
     "Redo": {
       "localizations": {
         "pl": {
@@ -2585,6 +2605,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Przywróć"
+          }
+        }
+      }
+    },
+    "Restore from Backup": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywracanie z kopii"
+          }
+        }
+      }
+    },
+    "Restore from Backup…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywróć z kopii…"
           }
         }
       }
@@ -3241,6 +3281,16 @@
         }
       }
     },
+    "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: in Devices, remove the one you no longer trust.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: w Urządzeniach usuń to, któremu już nie ufasz."
+          }
+        }
+      }
+    },
     "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: in Terminal, run hush remove followed by the device you no longer trust, and --with-phrase.": {
       "localizations": {
         "pl": {
@@ -3251,12 +3301,32 @@
         }
       }
     },
+    "Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwa Twoje urządzenia usunęły się nawzajem. Wpisz 24 słowa odzyskiwania, aby to rozstrzygnąć: to usunięcie zostanie nimi podpisane, a urządzenie, które zostawiasz, wróci do Twojej sieci."
+          }
+        }
+      }
+    },
     "Type the network's name first, then read its password from this Mac.": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Najpierw wpisz nazwę sieci, potem odczytaj jej hasło z tego Maca."
+          }
+        }
+      }
+    },
+    "Type your 24 recovery words. They open the backup. Passwords that are missing come back; those you still have, or deleted since, are left as they are.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz 24 słowa odzyskiwania. Otwierają one kopię. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
           }
         }
       }

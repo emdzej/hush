@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var launchAtLogin = false
     @State private var launchNote: String?
     @State private var newName = ""
+    @State private var restoring: Data?
 
     private var inApp: Bool { Bundle.main.bundlePath.hasSuffix(".app") }
     private var version: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? String(localized: "development build") }
@@ -69,6 +70,7 @@ struct SettingsView: View {
                         }
                     }.disabled(model.status?.backupDir == nil).testID("settings-backup-now")
                     Button("Choose Folder…") { chooseBackupFolder() }.testID("settings-backup-choose")
+                    Button("Restore from Backup…") { chooseBackupFile() }.testID("settings-backup-restore")
                     if model.status?.backupDir != nil {
                         Button("Turn Off") { Task { _ = await model.attempt { try await model.client.setBackupDir(nil) }; await model.refresh() } }
                     }
@@ -118,8 +120,22 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
+            if let d = restoring { RestoreBackupSheet(model: model, data: d) }
+        }
         .onAppear { axTrusted = AX.trusted; if inApp { launchAtLogin = SMAppService.mainApp.status == .enabled } }
         .task { while !Task.isCancelled { axTrusted = AX.trusted; try? await Task.sleep(nanoseconds: 2_000_000_000) } }
+    }
+
+    /// A backup file to restore from; the recovery words are asked for next (H3).
+    private func chooseBackupFile() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = true
+        p.canChooseDirectories = false
+        p.directoryURL = model.status?.backupDir.map { URL(fileURLWithPath: $0) }
+        p.prompt = String(localized: "Restore")
+        guard p.runModal() == .OK, let url = p.url, let data = try? Data(contentsOf: url) else { return }
+        restoring = data
     }
 
     private func chooseBackupFolder() {
@@ -144,5 +160,44 @@ struct SettingsView: View {
             launchAtLogin = SMAppService.mainApp.status == .enabled
             launchNote = String(localized: "Could not change this: \(error.localizedDescription)")
         }
+    }
+}
+
+/// The recovery words that open a backup, then the passwords in it come back (H3).
+struct RestoreBackupSheet: View {
+    @ObservedObject var model: AppModel
+    let data: Data
+    @Environment(\.dismiss) private var dismiss
+    @State private var phrase = ""
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Restore from Backup").font(.title2.weight(.semibold))
+            Text("Type your 24 recovery words. They open the backup. Passwords that are missing come back; those you still have, or deleted since, are left as they are.")
+                .font(.callout)
+            TextField("Recovery words", text: $phrase, axis: .vertical).lineLimit(3...5)
+                .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced)).testID("restore-backup-phrase")
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("Restore") {
+                    Task {
+                        busy = true
+                        let words = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+                        phrase = ""
+                        if let n = await model.attempt({ try await model.client.restoreBackup(phrase: words, data: data) }) {
+                            model.show(String(localized: "\(n) passwords restored"))
+                            await model.refresh()
+                            dismiss()
+                        }
+                        busy = false
+                    }
+                }
+                .buttonStyle(.borderedProminent).disabled(busy || phrase.split(whereSeparator: \.isWhitespace).count != 24)
+                .testID("restore-backup-confirm")
+            }
+        }
+        .padding(22).frame(width: 480)
     }
 }
