@@ -3,7 +3,7 @@ layout: home
 hero:
   name: Hush
   text: Copy here. Paste there. Tell no one.
-  tagline: A clipboard manager and a password manager for your own devices. No server, no account, no cloud.
+  tagline: Your passwords and clipboard on every device you own, without anyone's cloud in the middle. No account, no subscription.
   actions:
     - theme: brand
       text: How it works
@@ -18,12 +18,20 @@ features:
   - title: Clipboard, everywhere
     details: "Copy on one device, paste on another. A hotkey pastes the latest item or opens a picker of the last 24 hours: text, images and files."
   - title: Passwords, long term
-    details: "An encrypted vault replicated across your devices, with a credentials picker on a hotkey. Import from Apple Passwords."
+    details: "An encrypted vault replicated across your devices, with one-time codes, Wi-Fi networks and a credentials picker on a hotkey. Import from Apple Passwords."
   - title: No infrastructure
-    details: "Devices find each other on your LAN or tailnet and sync end-to-end encrypted. Nothing is uploaded anywhere."
+    details: "Devices find each other on your LAN, your tailnet or over Bluetooth, and sync end-to-end encrypted. Nothing is uploaded anywhere."
   - title: Your keys, your OS store
-    details: "Keys live in Keychain, Windows Hello, Secret Service or Android Keystore. A 24-word recovery key is the only backup."
+    details: "Keys live in Keychain, the Secret Service or the Android Keystore (Windows: a file only you can read, for now). A 24-word recovery key is the only backup."
 ---
+
+## Your secrets stay with you
+
+You don't need a cloud service to have your passwords and your clipboard on all your devices. Your devices can do that themselves. They form the Hush mesh, a small private network that only you can join, and sync with each other directly. You own the data, and no company ever sees it, because there is no company server for it to go to.
+
+What about the laptop at the office, or the phone on mobile data? Put them on a private network such as [Tailscale](https://tailscale.com) and they stay in the mesh, wherever they are.
+
+And there is no bill. No monthly cost, no subscription, no premium tier. Hush is free and open source under the GPL v3.
 
 ## See it
 
@@ -48,12 +56,12 @@ features:
 
 ## Everywhere you work
 
-<div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS and iPadOS</span><span>Android</span><span>LAN</span><span>Tailscale</span></div>
+<div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS and iPadOS</span><span>Android</span><span>LAN</span><span>Tailscale</span><span>Bluetooth</span></div>
 
 ## Private by construction
 
 Your devices form a small network that only you can join: a new device must be approved by one you already trust. There is no server to breach, no account to phish and no telemetry. If you lose every device, the 24-word recovery key is how you get back in, and nobody else can.
 
-::: tip Early development
-The engine and command line work today. The native apps and hotkeys come next. Follow along on [GitHub](https://github.com/emdzej/hush).
+::: tip Early days
+Hush runs on macOS, Windows, Linux, iOS and Android, but it is young: expect rough edges. Follow along on [GitHub](https://github.com/emdzej/hush).
 :::

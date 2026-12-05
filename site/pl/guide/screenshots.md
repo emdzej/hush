@@ -38,4 +38,10 @@ Prawdziwe zrzuty ekranu z każdej aplikacji. Obrazy z komputerów to okna wyboru
 
 ## Android
 
-Jeszcze niedostępne: aplikacja na Androida nie została zbudowana.
+<div class="shots phones">
+<figure><img src="/screens/pl/android-clips.png" alt="Schowek na Androidzie z pobranym obrazem i tekstem" /><figcaption>Schowek</figcaption></figure>
+<figure><img src="/screens/android-wifi.png" alt="Sieć Wi-Fi na Androidzie z kodem QR i przyciskiem połączenia" /><figcaption>Sieć Wi-Fi</figcaption></figure>
+<figure><img src="/screens/android-save.png" alt="Android pyta, czy zapisać nazwę użytkownika i hasło w Hush" /><figcaption>Zapis w Hush</figcaption></figure>
+</div>
+
+Zrzuty z automatycznego testu na emulatorze Androida w CI. Sieć Wi-Fi i okno zapisu są po angielsku.

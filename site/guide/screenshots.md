@@ -38,4 +38,10 @@ Real screenshots from each app. Desktop images are the apps' own pickers with sa
 
 ## Android
 
-Not available yet: the Android app has not been built.
+<div class="shots phones">
+<figure><img src="/screens/android-clips.png" alt="Clips on Android with a fetched image and a text clip" /><figcaption>Clips</figcaption></figure>
+<figure><img src="/screens/android-wifi.png" alt="A Wi-Fi network on Android with its QR code and a Join button" /><figcaption>Wi-Fi network</figcaption></figure>
+<figure><img src="/screens/android-save.png" alt="Android asking to save a username and password to Hush" /><figcaption>Save to Hush</figcaption></figure>
+</div>
+
+Captured by the automated test on an Android emulator in CI.
