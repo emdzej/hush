@@ -88,10 +88,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(io) { hushApp.release() }
     }
 
-    private fun deviceName(): String {
-        val m = Build.MODEL ?: "Android"
-        return if (m.startsWith(Build.MANUFACTURER ?: "", ignoreCase = true)) m else "${Build.MANUFACTURER} $m"
-    }
+    private fun deviceName(): String = hushApp.defaultDeviceName()
 
     private fun poll() {
         poller?.cancel()
