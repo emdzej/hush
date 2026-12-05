@@ -28,6 +28,8 @@ pub struct Config {
     pub device_name: String,
     pub mdns: bool,
     pub clipboard: bool,
+    /// Look for this identity's devices over Bluetooth LE (desktops; phones drive their radio themselves).
+    pub ble: bool,
     /// How long clips are kept. Default 24 h.
     pub clip_ttl_ms: u64,
     /// Largest clip accepted (default 100 MB).
@@ -45,6 +47,7 @@ impl Config {
             listen: "0.0.0.0:0".parse().unwrap(),
             device_name: "device".into(),
             mdns: true,
+            ble: false,
             clipboard: true,
             clip_ttl_ms: 24 * 3600 * 1000,
             max_clip_bytes: 100 * 1024 * 1024,
@@ -281,6 +284,10 @@ impl Daemon {
         }
         if d.inner.cfg.clipboard {
             crate::clipboard::spawn(d.clone());
+        }
+        #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+        if d.inner.cfg.ble {
+            crate::ble::spawn(d.clone());
         }
         Ok(d)
     }

@@ -18,6 +18,7 @@ ciborium.workspace = true
 hex = "0.4"
 hush-core = { path = "../hush-core" }
 hush-daemon = { path = "../hush-daemon" }
+hush-net = { path = "../hush-net" }
 hush-keystore = { path = "../hush-keystore" }
 hush-store = { path = "../hush-store" }
 hush-vault = { path = "../hush-vault" }

@@ -21,7 +21,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libgtk-4-dev libatspi2.0-dev libx11-dev libxtst-dev \
+            libgtk-4-dev libatspi2.0-dev libx11-dev libxtst-dev libdbus-1-dev \
             xvfb openbox dbus-x11 at-spi2-core libssl-dev pkg-config build-essential
       - name: Build hushd and hush
         run: cargo build -p hush-daemon -p hush-cli
