@@ -7,6 +7,7 @@
 //! certificate chain to the identity.
 
 pub mod frame;
+pub mod link;
 pub mod node;
 pub mod tls;
 

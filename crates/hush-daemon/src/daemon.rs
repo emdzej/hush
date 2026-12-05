@@ -95,6 +95,10 @@ pub struct Inner {
     pub(crate) store: Mutex<Store>,
     pub(crate) device: DeviceKey,
     pub(crate) node: Node,
+    /// QUIC over non-IP links (Bluetooth LE): the platform moves frames through `link_hub`.
+    link_hub: hush_net::link::LinkHub,
+    link_node: Node,
+    link_out: Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<hush_net::link::Outbound>>>,
     identity: RwLock<Option<Identity>>,
     identity_pub: RwLock<Option<PublicKey>>,
     /// Every vault key epoch this device holds. New entries use the newest; old ones stay readable.
@@ -235,6 +239,8 @@ impl Daemon {
             .unwrap_or_default();
 
         let node = Node::bind(cfg.listen, &device, policy_any())?;
+        let (link_hub, link_out) = hush_net::link::LinkHub::new();
+        let link_node = Node::bind_link(link_hub.clone(), &device, policy_any())?;
         let mut lww = LwwMap::new();
         let mut clock = Clock::default();
         for op in store.load_ops()? {
@@ -247,6 +253,9 @@ impl Daemon {
             store: Mutex::new(store),
             device,
             node,
+            link_hub,
+            link_node,
+            link_out: Mutex::new(Some(link_out)),
             identity: RwLock::new(identity),
             identity_pub: RwLock::new(identity_pub),
             vault_keys: RwLock::new(vault_keys),
@@ -284,6 +293,7 @@ impl Daemon {
             c.close(0u32.into(), b"shutdown");
         }
         self.inner.node.close();
+        self.inner.link_node.close();
     }
 
     fn is_closed(&self) -> bool {
@@ -948,14 +958,65 @@ impl Daemon {
     }
 
     fn spawn_accept(&self) {
-        let d = self.clone();
-        tokio::spawn(async move {
-            while let Some(incoming) = d.inner.node.accept().await {
-                let Ok(peer) = incoming else { continue };
-                let d = d.clone();
-                tokio::spawn(async move { d.serve(peer).await });
+        for link in [false, true] {
+            let d = self.clone();
+            tokio::spawn(async move {
+                let node = if link { &d.inner.link_node } else { &d.inner.node };
+                while let Some(incoming) = node.accept().await {
+                    let Ok(peer) = incoming else { continue };
+                    let d = d.clone();
+                    tokio::spawn(async move { d.serve(peer).await });
+                }
+            });
+        }
+    }
+
+    // ---- links (Bluetooth LE and the like) ----------------------------------------------------------
+
+    /// The frames to send on links, for the platform's link driver. Taken once; None after that.
+    pub fn take_link_frames(&self) -> Option<tokio::sync::mpsc::UnboundedReceiver<hush_net::link::Outbound>> {
+        self.inner.link_out.lock().unwrap().take()
+    }
+
+    /// A link opened. `dial`: this side starts QUIC (the BLE central does; the peripheral waits).
+    pub fn link_up(&self, id: hush_net::link::LinkId, max_frame: usize, dial: bool) {
+        self.inner.link_hub.link_up(id, max_frame);
+        if dial && self.initialized() {
+            let d = self.clone();
+            tokio::spawn(async move {
+                let _ = tokio::time::timeout(Duration::from_secs(45), d.dial(hush_net::link::link_addr(id))).await;
+            });
+        }
+    }
+
+    pub fn link_down(&self, id: hush_net::link::LinkId) {
+        self.inner.link_hub.link_down(id);
+        let addr = hush_net::link::link_addr(id);
+        self.inner.conns.lock().unwrap().retain(|_, c| {
+            let gone = c.remote_address() == addr;
+            if gone {
+                c.close(0u32.into(), b"link down");
             }
+            !gone
         });
+    }
+
+    pub fn link_frame(&self, id: hush_net::link::LinkId, frame: &[u8]) {
+        self.inner.link_hub.frame_in(id, frame);
+    }
+
+    /// What this device shows on links so its other devices recognise it (rotates; None before an identity).
+    pub fn presence_token(&self) -> Option<[u8; 8]> {
+        let idp = (*self.inner.identity_pub.read().unwrap())?;
+        Some(hush_net::link::presence_token(&idp, now_ms() / 1000))
+    }
+
+    /// Whether a device on a link showed this identity's token: worth connecting to.
+    pub fn presence_matches(&self, token: &[u8]) -> bool {
+        match *self.inner.identity_pub.read().unwrap() {
+            Some(idp) => hush_net::link::presence_matches(&idp, now_ms() / 1000, token),
+            None => false,
+        }
     }
 
     fn spawn_maintain(&self) {
@@ -984,7 +1045,9 @@ impl Daemon {
             let conns = self.inner.conns.lock().unwrap();
             let known = self.inner.known.lock().unwrap();
             for (k, info) in known.iter() {
-                if *k != self.device_key() && !conns.contains_key(k) && self.is_trusted(k) {
+                // Connected only over a link counts as not connected for IP: dial it, and move over.
+                let on_ip = conns.get(k).is_some_and(|c| hush_net::link::link_of(&c.remote_address()).is_none());
+                if *k != self.device_key() && !on_ip && self.is_trusted(k) {
                     targets.extend(info.addrs.iter().map(|a| (Some(*k), *a)));
                 }
             }
@@ -994,7 +1057,7 @@ impl Daemon {
         }
         for (key, addr) in targets {
             if let Some(k) = key {
-                if self.inner.conns.lock().unwrap().contains_key(&k) {
+                if self.inner.conns.lock().unwrap().get(&k).is_some_and(|c| hush_net::link::link_of(&c.remote_address()).is_none()) {
                     continue;
                 }
             }
@@ -1005,16 +1068,32 @@ impl Daemon {
         }
     }
 
-    /// Dial a peer, require it to be one of ours, then sync.
+    /// Dial a peer, require it to be one of ours, then sync. A link address goes over the link endpoint; an IP
+    /// connection replaces a link one to the same device (it is much faster).
     async fn dial(&self, addr: SocketAddr) -> Result<()> {
-        let peer = self.inner.node.connect(addr).await?;
+        let over_link = hush_net::link::link_of(&addr);
+        if over_link.is_some_and(|id| !self.inner.link_hub.is_up(id)) {
+            return Err(Error::msg("link is down"));
+        }
+        let node = if over_link.is_some() { &self.inner.link_node } else { &self.inner.node };
+        let peer = node.connect(addr).await?;
         if !self.is_trusted(&peer.key) {
             peer.conn.close(1u32.into(), b"untrusted");
             return Err(Error::msg("peer is not one of our devices"));
         }
-        if self.inner.conns.lock().unwrap().contains_key(&peer.key) {
-            peer.conn.close(0u32.into(), b"duplicate");
-            return Ok(());
+        {
+            let mut conns = self.inner.conns.lock().unwrap();
+            match conns.get(&peer.key) {
+                Some(old) if over_link.is_none() && hush_net::link::link_of(&old.remote_address()).is_some() => {
+                    old.close(0u32.into(), b"moved to IP");
+                    conns.remove(&peer.key);
+                }
+                Some(_) => {
+                    peer.conn.close(0u32.into(), b"duplicate");
+                    return Ok(());
+                }
+                None => {}
+            }
         }
         let conn = peer.conn.clone();
         let key = peer.key;

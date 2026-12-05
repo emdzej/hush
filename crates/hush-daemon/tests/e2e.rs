@@ -397,3 +397,57 @@ async fn recovery_phrase_and_backup_restore_everything_after_total_loss() {
     assert_eq!(titles, vec!["bank", "github"]);
     assert!(hush_vault::import_encrypted(&backup, "wrong").is_err());
 }
+
+/// Two devices that share no network: after joining (over IP, as joining needs), both restart knowing no
+/// addresses, and a link (a stand-in for Bluetooth LE: 185-byte frames, some lost) is all that connects them.
+#[tokio::test]
+async fn devices_sync_over_a_link_without_any_network() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (ka, kb) = (Arc::new(MemoryKeyStore::new()), Arc::new(MemoryKeyStore::new()));
+    let a = start(da.path(), "laptop", ka.clone()).await;
+    let b = start(db.path(), "phone", kb.clone()).await;
+    pair(&a, &b).await;
+    a.shutdown();
+    b.shutdown();
+    drop((a, b));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    let a = start(da.path(), "laptop", ka).await;
+    let b = start(db.path(), "phone", kb).await;
+    let ta = a.presence_token().expect("an identity has a presence token");
+    assert!(b.presence_matches(&ta), "B recognises A's token: same identity");
+    assert!(!b.presence_matches(&[0u8; 8]));
+
+    // The fake radio: A calls the link 1, B calls it 2; every 17th frame is lost.
+    let (mut ra, mut rb) = (a.take_link_frames().unwrap(), b.take_link_frames().unwrap());
+    assert!(a.take_link_frames().is_none(), "only one driver gets the frames");
+    let (a2, b2) = (a.clone(), b.clone());
+    tokio::spawn(async move {
+        let mut n = 0u32;
+        while let Some(o) = ra.recv().await {
+            n += 1;
+            assert_eq!(o.link, 1);
+            if n % 17 != 0 { b2.link_frame(2, &o.frame); }
+        }
+    });
+    tokio::spawn(async move {
+        let mut n = 0u32;
+        while let Some(o) = rb.recv().await {
+            n += 1;
+            if n % 17 != 0 { a2.link_frame(1, &o.frame); }
+        }
+    });
+    b.link_up(2, 185, false);
+    a.link_up(1, 185, true); // A is the central: it dials
+
+    let id = a.vault_put(None, &entry("hotel-wifi", "p4ssw0rd!")).unwrap();
+    let got = eventually("A's entry reaches B over the link", || async { b.vault_get(&id).unwrap() }).await;
+    assert_eq!(got.password, "p4ssw0rd!");
+    let id2 = b.vault_put(None, &entry("from-phone", "s3cret")).unwrap();
+    eventually("B's entry reaches A over the link", || async { a.vault_get(&id2).unwrap() }).await;
+    assert_eq!(a.status().connected, 1);
+
+    a.link_down(1);
+    b.link_down(2);
+    eventually("the link's connection goes away with it", || async { (a.status().connected == 0).then_some(()) }).await;
+}

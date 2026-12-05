@@ -1246,6 +1246,7 @@ dependencies = [
  "rcgen",
  "rustls",
  "serde",
+ "sha2 0.10.9",
  "thiserror",
  "tokio",
  "x509-parser",
