@@ -184,6 +184,8 @@ async fn create(r: &Run) {
         }
     }
     r.ok("every word is numbered");
+    // For the CI log check only (a throwaway test identity): ci-ui.sh reads these to make sure no log holds them.
+    let _ = std::fs::write(r.dir.join("test-words.txt"), words.iter().map(|w| format!("{w}\n")).collect::<String>());
     let cont = find_any("phrase-continue").unwrap();
     if cont.is_sensitive() {
         r.fail("Continue is enabled before the box is ticked");
