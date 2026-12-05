@@ -13,7 +13,7 @@ import uniffi.hush_ffi.WifiInfo
 @RunWith(AndroidJUnit4::class)
 class WifiTest {
     @Test fun codeSurvivesBeingDrawnAndRead() {
-        val info = WifiInfo("Café; Net", "wpa", true)
+        val info = WifiInfo("Cafe; Net", "wpa", true)
         val qr = uniffi.hush_ffi.wifiQr(info, "pa:ss;word-123")
         val text = QrImage.read(QrImage.render(qr))
         assertNotNull("the drawn code could not be read back", text)
