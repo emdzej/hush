@@ -37,7 +37,7 @@ Hush then shows **24 recovery words, once**. Write them on paper; Hush does not 
 ::: details From the command line
 ```sh
 hushd &
-hush init --name "Your name"          # add --save words.txt to also write the words to a file
+hush init --name "Your name"          # write the 24 words on paper
 ```
 :::
 

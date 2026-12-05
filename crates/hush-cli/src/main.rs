@@ -31,8 +31,8 @@ enum Cmd {
         /// A name for the identity, shown to devices that join it (e.g. your name).
         #[arg(long)]
         name: Option<String>,
-        /// Also write the recovery phrase to this file (created new, owner-only).
-        #[arg(long, value_name = "FILE")]
+        /// Refused: the words go on paper, not in a file that can be copied or synced unnoticed (L11).
+        #[arg(long, value_name = "FILE", hide = true)]
         save: Option<std::path::PathBuf>,
     },
     /// Rebuild your identity from the 24-word recovery phrase on a fresh device (prompts for it).
@@ -215,21 +215,6 @@ enum VaultCmd {
     ImportEncrypted { file: PathBuf },
 }
 
-/// Write the recovery phrase as numbered words. Refuses to overwrite; owner-only on Unix.
-fn save_phrase(path: &std::path::Path, words: &[String]) -> std::io::Result<()> {
-    use std::io::Write;
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let mut f = o.open(path)?;
-    writeln!(f, "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n")?;
-    for (i, w) in words.iter().enumerate() {
-        writeln!(f, "{:>2}. {w}", i + 1)?;
-    }
-    f.sync_all()
-}
-
 /// A secret typed at a prompt, or one line read from standard input when that is not a terminal (scripts). Never
 /// from the command line or the environment, where other processes and the shell history can see it.
 fn passphrase(prompt: &str, confirm: bool) -> Result<String, String> {
@@ -396,19 +381,15 @@ async fn run(cli: Cli) -> Result<(), String> {
             }
         }
         Cmd::Init { name, save } => {
+            if save.is_some() {
+                return Err("hush no longer writes the recovery words to a file: a file can be copied or synced without you noticing. Run `hush init` and write the words on paper".into());
+            }
             let v = rpc(IpcReq::Init { name }).await?;
             let words: Vec<_> = s(&v, "phrase").split_whitespace().map(str::to_owned).collect();
-            // Save before printing anything, so a failure is reported while the words are still on screen.
-            let saved = save.as_deref().map(|p| save_phrase(p, &words).map(|_| p.display().to_string()));
             if json { return Ok(out(&v)); }
             println!("Identity created. Write down this recovery phrase and keep it safe.\nIt is shown only once, and nobody can recover your data without it.\n");
             for (i, w) in words.chunks(4).enumerate() {
                 println!("  {}", w.iter().enumerate().map(|(j, w)| format!("{:>2}. {:<10}", i * 4 + j + 1, w)).collect::<String>());
-            }
-            match saved {
-                Some(Ok(p)) => println!("\nSaved to {p}. Anyone with that file can rebuild your identity: keep it offline."),
-                Some(Err(e)) => eprintln!("\nCould not save the phrase ({e}). Write it down now."),
-                None => {}
             }
         }
         Cmd::Lock => {

@@ -43,7 +43,6 @@ Left open:
   Store Connect asks the export-compliance questions at upload, answered as qualifying for an exemption (standard
   algorithms). Whether a yearly self-classification report or a French declaration is needed is for the owner to check.
 - **L23:** X11 lets any client watch keys; Hush cannot change that. The tray part is fixed.
-- **L11:** the CLI still writes the words to a file, owner-only, when asked with `hush init --save`.
 - IPC peers are not authenticated by code signature (the lock covers what matters: unlocking needs the person).
 - Not tried on real devices: the Touch ID, Face ID, Windows Hello and polkit prompts, the minified Android release,
   and the iOS keychain-group move.
@@ -111,7 +110,7 @@ reproduced by a test; everything else is from reading the code. Nothing was veri
 | L8 | macOS leaves pasted file clips in a temporary folder | Fixed | Second pass |
 | L9 | `hush secret TEXT` puts the secret on the command line (same as L24) | Fixed | Second pass |
 | L10 | iOS clips may travel through Universal Clipboard | Fixed | Second pass |
-| L11 | The apps offer to save the recovery phrase as a plain text file | Fixed in the apps; the CLI keeps an explicit `--save` | Second pass |
+| L11 | The apps offer to save the recovery phrase as a plain text file | Fixed (apps and CLI: `hush init --save` is refused) | Second pass |
 | L12 | Test hooks ship in release builds (Windows and Linux; macOS and iOS are debug-only) | Fixed | Third, sixth pass |
 | L13 | The apps start whatever `hushd` they find on `PATH` | Fixed | Third pass |
 | L14 | Bluetooth driver state grows without limit | Fixed | Third pass |
