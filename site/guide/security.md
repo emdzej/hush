@@ -1,6 +1,6 @@
 # Security
 
-- **Keys** live in the OS secure store (Keychain on Apple devices, the Secret Service on Linux, the Android Keystore), non-exportable where hardware allows. Windows has no native store yet: keys are in a file only your user can read, until the DPAPI store is done.
+- **Keys** live in the OS secure store (Keychain on Apple devices, the Secret Service on Linux, the Android Keystore), non-exportable where hardware allows. On Windows keys are encrypted with DPAPI under your Windows account, so the files are useless to another account or on another PC; keys written by older versions are protected the first time they are read.
 - **Data at rest** is a SQLCipher database; its key is released by the OS store.
 - **Records are signed** by the writing device. Unpaired or removed devices cannot inject data.
 - **No device holds the identity key.** It is derived from the 24 words when you create or restore the identity, and dropped. Devices vouch for the devices they approve; a removed device can no longer approve, remove or write.
