@@ -25,6 +25,24 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use tokio::sync::mpsc;
 
+/// The Bluetooth LE layout every platform uses. One device is the peripheral (it advertises `SERVICE`), the
+/// other the central (it scans for `SERVICE` and connects):
+///   * `PRESENCE`, read: the peripheral's [`presence_token`] (8 bytes), then the longest notification it can
+///     send this central (u16, big-endian). A central that does not recognise the token disconnects.
+///   * `RX`, write without response: frames from the central to the peripheral.
+///   * `TX`, notify: frames from the peripheral to the central.
+/// The central dials QUIC once it has subscribed to `TX`; the peripheral reports the link up on that
+/// subscription and waits to be dialled.
+pub mod ble {
+    pub const SERVICE: &str = "7e1a0001-5c6d-4e2f-9b3a-48555348b1e0";
+    pub const PRESENCE: &str = "7e1a0002-5c6d-4e2f-9b3a-48555348b1e0";
+    pub const RX: &str = "7e1a0003-5c6d-4e2f-9b3a-48555348b1e0";
+    pub const TX: &str = "7e1a0004-5c6d-4e2f-9b3a-48555348b1e0";
+    /// The largest frame used even when the radio allows more (keeps each write inside one link-layer packet
+    /// on most phones).
+    pub const MAX_FRAME: usize = 244;
+}
+
 /// A link's id, chosen by the platform side (unique while the link is up).
 pub type LinkId = u32;
 

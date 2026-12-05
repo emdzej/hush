@@ -12,7 +12,7 @@ fn arg(args: &[String], flag: &str) -> Option<String> {
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
-        println!("hushd [--data-dir DIR] [--name NAME] [--listen ADDR:PORT] [--profile NAME] [--no-mdns] [--no-clipboard] [--keystore file|os] [--extra-socket PATH]");
+        println!("hushd [--data-dir DIR] [--name NAME] [--listen ADDR:PORT] [--profile NAME] [--no-mdns] [--no-clipboard] [--ble|--no-ble] [--keystore file|os] [--extra-socket PATH]");
         return;
     }
     let data_dir = arg(&args, "--data-dir").map(Into::into).unwrap_or_else(paths::default_data_dir);
@@ -66,6 +66,10 @@ async fn main() {
     cfg.listen = arg(&args, "--listen").map(|a| a.parse().expect("--listen expects ADDR:PORT")).unwrap_or_else(|| "0.0.0.0:4433".parse().unwrap());
     cfg.mdns = !args.iter().any(|a| a == "--no-mdns");
     cfg.clipboard = !args.iter().any(|a| a == "--no-clipboard");
+    // Bluetooth: on by default. On macOS only inside Hush.app, whose Info.plist explains the permission (macOS ends
+    // a process that touches Bluetooth without one); a bare hushd needs --ble.
+    let in_app_bundle = std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/Contents/MacOS/")).unwrap_or(false);
+    cfg.ble = if args.iter().any(|a| a == "--no-ble") { false } else { args.iter().any(|a| a == "--ble") || !cfg!(target_os = "macos") || in_app_bundle };
 
     let d = match Daemon::start(cfg).await {
         Ok(d) => d,

@@ -259,6 +259,29 @@ pub trait KeyWrapper: Send + Sync {
     fn unwrap(&self, name: String, wrapped: Vec<u8>) -> Result<Vec<u8>, HushError>;
 }
 
+/// The phone's Bluetooth LE driver, given the frames to send (layout: `hush_net::link::ble`). Called from an
+/// engine thread; queue the frame and return.
+#[uniffi::export(with_foreign)]
+pub trait LinkSink: Send + Sync {
+    fn send(&self, link: u32, frame: Vec<u8>);
+}
+
+/// The Bluetooth LE layout, for the platform drivers: service and characteristic UUIDs, the frame limit.
+#[derive(uniffi::Record, Debug, Clone, PartialEq)]
+pub struct BleLayout {
+    pub service: String,
+    pub presence: String,
+    pub rx: String,
+    pub tx: String,
+    pub max_frame: u32,
+}
+
+#[uniffi::export]
+pub fn ble_layout() -> BleLayout {
+    use hush_net::link::ble;
+    BleLayout { service: ble::SERVICE.into(), presence: ble::PRESENCE.into(), rx: ble::RX.into(), tx: ble::TX.into(), max_frame: ble::MAX_FRAME as u32 }
+}
+
 struct WrapperAdapter(Arc<dyn KeyWrapper>);
 
 impl hush_keystore::SecretWrapper for WrapperAdapter {
@@ -541,6 +564,46 @@ impl Hush {
         Ok(hex::encode(self.d.vault_put(raw, &entry)?))
     }
 
+    // ---- Bluetooth LE links (the app drives the radio; layout in `ble_layout`) -------------------------
+
+    /// Attach the radio driver: every frame to send goes to `sink`. Call once, before the first `link_up`.
+    pub fn set_link_sink(&self, sink: Arc<dyn LinkSink>) -> Res<()> {
+        let mut frames = self.d.take_link_frames().ok_or_else(|| fail("a link driver is already attached"))?;
+        self.rt.spawn(async move {
+            while let Some(o) = frames.recv().await {
+                sink.send(o.link, o.frame);
+            }
+        });
+        Ok(())
+    }
+
+    /// A link opened. `max_frame`: the largest frame it carries (ATT MTU − 3, at most `ble_layout().max_frame`).
+    /// `dial`: true on the central side, which starts the connection; the peripheral waits for it.
+    pub fn link_up(&self, link: u32, max_frame: u32, dial: bool) {
+        let _rt = self.rt.enter();
+        self.d.link_up(link, max_frame as usize, dial);
+    }
+
+    pub fn link_down(&self, link: u32) {
+        let _rt = self.rt.enter();
+        self.d.link_down(link);
+    }
+
+    pub fn link_frame(&self, link: u32, frame: Vec<u8>) {
+        self.d.link_frame(link, &frame);
+    }
+
+    /// What to serve on the presence characteristic (before the u16 length): changes every 15 minutes, so read it
+    /// for each request. None before this device has an identity.
+    pub fn presence_token(&self) -> Option<Vec<u8>> {
+        self.d.presence_token().map(|t| t.to_vec())
+    }
+
+    /// Whether a peripheral's presence token is this identity's: connect only then.
+    pub fn presence_matches(&self, token: Vec<u8>) -> bool {
+        self.d.presence_matches(&token)
+    }
+
     /// Create (`id` None) or replace a Wi-Fi network entry; `title` empty means the network name. Returns its id.
     pub fn vault_put_wifi(&self, id: Option<String>, title: String, wifi: WifiInfo, password: String, notes: String) -> Res<String> {
         let _rt = self.rt.enter();
@@ -752,6 +815,26 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
         }
         panic!("timed out: {what}");
+    }
+
+    #[test]
+    fn a_link_driver_gets_the_frames_of_a_dial() {
+        struct Sink(std::sync::Mutex<Vec<(u32, usize)>>);
+        impl LinkSink for Sink {
+            fn send(&self, link: u32, frame: Vec<u8>) { self.0.lock().unwrap().push((link, frame.len())); }
+        }
+        let d = tempfile::tempdir().unwrap();
+        let h = start(d.path(), "phone");
+        h.init().unwrap();
+        assert_eq!(h.presence_token().map(|t| t.len()), Some(8));
+        assert!(h.presence_matches(h.presence_token().unwrap()));
+        let sink = Arc::new(Sink(Default::default()));
+        h.set_link_sink(sink.clone()).unwrap();
+        assert!(h.set_link_sink(sink.clone()).is_err(), "one driver at a time");
+        h.link_up(5, 185, true); // the central dials: QUIC's first flight comes out as frames for link 5
+        let frames = wait("frames", || { let g = sink.0.lock().unwrap(); (g.len() >= 7).then(|| g.clone()) });
+        assert!(frames.iter().all(|&(l, n)| l == 5 && n <= 185), "{frames:?}");
+        assert_eq!(ble_layout().max_frame, 244);
     }
 
     #[test]
