@@ -21,6 +21,16 @@
         }
       }
     },
+    "%lld passwords restored": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywrócone hasła: %lld"
+          }
+        }
+      }
+    },
     "%lld. %@": {
       "shouldTranslate": false
     },
@@ -72,6 +82,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%u passwords restored": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywrócone hasła: %u"
           }
         }
       }
@@ -516,6 +536,16 @@
         }
       }
     },
+    "Every day Hush keeps a backup on this iPhone that only your 24 recovery words open; the iPhone's own backup includes it. Save one elsewhere as well, in case you lose this iPhone. An encrypted export opens with a passphrase instead.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codziennie Hush zapisuje na tym iPhonie kopię, którą otwierają tylko Twoje 24 słowa odzyskiwania; kopia zapasowa iPhone'a ją obejmuje. Zapisz ją także gdzie indziej, na wypadek utraty iPhone'a. Zaszyfrowany eksport otwiera się zamiast tego hasłem."
+          }
+        }
+      }
+    },
     "Export": {
       "localizations": {
         "pl": {
@@ -863,6 +893,16 @@
         }
       }
     },
+    "Last backup": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ostatnia kopia"
+          }
+        }
+      }
+    },
     "Listening": {
       "localizations": {
         "pl": {
@@ -1083,6 +1123,16 @@
         }
       }
     },
+    "None yet": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeszcze nie"
+          }
+        }
+      }
+    },
     "Not now": {
       "localizations": {
         "pl": {
@@ -1246,6 +1296,16 @@
         }
       }
     },
+    "Passwords that are missing come back; those you still have, or deleted since, are left as they are.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
+          }
+        }
+      }
+    },
     "Paste QR screenshot": {
       "localizations": {
         "pl": {
@@ -1386,6 +1446,36 @@
         }
       }
     },
+    "Restore": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywróć"
+          }
+        }
+      }
+    },
+    "Restore from a backup": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywracanie z kopii"
+          }
+        }
+      }
+    },
+    "Restore from a backup…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywróć z kopii…"
+          }
+        }
+      }
+    },
     "Restore identity": {
       "localizations": {
         "pl": {
@@ -1412,6 +1502,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zapisz"
+          }
+        }
+      }
+    },
+    "Save a backup of every password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz kopię wszystkich haseł"
+          }
+        }
+      }
+    },
+    "Save a backup…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz kopię…"
           }
         }
       }
@@ -1790,6 +1900,26 @@
         }
       }
     },
+    "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: usuń to, któremu już nie ufasz."
+          }
+        }
+      }
+    },
+    "Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwa Twoje urządzenia usunęły się nawzajem. Wpisz 24 słowa odzyskiwania, aby to rozstrzygnąć: to usunięcie zostanie nimi podpisane, a urządzenie, które zostawiasz, wróci do Twojej sieci."
+          }
+        }
+      }
+    },
     "Unlocking…": {
       "localizations": {
         "pl": {
@@ -1956,6 +2086,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Będzie potrzebne do importu kopii. Nie da się go odzyskać."
+          }
+        }
+      }
+    },
+    "Your 24 recovery words": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje 24 słowa odzyskiwania"
           }
         }
       }

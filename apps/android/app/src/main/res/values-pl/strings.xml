@@ -84,6 +84,18 @@
     <string name="clip_file_size">Plik, %1$s</string>
     <string name="set_pause_note">Android pozwala aplikacjom czytać schowek tylko wtedy, gdy są na ekranie, więc Hush wysyła tylko po dotknięciu przycisku wysyłania w zakładce Schowek.</string>
     <string name="set_export">Eksportuj hasła (zaszyfrowane)…</string>
+    <string name="set_backups">Kopie zapasowe</string>
+    <string name="set_last_backup">Ostatnia kopia: %1$s</string>
+    <string name="set_none_yet">jeszcze nie</string>
+    <string name="set_backup_save">Zapisz kopię…</string>
+    <string name="set_backup_restore">Przywróć z kopii…</string>
+    <string name="set_backup_restore_title">Przywracanie z kopii</string>
+    <string name="set_backup_restore_body">Wpisz 24 słowa odzyskiwania: otwierają one kopię. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian.</string>
+    <string name="set_backups_note">Codziennie Hush zapisuje na tym telefonie kopię, którą otwierają tylko Twoje 24 słowa odzyskiwania. Zapisz ją także gdzie indziej, na wypadek utraty telefonu. Zaszyfrowany eksport otwiera się zamiast tego hasłem.</string>
+    <string name="words_label">Twoje 24 słowa odzyskiwania</string>
+    <string name="restore">Przywróć</string>
+    <string name="dev_conflict">Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: usuń to, któremu już nie ufasz.</string>
+    <string name="dev_conflict_remove">Dwa Twoje urządzenia usunęły się nawzajem. Wpisz 24 słowa odzyskiwania, aby to rozstrzygnąć: to usunięcie zostanie nimi podpisane, a urządzenie, które zostawiasz, wróci do Twojej sieci.</string>
     <string name="set_backup_note">Kopia razem z 24 słowami odzyskiwania przywraca wszystko, jeśli stracisz wszystkie urządzenia.</string>
     <string name="set_autofill">Autouzupełnianie i klawiatura</string>
     <string name="set_autofill_how">Ustawienia → Hasła i konta → Usługa autouzupełniania → Hush.</string>
@@ -181,6 +193,12 @@
         <item quantity="few">Zostały %1$d sekundy</item>
         <item quantity="many">Zostało %1$d sekund</item>
         <item quantity="other">Zostało %1$d sekundy</item>
+    </plurals>
+    <plurals name="set_restored">
+        <item quantity="one">Przywrócono %1$d hasło.</item>
+        <item quantity="few">Przywrócono %1$d hasła.</item>
+        <item quantity="many">Przywrócono %1$d haseł.</item>
+        <item quantity="other">Przywrócono %1$d hasła.</item>
     </plurals>
     <plurals name="set_imported">
         <item quantity="one">Zaimportowano %1$d hasło. Usuń teraz plik CSV: zawiera je jawnym tekstem.</item>

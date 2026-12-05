@@ -86,6 +86,18 @@
     <string name="clip_file_size">File, %1$s</string>
     <string name="set_pause_note">Android lets apps read the clipboard only while they are on screen, so Hush sends only when you tap the send button in Clips.</string>
     <string name="set_export">Export passwords (encrypted)…</string>
+    <string name="set_backups">Backups</string>
+    <string name="set_last_backup">Last backup: %1$s</string>
+    <string name="set_none_yet">none yet</string>
+    <string name="set_backup_save">Save a backup…</string>
+    <string name="set_backup_restore">Restore from a backup…</string>
+    <string name="set_backup_restore_title">Restore from a backup</string>
+    <string name="set_backup_restore_body">Type your 24 recovery words: they open the backup. Passwords that are missing come back; those you still have, or deleted since, are left as they are.</string>
+    <string name="set_backups_note">Every day Hush keeps a backup on this phone that only your 24 recovery words open. Save one elsewhere as well, in case you lose this phone. An encrypted export opens with a passphrase instead.</string>
+    <string name="words_label">Your 24 recovery words</string>
+    <string name="restore">Restore</string>
+    <string name="dev_conflict">Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.</string>
+    <string name="dev_conflict_remove">Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.</string>
     <string name="set_backup_note">A backup plus your 24-word recovery phrase restores everything if you lose every device.</string>
     <string name="set_autofill">Autofill and keyboard</string>
     <string name="set_autofill_how">Settings → Passwords &amp; accounts → Autofill service → Hush.</string>
@@ -181,6 +193,10 @@
     <plurals name="otp_left">
         <item quantity="one">%1$d second left</item>
         <item quantity="other">%1$d seconds left</item>
+    </plurals>
+    <plurals name="set_restored">
+        <item quantity="one">Restored %1$d password.</item>
+        <item quantity="other">Restored %1$d passwords.</item>
     </plurals>
     <plurals name="set_imported">
         <item quantity="one">Imported %1$d password. Delete the CSV file now: it holds it in plain text.</item>

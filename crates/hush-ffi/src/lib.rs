@@ -421,6 +421,9 @@ impl Hush {
         cfg.listen = SocketAddr::from(([0, 0, 0, 0], listen_port));
         cfg.mdns = discovery;
         cfg.clipboard = false; // the app reads and writes the pasteboard itself, on user action
+        // Daily backups that only the recovery phrase opens, kept in the app's own data folder (which the phone's
+        // own backup covers), as on the desktops (H3). The app can also save one elsewhere (`backup_data`).
+        cfg.backup_dir = Some(dir.join("backups"));
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(fail)?;
         let d = rt.block_on(Daemon::start(cfg))?;
         Ok(Arc::new(Self { rt, d }))
@@ -573,6 +576,11 @@ impl Hush {
 
     pub fn remove_device(&self, key: String) -> Res<()> {
         Ok(self.rt.block_on(self.d.remove_device(&unhex32(&key)?))?)
+    }
+
+    /// Remove a device with a removal the recovery phrase signs: settles two devices that removed each other (H1).
+    pub fn remove_device_with_phrase(&self, key: String, phrase: String) -> Res<()> {
+        Ok(self.rt.block_on(self.d.remove_device_with_phrase(&phrase, &unhex32(&key)?))?)
     }
 
     pub fn clip_list(&self, limit: u32) -> Res<Vec<ClipInfo>> {

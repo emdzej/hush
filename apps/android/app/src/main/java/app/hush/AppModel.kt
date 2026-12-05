@@ -245,6 +245,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** A backup that only the recovery phrase opens, to save somewhere else (H3). Hush also keeps one a day here. */
+    suspend fun backupData(): ByteArray? =
+        try { engine { it.backupData() } } catch (e: Exception) { failure.value = describe(e); null }
+
+    /** Bring back the passwords in a backup, opened with the recovery phrase. */
+    fun restoreBackup(phrase: String, data: ByteArray) = viewModelScope.launch {
+        attempt {
+            val n = engine { it.restoreBackup(phrase, data) }
+            message.value = getApplication<Application>().resources.getQuantityString(R.plurals.set_restored, n.toInt(), n.toInt())
+        }
+        refresh()
+    }
+
+    /** Two devices removed each other: a removal the recovery phrase signs settles it (H1). */
+    fun removeWithPhrase(d: DeviceInfo, phrase: String) = viewModelScope.launch {
+        attempt { engine { it.removeDeviceWithPhrase(d.key, phrase) }; message.value = s(R.string.dev_removed, d.name) }
+        refresh()
+    }
+
     suspend fun exportEncrypted(passphrase: String): ByteArray? =
         try { engine { it.exportEncrypted(passphrase) } } catch (e: Exception) { failure.value = describe(e); null }
 

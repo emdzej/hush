@@ -19,8 +19,12 @@ import uniffi.hush_ffi.DeviceInfo
 @Composable
 fun DevicesScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
     var removing by remember { mutableStateOf<DeviceInfo?>(null) }
+    var words by remember { mutableStateOf("") }
+    // Two devices removed each other: only a removal the recovery words sign settles it (H1).
+    val conflict = snap.status?.removalConflict == true
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_devices)) }) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("deviceList"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (conflict) item { Text(stringResource(R.string.dev_conflict), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("removalConflict")) }
             if (snap.pending.isNotEmpty()) item { Text(stringResource(R.string.dev_waiting), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
             items(snap.pending, key = { it.code }) { p ->
                 Card {
@@ -55,10 +59,21 @@ fun DevicesScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
     removing?.let { d ->
         AlertDialog(
             onDismissRequest = { removing = null },
-            confirmButton = { TextButton(onClick = { removing = null; activity.authenticate(R.string.confirm_remove) { model.remove(d) } }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                TextButton(enabled = !conflict || words.trim().split(Regex("\\s+")).size == 24, onClick = {
+                    val w = words.trim().split(Regex("\\s+")).joinToString(" "); words = ""; removing = null
+                    activity.authenticate(R.string.confirm_remove) { if (conflict) model.removeWithPhrase(d, w) else model.remove(d) }
+                }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null; words = "" }) { Text(stringResource(R.string.cancel)) } },
             title = { Text(stringResource(R.string.dev_remove_title, d.name)) },
-            text = { Text(stringResource(R.string.dev_remove_body)) },
+            text = {
+                Column {
+                    Text(stringResource(if (conflict) R.string.dev_conflict_remove else R.string.dev_remove_body))
+                    if (conflict) OutlinedTextField(words, { words = it }, label = { Text(stringResource(R.string.words_label)) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false))
+                }
+            },
         )
     }
 }
