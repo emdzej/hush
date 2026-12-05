@@ -118,5 +118,15 @@
   "{} s": "{} s",
   "{} wants to join": "{} chce dołączyć",
   "{} · hidden network": "{} · sieć ukryta",
-  "Show QR code": "Pokaż kod QR"
+  "Show QR code": "Pokaż kod QR",
+  "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.": "Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: usuń to, któremu już nie ufasz.",
+  "Backups": "Kopie zapasowe",
+  "Folder: {}": "Folder: {}",
+  "Last backup: {}": "Ostatnia kopia: {}",
+  "Back up now": "Utwórz kopię teraz",
+  "Restore from a backup…": "Przywróć z kopii…",
+  "Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it.": "Codziennie Hush zapisuje kopię Twoich haseł i zachowuje siedem ostatnich. Otwierają ją tylko Twoje 24 słowa odzyskiwania.",
+  "Your 24 recovery words": "Twoje 24 słowa odzyskiwania",
+  "Restore from a backup": "Przywracanie z kopii",
+  "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are.": "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
 }

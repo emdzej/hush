@@ -133,5 +133,10 @@
   "Approve “{name}”?": "Zatwierdzić „{name}”?",
   "Approve only if “{name}” shows exactly {code}. Approving gives it every password and clip.": "Zatwierdź tylko, jeśli „{name}” pokazuje dokładnie {code}. Zatwierdzenie daje mu dostęp do wszystkich haseł i schowka.",
   "Another window came to the front, so nothing was typed.": "Na pierwszy plan wyszło inne okno, więc nic nie zostało wpisane.",
-  "Matched by the window title, which a web page can choose. Check the site, then press again to type.": "Dopasowano po tytule okna, który strona internetowa może sama ustawić. Sprawdź stronę i naciśnij ponownie, by wpisać."
+  "Matched by the window title, which a web page can choose. Check the site, then press again to type.": "Dopasowano po tytule okna, który strona internetowa może sama ustawić. Sprawdź stronę i naciśnij ponownie, by wpisać.",
+  "Off": "Wyłączone",
+  "None yet": "Jeszcze nie",
+  "Type all 24 recovery words.": "Wpisz wszystkie 24 słowa odzyskiwania.",
+  "Restored {n} logins from the backup.": "Przywrócono z kopii haseł: {n}.",
+  "Backed up to {path}.": "Zapisano kopię w {path}."
 }

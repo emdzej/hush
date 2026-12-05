@@ -307,6 +307,15 @@ export component MainWindow inherits Window {
     // ---- identity name (set at creation, renamed in Settings)
     in-out property <string> identity-name-input;
     in property <string> identity-name;
+    // ---- backups (written daily by hushd, opened with the recovery words) and a mutual removal (H1, H3)
+    in property <string> backup-dir;
+    in property <string> backup-last;
+    callback backup-now();
+    callback restore-backup();
+    in property <bool> backup-is-phrase;
+    in property <bool> removal-conflict;
+    in property <bool> confirm-needs-phrase;
+    in-out property <string> confirm-phrase;
     in-out property <string> rename-input;
     callback rename-identity();
 
@@ -935,6 +944,12 @@ export component MainWindow inherits Window {
                 padding: 24px;
                 spacing: 12px;
                 Heading { text: @tr("Devices"); }
+                if root.removal-conflict: Text {
+                    text: @tr("Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.");
+                    color: Theme.danger;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
                 if root.pending.length > 0: VerticalLayout {
                     spacing: 8px;
                     Text { text: @tr("Waiting for your approval"); color: Theme.text; font-size: 16px; font-weight: 700; }
@@ -1072,6 +1087,23 @@ export component MainWindow inherits Window {
                     }
                 }
                 Card {
+                    height: 140px;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        Text { text: @tr("Backups"); color: Theme.text; font-size: 15px; font-weight: 600; }
+                        Text { text: @tr("Folder: {}", root.backup-dir); color: Theme.text; font-size: 13px; overflow: elide; }
+                        Text { text: @tr("Last backup: {}", root.backup-last); color: Theme.sub; font-size: 12px; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Button { text: @tr("Back up now"); clicked => { root.backup-now(); } }
+                            Button { text: @tr("Restore from a backup…"); clicked => { root.restore-backup(); } }
+                        }
+                        Text { text: @tr("Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+                Card {
                     height: 150px;
                     VerticalLayout {
                         padding: 16px;
@@ -1100,7 +1132,7 @@ export component MainWindow inherits Window {
         TouchArea { }
         Rectangle {
             width: min(520px, root.width - 48px);
-            height: root.sheet == 1 ? 560px : (root.sheet == 2 ? 300px : (root.sheet == 3 ? 360px : (root.sheet == 5 ? 470px : 330px)));
+            height: root.sheet == 1 ? 560px : (root.sheet == 2 ? (root.confirm-needs-phrase ? 400px : 300px) : (root.sheet == 3 ? 360px : (root.sheet == 5 ? 470px : 330px)));
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             background: Palette.alternate-background;
@@ -1190,6 +1222,8 @@ export component MainWindow inherits Window {
                 spacing: 12px;
                 Text { text: root.confirm-title; color: Theme.text; font-size: 20px; font-weight: 700; wrap: word-wrap; }
                 Text { text: root.confirm-text; color: Theme.sub; font-size: 14px; wrap: word-wrap; }
+                if root.confirm-needs-phrase: Field { label: @tr("Your 24 recovery words"); LineEdit { text <=> root.confirm-phrase; } }
+                if root.sheet-error != "" && root.sheet == 2: Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout {
                     spacing: 8px;
@@ -1221,9 +1255,11 @@ export component MainWindow inherits Window {
             if root.sheet == 4: VerticalLayout {
                 padding: 20px;
                 spacing: 10px;
-                Text { text: @tr("Import a backup"); color: Theme.text; font-size: 20px; font-weight: 700; }
+                Text { text: root.backup-is-phrase ? @tr("Restore from a backup") : @tr("Import a backup"); color: Theme.text; font-size: 20px; font-weight: 700; }
                 Text { text: @tr("File: ") + root.backup-file; color: Theme.sub; font-size: 13px; overflow: elide; }
-                Field { label: @tr("Backup passphrase"); LineEdit { text <=> root.backup-pass; input-type: InputType.password; } }
+                if root.backup-is-phrase: Text { text: @tr("A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are."); color: Theme.sub; font-size: 13px; wrap: word-wrap; }
+                if root.backup-is-phrase: Field { label: @tr("Your 24 recovery words"); LineEdit { text <=> root.backup-pass; } }
+                if !root.backup-is-phrase: Field { label: @tr("Backup passphrase"); LineEdit { text <=> root.backup-pass; input-type: InputType.password; } }
                 if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout {

@@ -6,6 +6,9 @@ msgstr ""
 msgid "A copied password is removed from the clipboard after 30 seconds."
 msgstr "Skopiowane hasło znika ze schowka po 30 sekundach."
 
+msgid "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are."
+msgstr "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
+
 msgid "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick."
 msgstr "Kopia tekstowa z 24 ponumerowanymi słowami. Trzymaj ją poza siecią, np. na pendrivie."
 
@@ -27,8 +30,14 @@ msgstr "Zatwierdź to na drugim urządzeniu"
 msgid "Back"
 msgstr "Wstecz"
 
+msgid "Back up now"
+msgstr "Utwórz kopię teraz"
+
 msgid "Backup passphrase"
 msgstr "Hasło kopii"
+
+msgid "Backups"
+msgstr "Kopie zapasowe"
 
 msgid "Cancel"
 msgstr "Anuluj"
@@ -87,6 +96,9 @@ msgstr "Edytuj"
 msgid "Enter the 24 words you wrote down when you created your identity. This brings back your identity, not your passwords: after this you can import a backup."
 msgstr "Wpisz 24 słowa zapisane przy tworzeniu tożsamości. Przywracają tożsamość, nie hasła: potem możesz zaimportować kopię."
 
+msgid "Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it."
+msgstr "Codziennie Hush zapisuje kopię Twoich haseł i zachowuje siedem ostatnich. Otwierają ją tylko Twoje 24 słowa odzyskiwania."
+
 msgid "Export an encrypted backup"
 msgstr "Eksportuj zaszyfrowaną kopię"
 
@@ -95,6 +107,9 @@ msgstr "Eksportuj kopię…"
 
 msgid "File: "
 msgstr "Plik: "
+
+msgid "Folder: {}"
+msgstr "Folder: {}"
 
 msgid "Have a pen and paper ready. Do not take a screenshot or save them on this computer."
 msgstr "Przygotuj kartkę i długopis. Nie rób zrzutu ekranu i nie zapisuj ich na tym komputerze."
@@ -158,6 +173,9 @@ msgstr "Dołącz do swojej sieci. Drugie urządzenie musi zatwierdzić to."
 
 msgid "Join your other devices"
 msgstr "Dołącz do swoich urządzeń"
+
+msgid "Last backup: {}"
+msgstr "Ostatnia kopia: {}"
 
 msgid "Looking for devices on this network…"
 msgstr "Szukam urządzeń w tej sieci…"
@@ -224,6 +242,12 @@ msgstr "Zmień nazwę"
 
 msgid "Repeat the passphrase"
 msgstr "Powtórz hasło kopii"
+
+msgid "Restore from a backup"
+msgstr "Przywracanie z kopii"
+
+msgid "Restore from a backup…"
+msgstr "Przywróć z kopii…"
 
 msgid "Restore from your recovery words"
 msgstr "Przywróć ze słów odzyskiwania"
@@ -303,6 +327,9 @@ msgstr "Aby dodać urządzenie, zainstaluj na nim Hush i wybierz „Dołącz do 
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
+msgid "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust."
+msgstr "Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: usuń to, któremu już nie ufasz."
+
 msgid "Unnamed"
 msgstr "Bez nazwy"
 
@@ -332,6 +359,9 @@ msgstr "Zapisz swoje słowa odzyskiwania"
 
 msgid "Yes, the same code"
 msgstr "Tak, ten sam kod"
+
+msgid "Your 24 recovery words"
+msgstr "Twoje 24 słowa odzyskiwania"
 
 msgid "Your clipboard and passwords, shared between your own devices. No server, no account."
 msgstr "Twój schowek i hasła, współdzielone między Twoimi urządzeniami. Bez serwera, bez konta."

@@ -612,6 +612,18 @@
         "many": "%lld urządzeń czeka na zatwierdzenie: otwórz Hush",
         "other": "%lld urządzenia czeka na zatwierdzenie: otwórz Hush"
       }
+    },
+    "Restored %lld logins": {
+      "en": {
+        "one": "Restored %lld login",
+        "other": "Restored %lld logins"
+      },
+      "pl": {
+        "one": "Przywrócono %lld hasło",
+        "few": "Przywrócono %lld hasła",
+        "many": "Przywrócono %lld haseł",
+        "other": "Przywrócono %lld hasła"
+      }
     }
   },
   "Show previews on my other devices": "Pokazuj podgląd na moich innych urządzeniach",
@@ -640,5 +652,16 @@
   "Approve only if that device shows exactly this code. Approving gives it every password and clip.": "Zatwierdź tylko wtedy, gdy tamto urządzenie pokazuje dokładnie ten kod. Zatwierdzenie daje mu dostęp do wszystkich haseł i schowka.",
   "Matched by the window title, which a web page can choose. Check the site, then press again to type.": "Dopasowano po tytule okna, który strona internetowa może sama ustawić. Sprawdź stronę i naciśnij ponownie, by wpisać.",
   "Another window came to the front, so nothing was typed.": "Na pierwszy plan wyszło inne okno, więc nic nie zostało wpisane.",
-  "Text": "Tekst"
+  "Text": "Tekst",
+  "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.": "Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: usuń to, któremu już nie ufasz.",
+  "Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.": "Dwa Twoje urządzenia usunęły się nawzajem. Wpisz 24 słowa odzyskiwania, aby to rozstrzygnąć: to usunięcie zostanie nimi podpisane, a urządzenie, które zostawiasz, wróci do Twojej sieci.",
+  "Folder: %@\nLast backup: %@": "Folder: %@\nOstatnia kopia: %@",
+  "Back up now": "Utwórz kopię teraz",
+  "Restore from a backup…": "Przywróć z kopii…",
+  "Restore from a backup": "Przywracanie z kopii",
+  "Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it.": "Codziennie Hush zapisuje kopię Twoich haseł i zachowuje siedem ostatnich. Otwierają ją tylko Twoje 24 słowa odzyskiwania.",
+  "Could not read the file.": "Nie udało się odczytać pliku.",
+  "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are.": "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian.",
+  "Recovery words": "Słowa odzyskiwania",
+  "Your 24 recovery words": "Twoje 24 słowa odzyskiwania"
 }

@@ -205,6 +205,11 @@ impl Client {
         self.raw(IpcReq::DeviceRemove { target: target.to_owned(), phrase: None }).await.map(drop)
     }
 
+    /// Remove a device with a removal the recovery phrase signs: settles two devices that removed each other (H1).
+    pub async fn remove_device_with_phrase(&self, target: &str, phrase: &str) -> Result<(), Error> {
+        self.raw(IpcReq::DeviceRemove { target: target.to_owned(), phrase: Some(phrase.to_owned()) }).await.map(drop)
+    }
+
     pub async fn discovered(&self) -> Result<Vec<Discovered>, Error> {
         decode(self.raw(IpcReq::Discovered).await?)
     }
