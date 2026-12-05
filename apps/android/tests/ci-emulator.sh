@@ -27,6 +27,17 @@ def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zl
 open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 PY
 
+# A fresh CI emulator is slow: the launcher often "isn't responding" just after boot, and that dialog (or the
+# clipboard preview) takes focus and keeps it, which blocks clipboard reads and hides the app from later tests.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell device_config put systemui clipboard_overlay_enabled false || true
+settle() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+  adb shell input keyevent KEYCODE_HOME || true
+  sleep 1
+}
+settle
+
 adb logcat -c
 adb shell pm list packages | grep -q app.hush
 (adb shell am instrument -w -e class app.hush.EndToEndTest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument.txt" 2>&1; echo done >"$OUT/instrument.done") &
@@ -58,6 +69,7 @@ mkdir -p "$OUT/screens"; adb pull /sdcard/Android/data/app.hush/files/screens/. 
 
 # Polish: switch the app language, walk the tabs, screenshot.
 PL=ok
+settle
 adb shell am instrument -w -e class app.hush.PolishTest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-polish.txt" 2>&1 || true
 cat "$OUT/instrument-polish.txt"
 grep -q "OK (1 test)" "$OUT/instrument-polish.txt" || PL=failed
@@ -67,24 +79,29 @@ grep -q "OK (1 test)" "$OUT/instrument.txt" || { echo "INSTRUMENTED TEST FAILED"
 
 # Wi-Fi codes: the engine's code drawn as a picture and read back with the image reader.
 WF=ok
+settle
 adb shell am instrument -w -e class app.hush.WifiTest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-wifi.txt" 2>&1 || true
 cat "$OUT/instrument-wifi.txt"
 grep -q "OK (2 tests)" "$OUT/instrument-wifi.txt" || WF=failed
 
 # Saving typed logins: the service's save path against the real engine (required), then the system's Save sheet (reported).
 SV=ok; SS=ok
+settle
 adb shell am instrument -w -e class app.hush.SaveLoginTest#engineSavesNewChangedAndSame app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-save.txt" 2>&1 || true
 cat "$OUT/instrument-save.txt"
 grep -q "OK (1 test)" "$OUT/instrument-save.txt" || SV=failed
+settle
 adb shell am instrument -w -e class app.hush.SaveLoginTest#systemSheetOffersToSave app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-save-sheet.txt" 2>&1 || true
 cat "$OUT/instrument-save-sheet.txt"
 grep -q "OK (1 test)" "$OUT/instrument-save-sheet.txt" || SS=failed
 
 # Autofill. The picker (what the service points at) must work; the system dropdown is reported separately.
 AF=ok; DD=ok
+settle
 adb shell am instrument -w -e class app.hush.AutofillTest#pickerAnswersAFillRequest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-autofill.txt" 2>&1 || true
 cat "$OUT/instrument-autofill.txt"
 grep -q "OK (1 test)" "$OUT/instrument-autofill.txt" || AF=failed
+settle
 adb shell am instrument -w -e class app.hush.AutofillTest#dropdownOffersHush app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-dropdown.txt" 2>&1 || true
 cat "$OUT/instrument-dropdown.txt"
 grep -q "OK (1 test)" "$OUT/instrument-dropdown.txt" || DD=failed

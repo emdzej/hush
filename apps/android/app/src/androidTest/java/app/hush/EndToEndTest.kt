@@ -210,17 +210,24 @@ class EndToEndTest {
 
     /** Reads through the focused activity: Android only lets the foreground app read the clipboard. */
     private fun clipboardText(): String? {
-        repeat(100) { // the system clipboard preview can hold window focus for several seconds
-            var out: String? = null
-            inst.runOnMainSync {
-                val act = rule.activity
-                val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                out = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()
+        // System windows (the clipboard preview, an "isn't responding" dialog for the launcher on a slow emulator) can
+        // take focus and keep it, and Android then refuses the read. Borrow the shell's background-read permission for
+        // the read, so the check is about what the app copied, not about which window has focus.
+        val ua = inst.uiAutomation
+        if (android.os.Build.VERSION.SDK_INT >= 29) ua.adoptShellPermissionIdentity("android.permission.READ_CLIPBOARD_IN_BACKGROUND")
+        try {
+            repeat(50) {
+                var out: String? = null
+                inst.runOnMainSync {
+                    val act = rule.activity
+                    val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    out = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()
+                }
+                if (out != null) return out
+                Thread.sleep(200)
             }
-            if (out != null) return out
-            // A system window (the clipboard preview) can hold focus; a tap on the empty title bar gives it back to the app.
-            if (it % 10 == 9) device.click(device.displayWidth / 2, 150)
-            Thread.sleep(200)
+        } finally {
+            if (android.os.Build.VERSION.SDK_INT >= 29) ua.dropShellPermissionIdentity()
         }
         return null
     }
