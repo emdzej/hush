@@ -923,6 +923,16 @@
         }
       }
     },
+    "Not now": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie teraz"
+          }
+        }
+      }
+    },
     "Notes": {
       "localizations": {
         "pl": {
@@ -1222,6 +1232,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zapisz"
+          }
+        }
+      }
+    },
+    "Save password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz hasło"
+          }
+        }
+      }
+    },
+    "Save this password in Hush?": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisać to hasło w Hush?"
           }
         }
       }
@@ -1536,6 +1566,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odepnij"
+          }
+        }
+      }
+    },
+    "Update password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaktualizuj hasło"
+          }
+        }
+      }
+    },
+    "Update the password in Hush?": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaktualizować hasło w Hush?"
           }
         }
       }

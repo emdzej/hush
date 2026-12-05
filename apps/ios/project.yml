@@ -144,6 +144,9 @@ targets:
               # Offered as a destination in Apple Passwords' "Export Data to Another App" (iOS 26+).
               SupportsCredentialExchange: true
               SupportedCredentialExchangeVersions: ["1.0"]
+              # Passwords typed into sites and apps are offered to Hush to save, and Hush suggests strong ones (iOS 26.2+).
+              SupportsSavePasswordCredentials: true
+              SupportsGeneratePasswordCredentials: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.autofill
@@ -209,6 +212,7 @@ targets:
       - path: Shared/SharedConfig.swift
       - path: Shared/Outbox.swift
       - path: Shared/CredentialExchange.swift
+      - path: Shared/SavedLogins.swift
       - path: Hush/BonjourRecord.swift
     settings:
       base:
