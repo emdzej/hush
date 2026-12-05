@@ -100,6 +100,8 @@ struct App {
     tx: async_channel::Sender<Cmd>,
     tray: RefCell<Option<ksni::Handle<tray::HushTray>>>,
     open_picker: RefCell<Option<ui::Picker>>,
+    /// The window the open (or last) picker opened over.
+    front: RefCell<Option<caret::Front>>,
     paused: RefCell<bool>,
     manager: RefCell<Option<Rc<manage::Manager>>>,
     announced_pending: RefCell<usize>,
@@ -244,6 +246,7 @@ impl App {
                 let _ = tx.send(r).await;
             });
             let located = rx.recv().await.unwrap_or_default();
+            let front = caret::Front::capture(&this.tracker, display_is_x11());
             let (anchor, context) = this.placement(&located);
             let ctx = if kind == ui::Kind::Passwords { context } else { None };
             let backend: Rc<dyn ui::Backend> = Rc::new(IpcBackend(this.client.clone()));
@@ -251,6 +254,12 @@ impl App {
             let p = ui::Picker::open(&this.gtk, kind, backend, anchor, ctx, move |a| {
                 let _ = tx.try_send(Cmd::Act(a));
             });
+            let f = front.clone();
+            p.window.connect_close_request(move |_| {
+                f.picker_closing();
+                glib::Propagation::Proceed
+            });
+            *this.front.borrow_mut() = Some(front);
             *this.open_picker.borrow_mut() = Some(p);
         });
     }
@@ -286,9 +295,16 @@ impl App {
             }
             ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) | ui::Action::TypeCode(id) => {
                 let (c, inj, kind) = (self.client.clone(), self.injector.clone(), a.clone());
+                let front = self.front.borrow().clone();
                 glib::spawn_future_local(async move {
                     // The secret is requested now, used, and dropped inside the worker.
                     let r = gio::spawn_blocking(move || -> Result<Option<String>, String> {
+                        // Typed only into the window the picker opened over, checked before every part (M17, M22).
+                        let changed = || tr("Another window came to the front, so nothing was typed.").to_owned();
+                        let back = |wait: bool| front.as_ref().map(|f| if wait { f.wait_back() } else { f.is_back() }).unwrap_or(true);
+                        if !matches!(kind, ui::Action::CopyPassword(_)) && !back(true) {
+                            return Err(changed());
+                        }
                         let mut e = c.vault_get(&id)?;
                         let out = match kind {
                             ui::Action::TypePassword(_) => {
@@ -296,7 +312,19 @@ impl App {
                                 None
                             }
                             ui::Action::TypeUserTabPassword(_) => {
-                                inj.play(&inject::steps_for_login(&e.username, &e.password))?;
+                                inj.play(&inject::steps_for_text(&e.username))?;
+                                std::thread::sleep(std::time::Duration::from_millis(60));
+                                if !back(false) {
+                                    wipe(&mut e.password);
+                                    return Err(changed());
+                                }
+                                inj.play(&[inject::Step::Tap(inject::KEYSYM_TAB)])?;
+                                std::thread::sleep(std::time::Duration::from_millis(80));
+                                if !back(false) {
+                                    wipe(&mut e.password);
+                                    return Err(changed());
+                                }
+                                inj.play(&inject::steps_for_text(&e.password))?;
                                 None
                             }
                             ui::Action::TypeUsername(_) => {
@@ -412,7 +440,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
             let tracker = caret::Tracker::new();
             let x11 = display_is_x11();
             let injector: Arc<dyn inject::Injector> = Arc::from(inject::for_display(x11, ipc::data_dir().join("linux-portal-token")));
-            let app = Rc::new(App { gtk: gapp.clone(), client: client.clone(), rt: rt.clone(), tracker: tracker.clone(), injector, tx: tx.clone(), tray: RefCell::new(None), open_picker: RefCell::new(None), paused: RefCell::new(false), manager: RefCell::new(None), announced_pending: RefCell::new(0), first_run_shown: std::cell::Cell::new(false) });
+            let app = Rc::new(App { gtk: gapp.clone(), client: client.clone(), rt: rt.clone(), tracker: tracker.clone(), injector, tx: tx.clone(), tray: RefCell::new(None), open_picker: RefCell::new(None), front: RefCell::new(None), paused: RefCell::new(false), manager: RefCell::new(None), announced_pending: RefCell::new(0), first_run_shown: std::cell::Cell::new(false) });
             *state.borrow_mut() = Some(app.clone());
             // Keep the app alive without a window.
             std::mem::forget(gapp.hold());

@@ -135,7 +135,12 @@ pub fn run(app: Rc<App>, snap_dir: Option<String>) {
             snap("passwords", p);
         }
 
-        // 2. Enter types the password of the context-matched entry into the target.
+        // 2. Enter types the password of the context-matched entry into the target: the first press only says the
+        // match came from the window title (M25), the second types.
+        let i = inj.clone();
+        let _ = gtk::gio::spawn_blocking(move || i.play(&[crate::inject::Step::Tap(crate::inject::KEYSYM_RETURN)])).await;
+        glib::timeout_future(Duration::from_millis(500)).await;
+        r.check("the first Enter on a title match types nothing", user.text().is_empty() && app.open_picker.borrow().as_ref().is_some_and(|p| p.window.is_visible()), format!("field holds {:?}", user.text().to_string()));
         let i = inj.clone();
         let _ = gtk::gio::spawn_blocking(move || i.play(&[crate::inject::Step::Tap(crate::inject::KEYSYM_RETURN)])).await;
         let got = until(4000, || user.text() == "fakepw-1").await;
@@ -153,8 +158,11 @@ pub fn run(app: Rc<App>, snap_dir: Option<String>) {
         app.handle(Cmd::Picker(ui::Kind::Passwords));
         until(3000, || app.open_picker.borrow().is_some()).await;
         glib::timeout_future(Duration::from_millis(900)).await;
-        let i = inj.clone();
-        let _ = gtk::gio::spawn_blocking(move || i.play(&[crate::inject::Step::Tap(crate::inject::KEYSYM_TAB)])).await;
+        for _ in 0..2 {
+            let i = inj.clone();
+            let _ = gtk::gio::spawn_blocking(move || i.play(&[crate::inject::Step::Tap(crate::inject::KEYSYM_TAB)])).await;
+            glib::timeout_future(Duration::from_millis(400)).await;
+        }
         let ok = until(4000, || user.text() == "me@example.com" && pass.text() == "fakepw-1").await;
         r.check("Tab typed username, Tab, password across two fields", ok, format!("user={:?} pass-len={}", user.text().to_string(), pass.text().len()));
 

@@ -85,6 +85,11 @@ impl Tracker {
         true
     }
 
+    /// The accessibility bus name of the app that last took keyboard focus (one per process), if AT-SPI reports it.
+    pub fn focused_app(&self) -> Option<String> {
+        self.focus.lock().unwrap().as_ref().map(|(bus, _)| bus.clone())
+    }
+
     pub async fn locate(&self) -> Located {
         let mut out = Located::default();
         let Some(c) = self.connection().await else { return out };
@@ -159,5 +164,63 @@ mod tests {
     #[test]
     fn popup_goes_below_the_caret_line() {
         assert_eq!(anchor_below(Rect { x: 100, y: 200, w: 1, h: 18 }), (100, 222, 18));
+    }
+}
+
+/// The X11 window that has focus (`_NET_ACTIVE_WINDOW`), or None off X11 or without a window manager that sets it.
+pub fn x11_active_window() -> Option<u32> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+    let (c, screen) = x11rb::connect(None).ok()?;
+    let root = c.setup().roots.get(screen)?.root;
+    let atom = c.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?.reply().ok()?.atom;
+    let r = c.get_property(false, root, atom, AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
+    r.value32()?.next().filter(|w| *w != 0)
+}
+
+/// The window the picker opened over, so a password is typed only while it is back in front (M17, M22).
+///
+/// On X11 the active window is compared. Where AT-SPI reports focus, the app holding it must be the one from before
+/// the picker opened, or still the picker's own (the target may not publish focus events); any other app that takes
+/// focus in between gets nothing.
+#[derive(Clone)]
+pub struct Front {
+    tracker: Tracker,
+    before: Option<String>,
+    picker: Arc<Mutex<Option<String>>>,
+    x11: Option<u32>,
+}
+
+impl Front {
+    pub fn capture(tracker: &Tracker, x11: bool) -> Self {
+        Front { tracker: tracker.clone(), before: tracker.focused_app(), picker: Arc::default(), x11: if x11 { x11_active_window() } else { None } }
+    }
+
+    /// Note which app held focus as the picker closed (the picker itself, when AT-SPI follows it).
+    pub fn picker_closing(&self) {
+        *self.picker.lock().unwrap() = self.tracker.focused_app();
+    }
+
+    pub fn is_back(&self) -> bool {
+        if let Some(w) = self.x11 {
+            if x11_active_window() != Some(w) {
+                return false;
+            }
+        }
+        match self.tracker.focused_app() {
+            Some(now) => self.before.as_deref() == Some(now.as_str()) || self.picker.lock().unwrap().as_deref() == Some(now.as_str()),
+            None => true,
+        }
+    }
+
+    /// Waits up to about half a second for the window to be back.
+    pub fn wait_back(&self) -> bool {
+        for _ in 0..16 {
+            if self.is_back() {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        false
     }
 }

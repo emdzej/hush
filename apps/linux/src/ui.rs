@@ -73,6 +73,16 @@ struct State {
     shown_clips: Vec<usize>,
     shown_entries: Vec<usize>,
     revealed: Option<(String, glib::SourceId)>,
+    /// Set by the first choice on a list the window title narrowed: the title is the page's word, not a verified
+    /// site, so a login it picked is typed only on a second press (M25).
+    context_confirmed: bool,
+}
+
+impl State {
+    /// Whether the window title (context) narrowed the logins shown.
+    fn narrowed(&self) -> bool {
+        self.kind == Kind::Passwords && self.context.as_deref().is_some_and(|c| self.entries.iter().any(|e| model::entry_matches_context(e, c)))
+    }
 }
 
 pub struct Picker {
@@ -114,7 +124,7 @@ impl Picker {
         window.set_title(Some("Hush"));
         configure_placement(&window, anchor);
 
-        let state = Rc::new(RefCell::new(State { kind, clips: vec![], entries: vec![], context: context.clone(), shown_clips: vec![], shown_entries: vec![], revealed: None }));
+        let state = Rc::new(RefCell::new(State { kind, clips: vec![], entries: vec![], context: context.clone(), shown_clips: vec![], shown_entries: vec![], revealed: None, context_confirmed: false }));
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let search = gtk::Entry::builder().placeholder_text(if kind == Kind::Clips { tr("Search clips") } else { tr("Search passwords") }).build();
@@ -214,9 +224,18 @@ impl Picker {
 
         // Activation by click.
         let finish: Rc<dyn Fn(Action)> = {
-            let window = window.clone();
+            let (window, state, hint) = (window.clone(), state.clone(), hint.clone());
             let on_action = Rc::new(on_action);
             Rc::new(move |a: Action| {
+                let types = !matches!(a, Action::PasteClip(_) | Action::CopyPassword(_));
+                {
+                    let mut st = state.borrow_mut();
+                    if types && st.narrowed() && !st.context_confirmed {
+                        st.context_confirmed = true;
+                        hint.set_label(tr("Matched by the window title, which a web page can choose. Check the site, then press again to type."));
+                        return;
+                    }
+                }
                 window.close();
                 let on_action = on_action.clone();
                 // Let the compositor hand focus back to the previous window first.
@@ -312,10 +331,11 @@ impl Picker {
                         glib::Propagation::Stop
                     }
                     k => {
-                        // Digits pick a row: Ctrl+1..9 always, bare 1..9 while the search is empty.
+                        // Digits pick a row: Ctrl+1..9 always, bare 1..9 while the search is empty, and for clips only: one
+                        // stray key never types a password (M25).
                         let digit = (k.to_unicode().and_then(|c| c.to_digit(10))).filter(|d| (1..=9).contains(d));
                         if let Some(d) = digit {
-                            if ctrl || search.text().is_empty() {
+                            if ctrl || (search.text().is_empty() && state.borrow().kind == Kind::Clips) {
                                 if let Some(a) = action_for(d as usize - 1, "enter") { finish(a) }
                                 return glib::Propagation::Stop;
                             }

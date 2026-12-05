@@ -47,6 +47,9 @@ pub struct PopupModel {
     all_entries: Vec<EntrySummary>,
     pub entries: Vec<EntrySummary>,
     pub chip: Option<String>,
+    /// Set by the first Enter on a list narrowed by the window title: the title is the page's word, not a verified
+    /// site, so a login it picked is typed only on a second press (M25).
+    chip_confirmed: bool,
     /// Passwords revealed with Ctrl+R, by entry id.
     pub revealed: HashMap<String, String>,
     pub message: Option<String>,
@@ -85,6 +88,7 @@ impl PopupModel {
             all_entries: vec![],
             entries: vec![],
             chip: None,
+            chip_confirmed: false,
             revealed: HashMap::new(),
             message: None,
             loading: false,
@@ -131,6 +135,7 @@ impl PopupModel {
                 self.chip = None;
             }
         }
+        self.chip_confirmed = false;
         self.all_entries = all;
         self.loading = false;
         self.clamp();
@@ -202,13 +207,25 @@ impl PopupModel {
                 if i < self.count() {
                     self.selected = i;
                     self.scroll_to_selection();
-                    return Some(Action::Choose(crate::keys::Choose::Primary));
+                    return self.gate(crate::keys::Choose::Primary);
                 }
             }
+            Action::Choose(k) => return self.gate(k),
             Action::Ignore => {}
             other => return Some(other),
         }
         None
+    }
+
+    /// Typing a login the window title picked takes a second press, after a note saying where the match came from.
+    fn gate(&mut self, k: crate::keys::Choose) -> Option<Action> {
+        let typed = !matches!(k, crate::keys::Choose::Copy);
+        if self.mode == Mode::Passwords && typed && self.chip.is_some() && !self.chip_confirmed {
+            self.chip_confirmed = true;
+            self.message = Some(crate::i18n::tr("Matched by the window title, which a web page can choose. Check the site, then press again to type.").into());
+            return None;
+        }
+        Some(Action::Choose(k))
     }
 
     pub fn selected_target(&self) -> Option<Target> {
@@ -405,6 +422,22 @@ mod tests {
         assert_eq!((m.chip.clone(), m.count()), (None, 3));
         m.set_entries(all, &["notepad".into()]);
         assert_eq!((m.chip.clone(), m.count()), (None, 3), "no match shows everything");
+    }
+
+    #[test]
+    fn a_login_the_window_title_picked_takes_a_second_press() {
+        let mut m = PopupModel::new();
+        m.reset(Mode::Passwords, 0);
+        let all = vec![entry("Bank", "https://bank.example.com"), entry("GitHub", "https://github.com")];
+        m.set_entries(all.clone(), &["github".into()]);
+        assert_eq!(m.apply(Action::Choose(Choose::Primary)), None, "the first Enter only explains");
+        assert!(m.message.as_deref().unwrap_or("").contains("window title"));
+        assert_eq!(m.apply(Action::Choose(Choose::Primary)), Some(Action::Choose(Choose::Primary)));
+        // Copying is not typing: it goes through at once. Without a chip, Enter types at once.
+        m.set_entries(all.clone(), &["github".into()]);
+        assert_eq!(m.apply(Action::Choose(Choose::Copy)), Some(Action::Choose(Choose::Copy)));
+        m.set_entries(all, &[]);
+        assert_eq!(m.apply(Action::Choose(Choose::Primary)), Some(Action::Choose(Choose::Primary)));
     }
 
     #[test]

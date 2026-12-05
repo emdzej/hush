@@ -14,6 +14,9 @@ final class PopupModel: ObservableObject {
     @Published var clips: [ClipSummary] = []
     @Published var entries: [EntrySummary] = []
     @Published var chip: String?
+    /// Set by the first Enter on a list narrowed by the window title, which a web page chooses: a login picked that
+    /// way is typed only on a second press (M25).
+    var chipConfirmed = false
     @Published var revealed: [String: String] = [:]
     @Published var message: String?
     @Published var loading = false
@@ -27,7 +30,7 @@ final class PopupModel: ObservableObject {
 
     func reset(_ mode: Mode) {
         self.mode = mode
-        query = ""; selected = 0; clips = []; entries = []; allEntries = []; chip = nil
+        query = ""; selected = 0; clips = []; entries = []; allEntries = []; chip = nil; chipConfirmed = false
         revealed.removeAll(); message = nil; loading = true
         nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
     }
@@ -42,6 +45,7 @@ final class PopupModel: ObservableObject {
     func setEntries(_ all: [EntrySummary], terms: [String]) {
         allEntries = all
         if let n = ContextFilter.narrow(all, terms: terms) { entries = n.entries; chip = n.chip } else { entries = all; chip = nil }
+        chipConfirmed = false
         clampSelection()
     }
 
@@ -182,7 +186,8 @@ final class PopupController {
             default: return false
             }
         }
-        if model.query.isEmpty, e.modifierFlags.intersection([.control, .option]).isEmpty,
+        // A bare digit picks a clip, never a password: one stray key would type it into the app in front (M25).
+        if model.mode == .clips, model.query.isEmpty, e.modifierFlags.intersection([.control, .option]).isEmpty,
            let d = Int(chars), (1...9).contains(d) {
             quick(d - 1); return true
         }
@@ -203,7 +208,13 @@ final class PopupController {
         guard model.count > 0 else { return }
         switch model.mode {
         case .clips: chooseClip(model.visibleClips[model.selected])
-        case .passwords: chooseEntry(model.visibleEntries[model.selected], action)
+        case .passwords:
+            if action != .copy, model.chip != nil, !model.chipConfirmed {
+                model.chipConfirmed = true
+                model.message = String(localized: "Matched by the window title, which a web page can choose. Check the site, then press again to type.")
+                return
+            }
+            chooseEntry(model.visibleEntries[model.selected], action)
         }
     }
 
@@ -231,7 +242,7 @@ final class PopupController {
                     let c = try await client.vaultCode(query: e.id)
                     hide()
                     try? await Task.sleep(nanoseconds: 120_000_000)
-                    try await Paster.typeLogin(username: nil, password: c.code, tabBetween: false)
+                    try await Paster.typeLogin(username: nil, password: c.code, tabBetween: false, into: front?.processIdentifier)
                     return
                 }
                 // The password is fetched now, at the moment of choosing, never when listing.
@@ -244,9 +255,9 @@ final class PopupController {
                 hide()
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 switch action {
-                case .userOnly: try await Paster.typeLogin(username: nil, password: full.username, tabBetween: false)
-                case .userThenPass: try await Paster.typeLogin(username: full.username, password: full.password, tabBetween: true)
-                default: try await Paster.typeLogin(username: nil, password: full.password, tabBetween: false)
+                case .userOnly: try await Paster.typeLogin(username: nil, password: full.username, tabBetween: false, into: front?.processIdentifier)
+                case .userThenPass: try await Paster.typeLogin(username: full.username, password: full.password, tabBetween: true, into: front?.processIdentifier)
+                default: try await Paster.typeLogin(username: nil, password: full.password, tabBetween: false, into: front?.processIdentifier)
                 }
             } catch {
                 if panel.isVisible { model.message = error.localizedDescription } else { onNotice?(error.localizedDescription) }

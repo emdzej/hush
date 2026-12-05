@@ -11,8 +11,10 @@ enum Paster {
     enum PasteError: LocalizedError {
         case needsAccessibility
         case unsupported(String)
+        case windowChanged
         var errorDescription: String? {
             switch self {
+            case .windowChanged: return String(localized: "Another app came to the front, so nothing was typed.")
             case .needsAccessibility:
                 // macOS 27 renamed the Accessibility pane.
                 return ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0))
@@ -134,12 +136,25 @@ enum Paster {
         }
     }
 
-    static func typeLogin(username: String?, password: String, tabBetween: Bool) async throws {
+    /// Types into the app the picker opened over (`front`), and only while it is still the frontmost app: checked
+    /// before every part, so a window that takes focus in between gets nothing (M22).
+    static func typeLogin(username: String?, password: String, tabBetween: Bool, into front: pid_t?) async throws {
         guard AX.trusted else { throw PasteError.needsAccessibility }
+        func inFront() -> Bool { front != nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == front }
+        var waited = 0
+        while !inFront() {
+            guard waited < 12 else { throw PasteError.windowChanged }
+            try? await Task.sleep(nanoseconds: 30_000_000); waited += 1
+        }
         if let u = username, !u.isEmpty {
             type(u)
-            if tabBetween { try? await Task.sleep(nanoseconds: 60_000_000); postKey(48) } // Tab
+            if tabBetween {
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                guard inFront() else { throw PasteError.windowChanged }
+                postKey(48) // Tab
+            }
             try? await Task.sleep(nanoseconds: 80_000_000)
+            guard inFront() else { throw PasteError.windowChanged }
         }
         type(password)
     }

@@ -363,6 +363,16 @@
         }
       }
     },
+    "Another app came to the front, so nothing was typed.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na pierwszy plan wyszła inna aplikacja, więc nic nie zostało wpisane."
+          }
+        }
+      }
+    },
     "Anyone with these words can rebuild your identity. Keep this file offline.": {
       "localizations": {
         "pl": {
@@ -1765,6 +1775,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Szukam Twoich urządzeń…"
+          }
+        }
+      }
+    },
+    "Matched by the window title, which a web page can choose. Check the site, then press again to type.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopasowano po tytule okna, który strona internetowa może sama ustawić. Sprawdź stronę i naciśnij ponownie, by wpisać."
           }
         }
       }

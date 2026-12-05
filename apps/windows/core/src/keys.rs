@@ -112,8 +112,9 @@ pub fn decide(key: Key, mods: Mods, cx: &Context) -> Action {
             _ => Action::Ignore,
         };
     }
-    // Plain digits pick a row, but only while the search is empty (so "4821" can still be searched for).
-    if cx.query_empty && !mods.alt {
+    // Plain digits pick a clip, but only while the search is empty (so "4821" can still be searched for). A password
+    // is never typed on a bare digit: one stray key would type it into the window in front (M25).
+    if cx.query_empty && !mods.alt && !pw {
         if let '1'..='9' = ch {
             return Action::Quick(ch as usize - '1' as usize);
         }
@@ -173,7 +174,7 @@ mod tests {
     #[test]
     fn plain_digits_pick_a_row_only_while_the_search_is_empty() {
         assert_eq!(decide(Key::Char('1'), NONE, &cx(Mode::Clips, true, false)), Action::Quick(0));
-        assert_eq!(decide(Key::Char('9'), NONE, &cx(Mode::Passwords, true, false)), Action::Quick(8));
+        assert_eq!(decide(Key::Char('9'), NONE, &cx(Mode::Passwords, true, false)), Action::Type('9'), "never a bare digit for a password");
         assert_eq!(decide(Key::Char('4'), NONE, &cx(Mode::Passwords, false, false)), Action::Type('4'));
         assert_eq!(decide(Key::Char('0'), NONE, &cx(Mode::Clips, true, false)), Action::Type('0'), "0 is not a row");
     }
