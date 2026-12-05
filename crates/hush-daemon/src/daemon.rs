@@ -79,6 +79,9 @@ impl Config {
     }
 }
 
+/// Most devices kept in the list of devices seen on the network.
+const MAX_DISCOVERED: usize = 256;
+
 /// Lifetime of a clip sent with `hush secret`.
 pub const SECRET_TTL_MS: u64 = 60_000;
 
@@ -311,6 +314,12 @@ impl Daemon {
     /// Open (or create) the device state and start networking.
     pub async fn start(cfg: Config) -> Result<Self> {
         std::fs::create_dir_all(&cfg.data_dir)?;
+        // Owner-only from the start: the database, keys and backups are created inside it before any socket exists.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&cfg.data_dir, std::fs::Permissions::from_mode(0o700))?;
+        }
         let ks = cfg.keystore.clone();
         let get_or_create = |name: &str| -> Result<[u8; 32]> {
             let n = ks_name(&cfg.profile, name);
@@ -872,6 +881,10 @@ impl Daemon {
             .collect()
     }
 
+    pub fn data_dir(&self) -> &std::path::Path {
+        &self.inner.cfg.data_dir
+    }
+
     pub fn discovered(&self) -> Vec<Discovered> {
         self.inner.discovered.lock().unwrap().values().cloned().collect()
     }
@@ -886,7 +899,16 @@ impl Daemon {
         let ours = self.status().net_id.is_some_and(|n| n == rec.net);
         let peer = ours.then(|| hex::decode(&rec.key).ok().and_then(|v| PublicKey::try_from(v).ok())).flatten();
         let (name, addrs) = (rec.name.clone(), rec.addrs.clone());
-        self.inner.discovered.lock().unwrap().insert(rec.key.clone(), rec);
+        {
+            // Bounded: every device on the network can advertise, and as many times as it likes under new keys.
+            let mut list = self.inner.discovered.lock().unwrap();
+            if !list.contains_key(&rec.key) && list.len() >= MAX_DISCOVERED {
+                if let Some(k) = list.keys().next().cloned() {
+                    list.remove(&k);
+                }
+            }
+            list.insert(rec.key.clone(), rec);
+        }
         if let Some(k) = peer {
             self.note_peer(k, name, addrs);
         }
@@ -1498,12 +1520,20 @@ impl Daemon {
             .collect())
     }
 
+    /// Whether a clip is still within its lifetime (or pinned). Expired content is refused even before the next prune.
+    fn clip_live(&self, id: &ClipId) -> bool {
+        self.inner.store.lock().unwrap().clip(id).ok().flatten().is_some_and(|r| r.pinned || r.meta.expires_ms > now_ms())
+    }
+
     pub fn clip_pin(&self, id: &ClipId, pinned: bool) -> Result<()> {
         Ok(self.inner.store.lock().unwrap().set_pinned(id, pinned)?)
     }
 
     /// Return a clip's content, fetching it from the origin (or any peer holding it) if needed.
     pub async fn clip_content(&self, id: &ClipId) -> Result<Vec<u8>> {
+        if !self.clip_live(id) {
+            return Err(Error::msg("unknown clip"));
+        }
         if let Some(c) = self.inner.store.lock().unwrap().content(id)? {
             return Ok(c);
         }
@@ -1626,8 +1656,9 @@ impl Daemon {
                 }
                 if d.initialized() {
                     d.dial_known().await;
+                    // Every tick, so a 60-second secret is gone within a few seconds of expiring (L7).
+                    let _ = d.prune();
                     if tick % 20 == 0 {
-                        let _ = d.prune();
                         d.backup_if_due();
                     }
                 }
@@ -1663,8 +1694,12 @@ impl Daemon {
                     targets.extend(info.addrs.iter().map(|a| (Some(*k), *a)));
                 }
             }
+            // Manual addresses are dialled only while nothing is connected from there.
+            let connected: Vec<SocketAddr> = conns.values().map(|c| c.remote_address()).collect();
             for a in self.inner.manual.lock().unwrap().iter() {
-                targets.push((None, *a));
+                if !connected.iter().any(|c| c == a || (c.ip().to_canonical() == a.ip().to_canonical() && c.port() == a.port())) {
+                    targets.push((None, *a));
+                }
             }
         }
         for (key, addr) in targets {
@@ -1846,12 +1881,20 @@ impl Daemon {
     fn absorb_ops(&self, ops: Vec<SignedOp>) {
         let mut new = Vec::new();
         for op in ops {
+            // Far-future ops are refused for now: they would pin their entry and drag the clock (M4). The sender
+            // offers them again on the next connect.
+            if !hush_core::hlc::plausible(op.op.hlc, now_ms()) {
+                continue;
+            }
             let changed = {
                 let m = self.inner.membership.read().unwrap();
                 self.inner.lww.lock().unwrap().apply_if(&op, |o, h| m.accepts_op(&o.device, h, o.hlc.wall_ms))
             };
+            if changed.is_err() {
+                continue;
+            }
             self.inner.clock.lock().unwrap().observe(op.op.hlc, now_ms());
-            if changed.is_ok() && self.inner.store.lock().unwrap().append_op(&op).unwrap_or(false) {
+            if self.inner.store.lock().unwrap().append_op(&op).unwrap_or(false) {
                 new.push(op);
             }
         }
@@ -1955,6 +1998,10 @@ impl Daemon {
                     .map(|v| v.into_iter().map(|r| r.meta).collect())
                     .unwrap_or_default(),
             ),
+            Req::FetchRange { id, offset, len } if !self.clip_live(&id) => {
+                let _ = (offset, len);
+                Resp::Err("content not available here".into())
+            }
             Req::FetchRange { id, offset, len } => {
                 match self.inner.store.lock().unwrap().content_range(&id, offset, len.min(crate::proto::CHUNK)) {
                     Ok(Some((total, data))) => Resp::Chunk { total, data },

@@ -20,3 +20,7 @@ serde = { version = "1", features = ["derive"] }
 ciborium = "0.2"
 thiserror = "2"
 proptest = "1"
+
+# Integer overflow panics instead of wrapping silently (the clock and counters rely on it), also in releases.
+[profile.release]
+overflow-checks = true

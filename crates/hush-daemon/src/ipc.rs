@@ -299,11 +299,30 @@ pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
     use tokio::net::UnixListener;
 
     let _ = std::fs::remove_file(path);
-    let listener = UnixListener::bind(path)?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
-    }
+    // Bound inside the owner-only data folder, made 0600, then moved into place, so the socket is never reachable by
+    // others, even briefly. A socket elsewhere (`--extra-socket`) leaves its folder's permissions alone.
+    let staging = d.data_dir().join(format!(".sock-{}", std::process::id()));
+    let _ = std::fs::remove_file(&staging);
+    let listener = match UnixListener::bind(&staging) {
+        Ok(l) => {
+            std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o600))?;
+            if std::fs::rename(&staging, path).is_ok() {
+                l
+            } else {
+                // Another file system: bind in place instead.
+                drop(l);
+                let _ = std::fs::remove_file(&staging);
+                let l = UnixListener::bind(path)?;
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+                l
+            }
+        }
+        Err(_) => {
+            let l = UnixListener::bind(path)?;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+            l
+        }
+    };
     loop {
         let (stream, _) = listener.accept().await?;
         tokio::spawn(serve_stream(d.clone(), stream));

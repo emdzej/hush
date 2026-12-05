@@ -95,8 +95,12 @@ enum Cmd {
         #[arg(short, long)]
         file: Option<PathBuf>,
     },
-    /// Send a secret: no preview, expires in 60 seconds.
-    Secret { text: Option<String> },
+    /// Send a secret: no preview, expires in 60 seconds. Typed at the prompt or piped on standard input.
+    Secret {
+        /// Refused: a secret on the command line ends up in the shell history and the process list.
+        #[arg(hide = true)]
+        text: Option<String>,
+    },
     /// List recent clips from all devices.
     Clips {
         #[arg(short, default_value_t = 20)]
@@ -226,14 +230,23 @@ fn save_phrase(path: &std::path::Path, words: &[String]) -> std::io::Result<()> 
     f.sync_all()
 }
 
+/// A secret typed at a prompt, or one line read from standard input when that is not a terminal (scripts). Never
+/// from the command line or the environment, where other processes and the shell history can see it.
 fn passphrase(prompt: &str, confirm: bool) -> Result<String, String> {
-    if let Ok(p) = std::env::var("HUSH_PASSPHRASE") {
-        return Ok(p);
+    if std::env::var_os("HUSH_PASSPHRASE").is_some() {
+        return Err("HUSH_PASSPHRASE is no longer read (the environment is visible to other processes); type it at the prompt or pipe it on standard input".into());
     }
-    let p = rpassword::prompt_password(prompt).map_err(|e| e.to_string())?;
-    if confirm && rpassword::prompt_password("Repeat: ").map_err(|e| e.to_string())? != p {
-        return Err("the two entries differ".into());
-    }
+    let p = if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        let p = rpassword::prompt_password(prompt).map_err(|e| e.to_string())?;
+        if confirm && rpassword::prompt_password("Repeat: ").map_err(|e| e.to_string())? != p {
+            return Err("the two entries differ".into());
+        }
+        p
+    } else {
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line).map_err(|e| e.to_string())?;
+        line.trim_end_matches(['\n', '\r']).to_owned()
+    };
     if p.is_empty() {
         return Err("empty passphrase".into());
     }
@@ -306,7 +319,18 @@ fn terminal_qr(n: usize, bits: &[bool]) -> String {
     out
 }
 
+/// A string field made safe to print: names, previews and titles come from other devices (or from mDNS, from any
+/// device on the network), and a control character there could drive the terminal. Shown as U+FFFD instead.
 fn s(v: &Value, k: &str) -> String {
+    shown(v[k].as_str().unwrap_or(""))
+}
+
+fn shown(t: &str) -> String {
+    t.chars().map(|c| if c.is_control() && c != '\n' && c != '\t' { '\u{FFFD}' } else { c }).collect()
+}
+
+/// The exact value, for output meant to be piped (`hush vault get --password`).
+fn raw(v: &Value, k: &str) -> String {
     v[k].as_str().unwrap_or("").to_owned()
 }
 
@@ -513,7 +537,10 @@ async fn run(cli: Cli) -> Result<(), String> {
             println!("sent {}", &s(&v, "id")[..8]);
         }
         Cmd::Secret { text } => {
-            let t = match text { Some(t) => t, None => passphrase("Secret: ", false)? };
+            if text.is_some() {
+                return Err("a secret on the command line is visible to other programs and kept in your shell history; run `hush secret` and type it, or pipe it in".into());
+            }
+            let t = passphrase("Secret: ", false)?;
             rpc(IpcReq::ClipSend { data: B64.encode(t), mime: "text/plain".into(), name: None, concealed: true }).await?;
             println!("sent; it expires in 60 seconds and has no preview");
         }
@@ -524,8 +551,8 @@ async fn run(cli: Cli) -> Result<(), String> {
             for c in v.as_array().unwrap() {
                 let size = human(c["size"].as_u64().unwrap_or(0));
                 let snippet = match (c["name"].as_str(), c["snippet"].as_str()) {
-                    (Some(n), _) => format!("{n} ({}, {size})", s(c, "mime")),
-                    (None, Some(t)) => t.replace('\n', " "),
+                    (Some(n), _) => format!("{} ({}, {size})", shown(n), s(c, "mime")),
+                    (None, Some(t)) => shown(&t.replace('\n', " ")),
                     _ => format!("({}, {size})", s(c, "mime")),
                 };
                 let state = if c["cached"].as_bool() == Some(true) { "" } else if c["online"].as_bool() == Some(true) { "  [on demand]" } else { "  [device offline]" };
@@ -545,7 +572,7 @@ async fn run(cli: Cli) -> Result<(), String> {
                 tokio::fs::write(&path, &bytes).await.map_err(|e| format!("{}: {e}", path.display()))?;
                 println!("wrote {} bytes to {}", bytes.len(), path.display());
             } else if !mime.starts_with("text/") && std::io::IsTerminal::is_terminal(&std::io::stdout()) {
-                let name = v["name"].as_str().unwrap_or("clip");
+                let name = shown(v["name"].as_str().unwrap_or("clip"));
                 return Err(format!("{name} is {mime} ({} bytes); use `-o FILE` to save it", bytes.len()));
             } else {
                 std::io::stdout().write_all(&bytes).map_err(|e| e.to_string())?;
@@ -620,11 +647,11 @@ async fn run(cli: Cli) -> Result<(), String> {
             VaultCmd::Get { query, password, user } => {
                 let r = rpc(IpcReq::VaultGet { query }).await?;
                 if json { return Ok(out(&r)); }
-                if password { println!("{}", s(&r, "password")); }
+                if password { println!("{}", raw(&r, "password")); }
                 else if r["wifi"].is_object() {
                     println!("{}\n  Wi-Fi:    {}{}\n  password: {}", s(&r, "title"), s(&r["wifi"], "ssid"), if r["wifi"]["hidden"].as_bool() == Some(true) { " (hidden)" } else { "" }, s(&r, "password"));
                 }
-                else if user { println!("{}", s(&r, "username")); }
+                else if user { println!("{}", raw(&r, "username")); }
                 else {
                     println!("{}\n  url:      {}\n  username: {}\n  password: {}", s(&r, "title"), s(&r, "url"), s(&r, "username"), s(&r, "password"));
                     if !s(&r, "notes").is_empty() { println!("  notes:    {}", s(&r, "notes")); }
@@ -658,7 +685,9 @@ async fn run(cli: Cli) -> Result<(), String> {
                 println!("imported {} entries.\nThe CSV holds your passwords in plain text; delete it now: rm '{}'", r["imported"], file.display());
             }
             VaultCmd::Export { file } => {
-                let p = passphrase("Passphrase for the export: ", true)?;
+                let p = passphrase("Passphrase for the export (at least 8 characters): ", true)?;
+                // The engine refuses shorter ones too; saying so here saves the round trip.
+                if p.chars().count() < 8 { return Err("the passphrase must be at least 8 characters".into()); }
                 let r = rpc(IpcReq::VaultExport { passphrase: p }).await?;
                 tokio::fs::write(&file, B64.decode(s(&r, "data")).map_err(|e| e.to_string())?).await.map_err(|e| e.to_string())?;
                 println!("wrote {}", file.display());
@@ -672,4 +701,17 @@ async fn run(cli: Cli) -> Result<(), String> {
         },
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_from_the_network_cannot_drive_the_terminal() {
+        let v = serde_json::json!({"name": "iPad\u{1b}]0;owned\u{7}\u{9b}2J", "password": "p\u{1b}w"});
+        assert_eq!(s(&v, "name"), "iPad\u{FFFD}]0;owned\u{FFFD}\u{FFFD}2J");
+        assert_eq!(raw(&v, "password"), "p\u{1b}w", "piped values stay exact");
+        assert_eq!(shown("Zoë's Mac\tok"), "Zoë's Mac\tok");
+    }
 }

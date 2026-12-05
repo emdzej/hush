@@ -150,7 +150,7 @@ pub struct EntrySummary {
     pub wifi: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct Entry {
     pub id: String,
     pub title: String,
@@ -164,6 +164,13 @@ pub struct Entry {
     pub otp: String,
     #[serde(default)]
     pub wifi: Option<Wifi>,
+}
+
+/// Without the password, notes or one-time-code setup, so a stray `{:?}` cannot print them.
+impl std::fmt::Debug for Entry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Entry").field("id", &self.id).field("title", &self.title).field("url", &self.url).field("username", &self.username).finish_non_exhaustive()
+    }
 }
 
 /// A Wi-Fi entry ready to join or share: `qr_modules` is `qr_size` rows of `qr_size` modules, true = dark.
