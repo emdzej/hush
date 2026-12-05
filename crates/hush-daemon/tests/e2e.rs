@@ -35,7 +35,7 @@ async fn eventually<T, F: Future<Output = Option<T>>>(what: &str, mut f: impl Fn
 }
 
 fn entry(title: &str, pw: &str) -> Entry {
-    Entry { title: title.into(), url: format!("https://{title}.test"), username: "me".into(), password: pw.into(), notes: String::new(), otp: String::new() }
+    Entry { title: title.into(), url: format!("https://{title}.test"), username: "me".into(), password: pw.into(), notes: String::new(), otp: String::new(), wifi: None }
 }
 
 /// Create an identity on `a` and bring `b` into it, checking the codes match.

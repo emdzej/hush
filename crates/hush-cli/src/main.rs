@@ -55,6 +55,9 @@ enum Cmd {
     /// Dial a device by address when discovery is unavailable (e.g. over a tailnet).
     #[command(subcommand)]
     Peer(PeerCmd),
+    /// Wi-Fi networks in the vault: add, share as a QR code, join, import the ones this computer knows.
+    #[command(subcommand)]
+    Wifi(WifiCmd),
     /// Ask a device to let this one join its identity (address, or a name from `hush discover`).
     Join { target: String },
     /// Devices waiting for you to approve.
@@ -110,6 +113,32 @@ enum Cmd {
 #[derive(Subcommand)]
 enum PeerCmd {
     Add { addr: String },
+}
+
+#[derive(Subcommand)]
+enum WifiCmd {
+    /// List the Wi-Fi networks in the vault.
+    List,
+    /// Add a network. The password is prompted for, never taken from arguments.
+    Add {
+        ssid: String,
+        /// wpa (WPA/WPA2/WPA3), wep or none.
+        #[arg(long, default_value = "wpa")]
+        security: String,
+        /// The network does not broadcast its name.
+        #[arg(long)]
+        hidden: bool,
+        /// A label for the entry; the network name by default.
+        #[arg(long, default_value = "")]
+        title: String,
+    },
+    /// Show a network's QR code: point a phone's camera at it to join.
+    Qr { query: String },
+    /// Connect this computer to a network from the vault.
+    Join { query: String },
+    /// Save the networks this computer knows (with their passwords) into the vault. On macOS, name one network:
+    /// the system asks for your password to read it.
+    Import { ssid: Option<String> },
 }
 
 #[derive(Subcommand)]
@@ -227,6 +256,27 @@ fn ago(ms: u64) -> String {
         60..=3599 => format!("{}m ago", s / 60),
         _ => format!("{}h ago", s / 3600),
     }
+}
+
+/// Two rows of modules per line with half blocks, dark on light, and a quiet zone so phones can read it.
+fn terminal_qr(n: usize, bits: &[bool]) -> String {
+    let dark = |x: isize, y: isize| x >= 0 && y >= 0 && (x as usize) < n && (y as usize) < n && bits[y as usize * n + x as usize];
+    let q = 2isize;
+    let mut out = String::new();
+    let mut y = -q;
+    while y < n as isize + q {
+        for x in -q..n as isize + q {
+            out.push(match (dark(x, y), dark(x, y + 1)) {
+                (false, false) => '█',
+                (true, false) => '▄',
+                (false, true) => '▀',
+                (true, true) => ' ',
+            });
+        }
+        out.push('\n');
+        y += 2;
+    }
+    out
 }
 
 fn s(v: &Value, k: &str) -> String {
@@ -400,6 +450,52 @@ async fn run(cli: Cli) -> Result<(), String> {
         Cmd::Pause => { rpc(IpcReq::Pause { paused: true }).await?; println!("not recording local copies"); }
         Cmd::Resume => { rpc(IpcReq::Pause { paused: false }).await?; println!("recording local copies"); }
         Cmd::Quit => { let _ = rpc(IpcReq::Shutdown).await?; println!("hushd stopped"); }
+        Cmd::Wifi(w) => match w {
+            WifiCmd::List => {
+                let r = rpc(IpcReq::VaultList).await?;
+                let nets: Vec<&Value> = r.as_array().unwrap().iter().filter(|e| e["wifi"].as_bool() == Some(true)).collect();
+                if json { return Ok(out(&Value::Array(nets.into_iter().cloned().collect()))); }
+                if nets.is_empty() { println!("no Wi-Fi networks in the vault (add one: hush wifi add NAME, or hush wifi import)"); }
+                for e in nets { println!("{}  {}", &s(e, "id")[..8], s(e, "title")); }
+            }
+            WifiCmd::Add { ssid, security, hidden, title } => {
+                let open = matches!(security.to_ascii_lowercase().as_str(), "none" | "open" | "nopass");
+                let password = if open { String::new() } else { rpassword::prompt_password("Wi-Fi password: ").map_err(|e| e.to_string())? };
+                let wifi = Some(hush_client::WifiDto { ssid, security, hidden });
+                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url: String::new(), username: String::new(), password, notes: String::new(), otp: String::new(), wifi } }).await?;
+                println!("added {}", &s(&r, "id")[..8]);
+            }
+            WifiCmd::Qr { query } => {
+                let r = rpc(IpcReq::VaultWifi { query }).await?;
+                if json { return Ok(out(&r)); }
+                let n = r["qr_size"].as_u64().unwrap_or(0) as usize;
+                let bits: Vec<bool> = s(&r, "qr_modules").bytes().map(|b| b == b'1').collect();
+                print!("{}", terminal_qr(n, &bits));
+                println!("{}  ({})", s(&r, "ssid"), match s(&r, "security").as_str() { "none" => "open", "wep" => "WEP", _ => "WPA" });
+            }
+            WifiCmd::Join { query } => {
+                let r = rpc(IpcReq::VaultWifi { query }).await?;
+                let w = hush_client::WifiDto { ssid: s(&r, "ssid"), security: s(&r, "security"), hidden: r["hidden"].as_bool().unwrap_or(false) };
+                hush_client::wifi::join(&w, &s(&r, "password"))?;
+                println!("joining {}", w.ssid);
+            }
+            WifiCmd::Import { ssid } => {
+                let saved = hush_client::wifi::saved(ssid.as_deref())?;
+                let have: Vec<String> = rpc(IpcReq::VaultList).await?.as_array().unwrap().iter().filter(|e| e["wifi"].as_bool() == Some(true)).map(|e| s(e, "title")).collect();
+                let (mut added, mut skipped) = (0, Vec::new());
+                for n in saved {
+                    if have.contains(&n.wifi.ssid) { skipped.push(format!("{} (already in the vault)", n.wifi.ssid)); continue; }
+                    let ssid = n.wifi.ssid.clone();
+                    let entry = EntryDto { title: String::new(), url: String::new(), username: String::new(), password: n.password, notes: String::new(), otp: String::new(), wifi: Some(n.wifi) };
+                    match rpc(IpcReq::VaultAdd { entry }).await {
+                        Ok(_) => added += 1,
+                        Err(e) => skipped.push(format!("{ssid} ({e})")),
+                    }
+                }
+                println!("imported {added} network{}", if added == 1 { "" } else { "s" });
+                for k in skipped { println!("  skipped {k}"); }
+            }
+        },
         Cmd::Vault(v) => match v {
             VaultCmd::List => {
                 let r = rpc(IpcReq::VaultList).await?;
@@ -413,6 +509,9 @@ async fn run(cli: Cli) -> Result<(), String> {
                 let r = rpc(IpcReq::VaultGet { query }).await?;
                 if json { return Ok(out(&r)); }
                 if password { println!("{}", s(&r, "password")); }
+                else if r["wifi"].is_object() {
+                    println!("{}\n  Wi-Fi:    {}{}\n  password: {}", s(&r, "title"), s(&r["wifi"], "ssid"), if r["wifi"]["hidden"].as_bool() == Some(true) { " (hidden)" } else { "" }, s(&r, "password"));
+                }
                 else if user { println!("{}", s(&r, "username")); }
                 else {
                     println!("{}\n  url:      {}\n  username: {}\n  password: {}", s(&r, "title"), s(&r, "url"), s(&r, "username"), s(&r, "password"));
@@ -423,7 +522,7 @@ async fn run(cli: Cli) -> Result<(), String> {
             VaultCmd::Add { title, url, user, notes, otp } => {
                 let password = rpassword::prompt_password("Password: ").map_err(|e| e.to_string())?;
                 let otp = if otp { rpassword::prompt_password("One-time code setup (otpauth:// link or secret): ").map_err(|e| e.to_string())? } else { String::new() };
-                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url, username: user, password, notes, otp } }).await?;
+                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url, username: user, password, notes, otp, wifi: None } }).await?;
                 println!("added {}", &s(&r, "id")[..8]);
             }
             VaultCmd::Code { query } => {
@@ -436,7 +535,7 @@ async fn run(cli: Cli) -> Result<(), String> {
                 let otp = if clear { String::new() } else {
                     rpassword::prompt_password("One-time code setup (otpauth:// link or secret): ").map_err(|e| e.to_string())?
                 };
-                let entry = EntryDto { title: s(&e, "title"), url: s(&e, "url"), username: s(&e, "username"), password: s(&e, "password"), notes: s(&e, "notes"), otp };
+                let entry = EntryDto { title: s(&e, "title"), url: s(&e, "url"), username: s(&e, "username"), password: s(&e, "password"), notes: s(&e, "notes"), otp, wifi: None };
                 rpc(IpcReq::VaultUpdate { query: s(&e, "id"), entry }).await?;
                 println!("{}", if clear { "one-time code removed" } else { "one-time code set" });
             }

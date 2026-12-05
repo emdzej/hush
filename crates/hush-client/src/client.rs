@@ -123,6 +123,22 @@ impl Client {
         serde_json::from_value(v).map_err(|e| Error::msg(e.to_string()))
     }
 
+    /// A Wi-Fi entry's network, password and join QR code.
+    pub async fn vault_wifi(&self, query: &str) -> Result<crate::models::WifiShare, Error> {
+        let v = self.raw(IpcReq::VaultWifi { query: query.to_owned() }).await?;
+        let s = |k: &str| v[k].as_str().unwrap_or_default().to_owned();
+        Ok(crate::models::WifiShare {
+            id: s("id"),
+            ssid: s("ssid"),
+            security: s("security"),
+            hidden: v["hidden"].as_bool().unwrap_or(false),
+            password: s("password"),
+            qr: s("qr"),
+            qr_size: v["qr_size"].as_u64().unwrap_or(0) as usize,
+            qr_modules: v["qr_modules"].as_str().unwrap_or_default().bytes().map(|b| b == b'1').collect(),
+        })
+    }
+
     pub async fn devices(&self) -> Result<Vec<Device>, Error> {
         decode(self.raw(IpcReq::Devices).await?)
     }
@@ -222,9 +238,9 @@ mod tests {
 
     #[test]
     fn secrets_never_appear_in_debug_output() {
-        let c = Credential { id: "i".into(), title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "otpauth://totp/x?secret=SECRETSECRET".into() };
+        let c = Credential { id: "i".into(), title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "otpauth://totp/x?secret=SECRETSECRET".into(), wifi: None };
         assert!(!format!("{c:?}").contains("hunter2") && !format!("{c:?}").contains("SECRETSECRET"));
-        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "SECRETSECRET".into() };
+        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "SECRETSECRET".into(), wifi: None };
         assert!(!format!("{e:?}").contains("hunter2") && !format!("{e:?}").contains("SECRETSECRET"));
         let r = format!("{:?}", IpcReq::VaultAdd { entry: e });
         assert!(!r.contains("hunter2"));
@@ -246,7 +262,7 @@ mod tests {
         assert_eq!(v(IpcReq::Join { target: "10.0.0.2:4433".into() }), json!({"cmd":"join","target":"10.0.0.2:4433"}));
         assert_eq!(v(IpcReq::DeviceRemove { target: "iPad".into() }), json!({"cmd":"device_remove","target":"iPad"}));
         assert_eq!(v(IpcReq::VaultRm { query: "ab".into() }), json!({"cmd":"vault_rm","query":"ab"}));
-        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into(), otp: String::new() };
+        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into(), otp: String::new(), wifi: None };
         assert_eq!(
             v(IpcReq::VaultUpdate { query: "ab".into(), entry: e }),
             json!({"cmd":"vault_update","query":"ab","entry":{"title":"T","url":"u","username":"me","password":"pw","notes":"n","otp":""}})

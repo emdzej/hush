@@ -49,6 +49,9 @@ pub struct EntrySummary {
     pub username: String,
     #[serde(default)]
     pub has_otp: bool,
+    /// A Wi-Fi network rather than a login.
+    #[serde(default)]
+    pub wifi: bool,
 }
 
 /// A full login. Holds a secret: `Debug` never prints it.
@@ -63,6 +66,29 @@ pub struct Credential {
     pub notes: String,
     #[serde(default)]
     pub otp: String,
+    /// Set for a Wi-Fi network (`password` is its password).
+    #[serde(default)]
+    pub wifi: Option<crate::protocol::WifiDto>,
+}
+
+/// A Wi-Fi entry ready to share or join: `qr` is the `WIFI:` text for a QR code, `qr_modules` the code itself
+/// (`qr_size` rows of `qr_size` modules, true = dark).
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct WifiShare {
+    pub id: String,
+    pub ssid: String,
+    pub security: String,
+    pub hidden: bool,
+    pub password: String,
+    pub qr: String,
+    pub qr_size: usize,
+    pub qr_modules: Vec<bool>,
+}
+
+impl std::fmt::Debug for WifiShare {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WifiShare").field("ssid", &self.ssid).field("security", &self.security).finish_non_exhaustive()
+    }
 }
 
 impl std::fmt::Debug for Credential {

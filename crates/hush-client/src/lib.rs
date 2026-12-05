@@ -7,7 +7,8 @@ pub mod models;
 pub mod paths;
 mod protocol;
 mod transport;
+pub mod wifi;
 
 pub use client::Client;
-pub use protocol::{EntryDto, IpcReq, IpcResp};
+pub use protocol::{EntryDto, IpcReq, IpcResp, WifiDto};
 pub use transport::{call, call_stream, Error};

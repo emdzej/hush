@@ -105,6 +105,64 @@ pub struct EntrySummary {
     pub url: String,
     pub username: String,
     pub has_otp: bool,
+    /// A Wi-Fi network rather than a login.
+    #[uniffi(default = false)]
+    pub wifi: bool,
+}
+
+/// A Wi-Fi network: `security` is "wpa" (WPA/WPA2/WPA3), "wep" or "none".
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct WifiInfo {
+    pub ssid: String,
+    pub security: String,
+    pub hidden: bool,
+}
+
+/// A network read from a scanned `WIFI:` QR code.
+#[derive(uniffi::Record, Clone, PartialEq)]
+pub struct WifiScan {
+    pub wifi: WifiInfo,
+    pub password: String,
+}
+
+/// A QR code: `size` rows of `size` modules, row by row, true = dark; no quiet zone.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct QrCode {
+    pub text: String,
+    pub size: u32,
+    pub modules: Vec<bool>,
+}
+
+fn wifi_info(w: &hush_vault::wifi::Wifi) -> WifiInfo {
+    WifiInfo { ssid: w.ssid.clone(), security: w.security.as_str().into(), hidden: w.hidden }
+}
+
+fn wifi_from_info(w: &WifiInfo) -> Res<hush_vault::wifi::Wifi> {
+    let security = hush_vault::wifi::Security::parse(&w.security).ok_or_else(|| fail(&format!("unknown Wi-Fi security '{}'", w.security)))?;
+    Ok(hush_vault::wifi::Wifi { ssid: w.ssid.trim().to_owned(), security, hidden: w.hidden })
+}
+
+/// The join QR code for a network: phones' cameras offer to join it.
+#[uniffi::export]
+pub fn wifi_qr(wifi: WifiInfo, password: String) -> Res<QrCode> {
+    let text = hush_vault::wifi::qr_payload(&wifi_from_info(&wifi)?, &password);
+    let (size, modules) = hush_vault::wifi::qr_modules(&text).ok_or_else(|| fail("too long for a QR code"))?;
+    Ok(QrCode { text, size: size as u32, modules })
+}
+
+/// Read a scanned `WIFI:` code; None when the text is not one.
+#[uniffi::export]
+pub fn wifi_parse_qr(text: String) -> Option<WifiScan> {
+    hush_vault::wifi::parse_qr(&text).map(|(w, password)| WifiScan { wifi: wifi_info(&w), password })
+}
+
+/// Check a network the way storing it will: an error message, or None when it is fine.
+#[uniffi::export]
+pub fn wifi_check(wifi: WifiInfo, password: String) -> Option<String> {
+    match wifi_from_info(&wifi) {
+        Ok(w) => hush_vault::wifi::validate(&w, &password).err(),
+        Err(e) => Some(e.to_string()),
+    }
 }
 
 /// A login's current one-time code. Computed on the device; never stored.
@@ -138,6 +196,9 @@ pub struct EntryDetail {
     pub notes: String,
     /// `otpauth://totp/...` setup, empty for none.
     pub otp: String,
+    /// Set for a Wi-Fi network (`password` is its password).
+    #[uniffi(default = None)]
+    pub wifi: Option<WifiInfo>,
 }
 
 /// This device's mDNS/Bonjour record, for platforms that advertise it themselves.
@@ -455,7 +516,7 @@ impl Hush {
             .d
             .vault_list()?
             .into_iter()
-            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username, has_otp: e.has_otp })
+            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username, has_otp: e.has_otp, wifi: e.wifi })
             .collect())
     }
 
@@ -467,7 +528,7 @@ impl Hush {
     pub fn vault_get(&self, id: String) -> Res<EntryDetail> {
         let raw = unhex16(&id)?;
         let e = self.d.vault_get(&raw)?.ok_or_else(|| fail("no such entry"))?;
-        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone() })
+        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone(), wifi: e.wifi.as_ref().map(wifi_info) })
     }
 
     /// Create (`id` None) or replace an entry. Returns its id.
@@ -476,7 +537,18 @@ impl Hush {
         let _rt = self.rt.enter(); // broadcasting spawns tasks; callers are arbitrary threads
         let raw: Option<EntryId> = id.as_deref().map(unhex16).transpose()?;
         let otp = hush_vault::totp::normalise(&otp, &title, &username).map_err(|e| fail(&e.to_string()))?;
-        let entry = hush_vault::Entry { title, url, username, password, notes, otp };
+        let entry = hush_vault::Entry { title, url, username, password, notes, otp, wifi: None };
+        Ok(hex::encode(self.d.vault_put(raw, &entry)?))
+    }
+
+    /// Create (`id` None) or replace a Wi-Fi network entry; `title` empty means the network name. Returns its id.
+    pub fn vault_put_wifi(&self, id: Option<String>, title: String, wifi: WifiInfo, password: String, notes: String) -> Res<String> {
+        let _rt = self.rt.enter();
+        let raw: Option<EntryId> = id.as_deref().map(unhex16).transpose()?;
+        let w = wifi_from_info(&wifi)?;
+        hush_vault::wifi::validate(&w, &password).map_err(|e| fail(&e))?;
+        let title = if title.trim().is_empty() { w.ssid.clone() } else { title.trim().to_owned() };
+        let entry = hush_vault::Entry { title, url: String::new(), username: String::new(), password, notes, otp: String::new(), wifi: Some(w) };
         Ok(hex::encode(self.d.vault_put(raw, &entry)?))
     }
 
@@ -601,7 +673,7 @@ impl HushReader {
             .filter(|(id, _)| &id[..12] != KEYROT_PREFIX)
             .filter_map(|(id, blob)| {
                 let e = open_entry(&s.keys, id, blob)?;
-                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty() })
+                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some() })
             })
             .collect();
         out.sort_by_key(|e| e.title.to_lowercase());
@@ -619,7 +691,7 @@ impl HushReader {
         let s = g.as_ref().ok_or_else(|| fail("not loaded"))?;
         let blob = s.lww.get(&raw).ok_or_else(|| fail("no such entry"))?;
         let e = open_entry(&s.keys, &raw, blob).ok_or_else(|| fail("cannot decrypt this entry yet"))?;
-        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone() })
+        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone(), wifi: e.wifi.as_ref().map(wifi_info) })
     }
 
     /// Recent clips, newest first.
@@ -680,6 +752,26 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
         }
         panic!("timed out: {what}");
+    }
+
+    #[test]
+    fn wifi_networks_store_share_and_scan() {
+        let d = tempfile::tempdir().unwrap();
+        let h = start(d.path(), "phone");
+        h.init().unwrap();
+        let w = WifiInfo { ssid: "Home".into(), security: "wpa2".into(), hidden: false };
+        assert!(wifi_check(w.clone(), "short".into()).is_some());
+        assert!(h.vault_put_wifi(None, "".into(), w.clone(), "short".into(), "".into()).is_err());
+        let id = h.vault_put_wifi(None, "".into(), w.clone(), "hunter222".into(), "".into()).unwrap();
+        let e = h.vault_get(id).unwrap();
+        assert_eq!((e.title.as_str(), e.wifi.as_ref().map(|w| w.security.as_str())), ("Home", Some("wpa")));
+        assert!(h.vault_list().unwrap()[0].wifi);
+        let qr = wifi_qr(e.wifi.clone().unwrap(), e.password.clone()).unwrap();
+        assert_eq!(qr.text, "WIFI:T:WPA;S:Home;P:hunter222;;");
+        assert_eq!(qr.modules.len(), (qr.size * qr.size) as usize);
+        let scan = wifi_parse_qr(qr.text).unwrap();
+        assert_eq!((scan.wifi.ssid.as_str(), scan.password.as_str()), ("Home", "hunter222"));
+        assert!(wifi_parse_qr("hello".into()).is_none());
     }
 
     #[test]

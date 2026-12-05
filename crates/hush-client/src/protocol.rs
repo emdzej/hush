@@ -51,6 +51,9 @@ pub enum IpcReq {
     VaultRm { query: String },
     /// The login's current one-time code: `{id, code, period, remaining}`.
     VaultCode { query: String },
+    /// A Wi-Fi entry's network and its join QR code: `{id, ssid, security, hidden, password, qr, qr_size,
+    /// qr_modules}`. `qr` is the `WIFI:` text; `qr_modules` is `qr_size`² characters, row by row, '1' dark.
+    VaultWifi { query: String },
     VaultImportCsv { data: String },
     VaultExport { passphrase: String },
     VaultImportEncrypted { data: String, passphrase: String },
@@ -67,6 +70,20 @@ pub struct EntryDto {
     /// One-time-code setup: an `otpauth://` link or a bare base32 secret; empty for none.
     #[serde(default)]
     pub otp: String,
+    /// Set for a Wi-Fi network; `password` is then the network's password and `url`/`username` are unused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wifi: Option<WifiDto>,
+}
+
+/// A Wi-Fi network: its name, `security` ("wpa", "wep" or "none"; also accepts "wpa2", "wpa3", "open") and
+/// whether it hides its name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WifiDto {
+    pub ssid: String,
+    #[serde(default)]
+    pub security: String,
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl std::fmt::Debug for EntryDto {
