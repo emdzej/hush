@@ -40,6 +40,11 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
         if (uri != null && bytes != null) scope.launch(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
     }
 
+    val bluetooth by model.bluetooth.collectAsState()
+    val askBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        model.setBluetooth(granted.values.all { it })
+    }
+
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings)) }) }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Card {
@@ -53,6 +58,19 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
                 Text(stringResource(R.string.set_network), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Text(stringResource(R.string.set_this_device, st?.deviceName.orEmpty()))
                 Text(stringResource(R.string.set_listening, st?.listen.orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (model.bluetoothSupported) Card {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.ble_switch))
+                        Text(stringResource(R.string.ble_note),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    // The permission is asked for here, the first time it is switched on.
+                    Switch(bluetooth, { on ->
+                        if (on && !BleLink.hasPermissions(ctx)) askBluetooth.launch(BleLink.permissions()) else model.setBluetooth(on)
+                    }, modifier = Modifier.testTag("bluetoothSync"))
+                }
             }
             Card {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

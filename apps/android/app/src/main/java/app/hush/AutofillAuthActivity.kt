@@ -90,7 +90,8 @@ class AutofillAuthActivity : ComponentActivity() {
         try {
             val r = HushReader.openWrapped((application as HushApplication).engineDir.path, AndroidKeyWrapper())
             reader = r
-            entries = r.vaultList()
+            // Wi-Fi networks are not logins: never offered for a field.
+            entries = r.vaultList().filter { !it.wifi }
         } catch (e: Exception) {
             problem = getString(R.string.af_not_set_up)
         }

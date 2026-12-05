@@ -27,15 +27,26 @@ import kotlinx.coroutines.launch
 fun PasswordsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
     var openId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
+    var wifiOpenId by remember { mutableStateOf<String?>(null) }
+    var addingWifi by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
+    if (wifiOpenId != null || addingWifi) {
+        WifiScreen(model, wifiOpenId, activity) { wifiOpenId = null; addingWifi = false }
+        return
+    }
     if (openId != null || editing) {
         DetailScreen(model, openId, activity) { openId = null; editing = false }
         return
     }
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, 
         topBar = { TopAppBar(title = { Text(stringResource(R.string.pw_title)) }) },
-        floatingActionButton = { FloatingActionButton(onClick = { editing = true }, Modifier.testTag("addPassword")) { Icon(Icons.Default.Add, stringResource(R.string.pw_add)) } },
+        floatingActionButton = {
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SmallFloatingActionButton(onClick = { addingWifi = true }, Modifier.testTag("addWifi")) { Icon(Icons.Default.Wifi, stringResource(R.string.wifi_add)) }
+                FloatingActionButton(onClick = { editing = true }, Modifier.testTag("addPassword")) { Icon(Icons.Default.Add, stringResource(R.string.pw_add)) }
+            }
+        },
     ) { pad ->
         Column(Modifier.padding(pad)) {
             OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.search)) }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -48,9 +59,13 @@ fun PasswordsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
                 items(shown, key = { it.id }) { e ->
                     ListItem(
                         headlineContent = { Text(e.title.ifEmpty { Fmt.host(e.url) }) },
-                        supportingContent = { Text(e.username, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        trailingContent = if (e.hasOtp) ({ Icon(Icons.Default.Schedule, stringResource(R.string.otp_has), Modifier.testTag("hasOtp")) }) else null,
-                        modifier = Modifier.clickable { openId = e.id },
+                        supportingContent = { Text(if (e.wifi) stringResource(R.string.wifi_title) else e.username, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        trailingContent = when {
+                            e.wifi -> ({ Icon(Icons.Default.Wifi, stringResource(R.string.wifi_title), Modifier.testTag("isWifi")) })
+                            e.hasOtp -> ({ Icon(Icons.Default.Schedule, stringResource(R.string.otp_has), Modifier.testTag("hasOtp")) })
+                            else -> null
+                        },
+                        modifier = Modifier.clickable { if (e.wifi) wifiOpenId = e.id else openId = e.id },
                     )
                     HorizontalDivider()
                 }
