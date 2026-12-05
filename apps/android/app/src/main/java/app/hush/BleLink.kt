@@ -35,15 +35,20 @@ object BleFrames {
     fun notificationsOn(value: ByteArray?): Boolean = value != null && value.size >= 2 && value[0].toInt() and 0x01 != 0
 }
 
-/** Frames waiting for the radio, in order, per link: never dropped for a live link, never reordered. */
-class Outbox {
+/**
+ * Frames waiting for the radio, in order, never reordered. Bounded: when the radio stalls, new frames are dropped
+ * rather than queued without end (QUIC resends what is lost).
+ */
+class Outbox(private val max: Int = MAX) {
     private val q = ArrayDeque<Pair<UInt, ByteArray>>()
     val size: Int get() = q.size
-    fun add(link: UInt, frame: ByteArray) { q.addLast(link to frame) }
+    fun add(link: UInt, frame: ByteArray) { if (q.size < max) q.addLast(link to frame) }
     fun peek(): Pair<UInt, ByteArray>? = q.firstOrNull()
     fun pop() { q.removeFirstOrNull() }
     fun drop(link: UInt) { q.removeAll { it.first == link } }
     fun clear() = q.clear()
+
+    companion object { const val MAX = 4096 }
 }
 
 /**
@@ -212,6 +217,7 @@ class BleLink(private val context: Context, private val hush: Hush) : LinkSink {
     }
 
     private fun dropLink(device: BluetoothDevice) {
+        mtuOf.remove(device.address)
         val link = linkOf.remove(device.address) ?: return
         deviceOf.remove(link)
         outbox.drop(link)
