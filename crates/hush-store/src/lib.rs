@@ -107,6 +107,8 @@ impl Store {
         // WAL and a busy timeout let a second process (an iOS extension) read while the app writes.
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        // Deleted clips and entries are overwritten with zeros rather than left in free pages (L7).
+        db.pragma_update(None, "secure_delete", "ON")?;
         db.execute_batch(SCHEMA)?;
         let s = Self { db };
         s.migrate_membership()?;
@@ -292,10 +294,15 @@ impl Store {
 
     /// Delete expired, unpinned clips (metadata and cached content). Returns the count.
     pub fn prune(&self, now_ms: u64) -> Result<usize> {
-        Ok(self.db.execute(
+        let n = self.db.execute(
             "DELETE FROM clips WHERE pinned = 0 AND expires_ms <= ?1",
             [now_ms as i64],
-        )?)
+        )?;
+        if n > 0 {
+            // Copy the deletion out of the write-ahead log, so old pages holding the content do not linger there.
+            let _ = self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        }
+        Ok(n)
     }
 
     fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Result<ClipRow>> {

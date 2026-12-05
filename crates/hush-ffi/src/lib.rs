@@ -135,11 +135,18 @@ pub struct WifiScan {
 }
 
 /// A QR code: `size` rows of `size` modules, row by row, true = dark; no quiet zone.
-#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+#[derive(uniffi::Record, Clone, PartialEq)]
 pub struct QrCode {
     pub text: String,
     pub size: u32,
     pub modules: Vec<bool>,
+}
+
+/// The text of a Wi-Fi code holds the password, so it is not printed.
+impl std::fmt::Debug for QrCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QrCode").field("size", &self.size).finish_non_exhaustive()
+    }
 }
 
 fn wifi_info(w: &hush_vault::wifi::Wifi) -> WifiInfo {

@@ -36,7 +36,6 @@ pub enum Target {
     Entry(EntrySummary),
 }
 
-#[derive(Debug)]
 pub struct PopupModel {
     pub mode: Mode,
     pub query: String,
@@ -53,6 +52,20 @@ pub struct PopupModel {
     pub message: Option<String>,
     pub loading: bool,
     pub now_ms: u64,
+}
+
+/// Revealed passwords are counted, never printed.
+impl std::fmt::Debug for PopupModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PopupModel")
+            .field("mode", &self.mode)
+            .field("query", &self.query)
+            .field("selected", &self.selected)
+            .field("entries", &self.entries.len())
+            .field("clips", &self.clips.len())
+            .field("revealed", &self.revealed.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for PopupModel {
