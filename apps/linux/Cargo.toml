@@ -17,6 +17,8 @@ path = "src/main.rs"
 default = ["layer-shell"]
 # Wayland popup placement via wlr-layer-shell (needs libgtk4-layer-shell at build and run time).
 layer-shell = ["dep:gtk4-layer-shell"]
+# The self-test and UI test drivers (--selftest, --uitest). CI builds with it; releases do not (L12).
+test-hooks = []
 
 [dependencies]
 gtk4 = { version = "0.11", features = ["v4_12"] }

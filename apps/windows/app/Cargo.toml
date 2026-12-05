@@ -10,6 +10,11 @@ build = "build.rs"
 name = "hush-win"
 path = "src/main.rs"
 
+[features]
+# The self-test, UI test and launch test drivers, and the switches only they use (--capturable,
+# HUSH_COPY_CLEAR_SECS). CI builds with it; releases do not, so none of it ships (L12, L32, L35).
+test-hooks = []
+
 [dependencies]
 hush-win-core = { path = "../core" }
 hush-client = { path = "../../../crates/hush-client" }

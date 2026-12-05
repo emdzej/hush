@@ -33,7 +33,7 @@ jobs:
 
       - name: app (release)
         working-directory: apps/windows
-        run: cargo build --release -p hush-win
+        run: cargo build --release -p hush-win --features test-hooks
 
       # The pickers, exactly as before the management window existed: they must not have regressed.
       - name: end-to-end self-test of the pickers on the interactive desktop

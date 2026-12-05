@@ -27,10 +27,10 @@ jobs:
         run: cargo build -p hush-daemon -p hush-cli
       - name: Build the app
         working-directory: apps/linux
-        run: cargo build --no-default-features   # layer-shell is not packaged on 24.04; it is X11 here anyway
+        run: cargo build --no-default-features --features test-hooks   # layer-shell is not packaged on 24.04; it is X11 here anyway
       - name: Unit tests
         working-directory: apps/linux
-        run: cargo test --no-default-features
+        run: cargo test --no-default-features --features test-hooks
       - name: Self-test under Xvfb (XTest typing, shortcuts, focus, AT-SPI)
         env:
           CI: "1"

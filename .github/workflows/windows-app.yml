@@ -30,7 +30,7 @@ jobs:
 
       - name: app (release)
         working-directory: apps/windows
-        run: cargo build --release -p hush-win
+        run: cargo build --release -p hush-win --features test-hooks
 
       - name: end-to-end self-test on the interactive desktop
         shell: pwsh
