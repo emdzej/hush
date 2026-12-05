@@ -35,6 +35,10 @@ pub enum Req {
     PushRevocations(Vec<Revocation>),
     PullOps,
     PushOps(Vec<SignedOp>),
+    /// A digest of every op held, so two devices that already agree skip the transfer.
+    OpsDigest,
+    /// One page of the op log, by position in the answering device's log.
+    PullOpsPage { offset: u64 },
     PushClips(Vec<ClipMeta>),
     ListClips,
     /// Content is moved in ranges so large files do not need one huge message.
@@ -50,6 +54,9 @@ pub enum Resp {
     Name(Option<IdentityName>),
     Charter(Option<Charter>),
     Ops(Vec<SignedOp>),
+    Digest { count: u64, hash: [u8; 32] },
+    /// `ops` from `offset`; `more` is false on the last page.
+    OpsPage { ops: Vec<SignedOp>, more: bool },
     Clips(Vec<ClipMeta>),
     Chunk { total: u64, data: Vec<u8> },
     Grant(Grant),
@@ -57,6 +64,9 @@ pub enum Resp {
     JoinNonce([u8; 32]),
     Denied,
 }
+
+/// Ops per page of the op log. An op is a few hundred bytes, so a page stays far below the message cap.
+pub const OPS_PAGE: usize = 2000;
 
 /// Bytes per fetch request.
 pub const CHUNK: u64 = 4 * 1024 * 1024;
