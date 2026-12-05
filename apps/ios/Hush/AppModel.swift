@@ -36,6 +36,8 @@ final class AppModel: ObservableObject {
     private var lastIdentitySync = ""
     /// Bonjour browse and advertise; the engine's own mDNS is off on iOS (see BonjourDiscovery).
     private var bonjour: BonjourDiscovery?
+    /// Bluetooth LE: lets the Mac or PC reach this phone when there is no shared network.
+    private var ble: BleLink?
 
     // MARK: lifecycle
 
@@ -49,6 +51,9 @@ final class AppModel: ObservableObject {
                 let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: false) }
                 hush = h
                 startBonjour()
+                let link = BleLink(hush: h)
+                ble = link
+                link.start()
                 poll()
             } catch { failure = describe(error) }
         }
@@ -61,6 +66,8 @@ final class AppModel: ObservableObject {
         poller = nil
         bonjour?.stop()
         bonjour = nil
+        ble?.stop()
+        ble = nil
         hush?.shutdown()
         hush = nil
     }

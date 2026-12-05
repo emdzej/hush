@@ -155,8 +155,22 @@ pub fn parse_qr(text: &str) -> Option<(Wifi, String)> {
 }
 
 /// A QR code for `text` as a square of modules, row by row (true = dark), without the quiet zone.
+///
+/// Always one byte-mode segment, with a UTF-8 ECI marker when the text is not plain ASCII: left to choose,
+/// the encoder may split non-ASCII text into Kanji segments, which ZXing (Android) refuses and zbar reads as
+/// Shift-JIS ("Café" came out as "Caf矇").
 pub fn qr_modules(text: &str) -> Option<(usize, Vec<bool>)> {
-    let code = qrcode::QrCode::with_error_correction_level(text.as_bytes(), qrcode::EcLevel::M).ok()?;
+    use qrcode::{bits::Bits, EcLevel, Version};
+    let ec = EcLevel::M;
+    let code = (1..=40).find_map(|v| {
+        let mut b = Bits::new(Version::Normal(v));
+        if !text.is_ascii() {
+            b.push_eci_designator(26).ok()?; // 26 = UTF-8
+        }
+        b.push_byte_data(text.as_bytes()).ok()?;
+        b.push_terminator(ec).ok()?;
+        qrcode::QrCode::with_bits(b, ec).ok()
+    })?;
     let w = code.width();
     Some((w, code.to_colors().into_iter().map(|c| c == qrcode::Color::Dark).collect()))
 }

@@ -26,6 +26,8 @@
 	<string>public.app-category.productivity</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Hush connects to your own devices over Bluetooth when they are not on the same network, to sync your clipboard and passwords.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Hush. Copy here. Paste there. Tell no one.</string>
 	<key>NSUserActivityTypes</key>
