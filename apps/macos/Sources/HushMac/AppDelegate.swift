@@ -207,6 +207,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         m.addItem(.separator())
         add(paused ? String(localized: "Resume capturing copies") : String(localized: "Pause capturing copies"), #selector(togglePause), enabled: reachable)
+        // Revealing, exporting, deleting, approving and removing then ask for Touch ID or the password again.
+        if status?.lockEnabled == true {
+            add(String(localized: "Lock Passwords"), #selector(lockNow), key: "l", mods: [.command, .control], enabled: status?.locked == false)
+        }
         if !AX.trusted {
             add(String(localized: "⚠︎ Allow Accessibility (caret placement, paste, typing)…"), #selector(openAX))
         }
@@ -235,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openClips() { showPopup(.clips) }
     @objc func openPasswords() { showPopup(.passwords) }
     @objc func pasteNewestAction() { pasteNewest() }
+    @objc func lockNow() { Task { try? await client.lock(); await refresh() } }
     @objc func togglePause() { Task { paused.toggle(); try? await client.pause(paused); await refresh() } }
     @objc func openAX() { AX.openSettings() }
     @objc func dismissNotice() { notice = nil; updateIcon() }

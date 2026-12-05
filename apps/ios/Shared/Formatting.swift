@@ -40,7 +40,9 @@ enum Fmt {
     static func clipTitle(name: String?, snippet: String?, mime: String, size: UInt64) -> String {
         if let name, !name.isEmpty { return name }
         if let snippet, !snippet.isEmpty { return snippet.replacingOccurrences(of: "\n", with: " ") }
-        return "\(mime) · \(bytes(size))"
+        if mime.hasPrefix("text/") { return String(localized: "Text, \(bytes(size))") }
+        if mime.hasPrefix("image/") { return String(localized: "Image, \(bytes(size))") }
+        return String(localized: "File, \(bytes(size))")
     }
 
     /// Host of a URL or bare domain, for matching AutoFill service identifiers.

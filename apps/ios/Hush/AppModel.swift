@@ -241,6 +241,12 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    /// On this (joining) device: whether the other device shows the same code. The join finishes only after true.
+    func joinConfirm(_ same: Bool) async {
+        await attempt { try await engine { try $0.joinConfirm(sameCode: same) } }
+        await refresh()
+    }
+
     func approve(_ p: PendingInfo) async {
         await attempt { try await engine { try $0.approve(code: p.code) } }
         await refresh()
@@ -371,6 +377,11 @@ final class AppModel: ObservableObject {
 
     func setPaused(_ p: Bool) async {
         await attempt { try await engine { $0.setPaused(paused: p) } }
+        await refresh()
+    }
+
+    func setPreviews(_ on: Bool) async {
+        await attempt { try await engine { try $0.setPreviews(on: on) } }
         await refresh()
     }
 

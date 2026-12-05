@@ -33,7 +33,7 @@ hush init                      # write down the 24 words
 # On a second device on the same network
 hushd &
 hush discover                  # find the first device
-hush join laptop               # prints a code
+hush join laptop               # prints a code, then asks you to confirm it
 # back on the first device:
 hush pending                   # shows the same code
 hush approve "123 456"
@@ -64,9 +64,15 @@ hush vault get github -p
 
 ## Security notes
 
-- Every trusted device holds the identity signing key and the vault key (both in the OS key store),
-  so any device can approve a new one. A compromised device compromises the identity.
-- Removing a device (`hush remove`) revokes it and rotates the vault key, but a removed device keeps what it had already synced and still knows the identity signing key. It cannot rejoin without an approval, yet if a device is lost, also change the passwords that mattered.
+- No device stores the identity key: it is derived from the recovery phrase when the identity is created or
+  restored, and dropped. Devices vouch for the devices they approve, and every device decides membership from
+  the same signed records. Each device holds the vault keys, sealed to it, in the OS key store.
+- Removing a device (`hush remove`) revokes it and starts a new vault key sealed to the remaining devices only.
+  A removed device erases its passwords and clips when it next comes online; one under someone else's control
+  will not, so also change the passwords that mattered. Two devices that remove each other are both out until
+  the recovery phrase settles it (`hush remove --with-phrase`).
+- Daily backups are sealed to a key derived from the recovery phrase: any device writes them, only the phrase
+  opens them.
 - Clip announcements are authenticated by the connection, not individually signed, and are not relayed.
 - TLS uses `ring`, which has no post-quantum key exchange (see BRIEF.md).
 

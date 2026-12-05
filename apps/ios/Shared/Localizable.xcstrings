@@ -216,6 +216,16 @@
         }
       }
     },
+    "Confirmed. Waiting for approval on the other device.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potwierdzone. Czekam na zatwierdzenie na drugim urządzeniu."
+          }
+        }
+      }
+    },
     "Connected": {
       "localizations": {
         "pl": {
@@ -402,6 +412,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dołączające urządzenia widzą tę nazwę. Nowa nazwa trafi do pozostałych urządzeń, gdy następnym razem się połączą."
+          }
+        }
+      }
+    },
+    "Does your other device show this code?": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czy Twoje drugie urządzenie pokazuje ten kod?"
           }
         }
       }
@@ -693,16 +713,6 @@
         }
       }
     },
-    "It keeps what it already had, but cannot sync new data. New passwords will use a new key.": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zachowa to, co już ma, ale nie zsynchronizuje nowych danych. Nowe hasła użyją nowego klucza."
-          }
-        }
-      }
-    },
     "Join": {
       "localizations": {
         "pl": {
@@ -853,6 +863,16 @@
         }
       }
     },
+    "New passwords will use a key it never gets, and it erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowe hasła użyją klucza, którego ono nie dostanie, a gdy znów połączy się z siecią, skasuje swoje hasła i schowek. Jeśli zostało zgubione lub skradzione, zmień też ważne hasła."
+          }
+        }
+      }
+    },
     "No Wi-Fi QR code to paste. Copy a screenshot of it, then try again.": {
       "localizations": {
         "pl": {
@@ -919,6 +939,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bez podglądu na innych urządzeniach, wygasa po 60 sekundach."
+          }
+        }
+      }
+    },
+    "No, a different code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie, inny kod"
           }
         }
       }
@@ -1490,6 +1520,16 @@
         }
       }
     },
+    "The other device approved. Confirm the code here to finish.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drugie urządzenie zatwierdziło. Potwierdź kod tutaj, by dokończyć."
+          }
+        }
+      }
+    },
     "The pasteboard is empty": {
       "localizations": {
         "pl": {
@@ -1676,6 +1716,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tak"
+          }
+        }
+      }
+    },
+    "Yes, the same code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak, ten sam kod"
           }
         }
       }

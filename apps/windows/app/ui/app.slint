@@ -201,9 +201,13 @@ export component MainWindow inherits Window {
     callback join-address(string);
 
     in property <string> join-code;
+    // The code was confirmed on this device too; the join finishes once the other device approves.
+    in property <bool> join-confirmed;
     in property <bool> join-failed;
     in property <string> join-failed-text;
     callback cancel-join();
+    // Does the other device show the same code? true: take the grant; false: stop.
+    callback join-confirm(bool);
     callback try-again();
 
     in-out property <string> restore-text;
@@ -305,11 +309,13 @@ export component MainWindow inherits Window {
 
     // ---- settings
     in-out property <bool> paused;
+    in-out property <bool> previews;
     in-out property <bool> autostart;
     in property <string> version;
     in property <string> hotkeys;
     in property <string> service-text;
     callback pause-toggled(bool);
+    callback previews-toggled(bool);
     callback autostart-toggled(bool);
 
     // Where some controls are on screen (window coordinates of their centre), so the self-test can click them
@@ -591,7 +597,14 @@ export component MainWindow inherits Window {
                             }
                         }
                         Body { text: @tr("On that device open Hush, go to Devices and approve this request only if the code is identical. If it is different, deny it: something is between the two devices."); }
-                        Text { text: @tr("Waiting for approval…"); color: Theme.sub; font-size: 13px; }
+                        if !root.join-confirmed: Text { text: @tr("Does your other device show this code?"); color: Theme.text; font-size: 15px; font-weight: 600; }
+                        if !root.join-confirmed: HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Button { text: @tr("Yes, the same code"); primary: true; clicked => { root.join-confirm(true); } }
+                            Button { text: @tr("No, a different code"); clicked => { root.join-confirm(false); } }
+                        }
+                        if root.join-confirmed: Text { text: @tr("Confirmed. Waiting for approval on the other device."); color: Theme.sub; font-size: 13px; }
                         HorizontalLayout {
                             alignment: start;
                             Button { text: @tr("Cancel"); clicked => { root.cancel-join(); } }
@@ -1021,6 +1034,20 @@ export component MainWindow inherits Window {
                             Text { text: @tr("While paused, nothing you copy on this device is recorded or sent."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                         }
                         Switch { checked <=> root.paused; toggled => { root.pause-toggled(self.checked); } }
+                    }
+                }
+                Card {
+                    height: 92px;
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text { text: @tr("Show previews on my other devices"); color: Theme.text; font-size: 15px; font-weight: 600; }
+                            Text { text: @tr("When on, your other devices see the first 80 characters of text you copy here as soon as you copy it. When off, they see only that it is text and its size until you paste it there."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
+                        }
+                        Switch { checked <=> root.previews; toggled => { root.previews-toggled(self.checked); } }
                     }
                 }
                 Card {

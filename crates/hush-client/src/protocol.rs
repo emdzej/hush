@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Debug, Serialize, Deserialize)]
+/// Requests to hushd. `Debug` prints only the command name: several variants carry the recovery phrase, a
+/// passphrase or a password.
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum IpcReq {
     Status,
@@ -21,13 +23,21 @@ pub enum IpcReq {
         name: Option<String>,
     },
     Devices,
-    /// Remove a device by name or key prefix.
-    DeviceRemove { target: String },
+    /// Remove a device by name or key prefix. With `phrase`, the recovery phrase signs the removal: that settles
+    /// two devices that removed each other, and works on devices that are no longer members.
+    DeviceRemove {
+        target: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phrase: Option<String>,
+    },
     Peers,
     Discovered,
     PeerAdd { addr: String },
     /// `target` is an address, or the name / key prefix of a discovered device.
     Join { target: String },
+    /// On the joining device: whether the approving device shows the same code. The grant is taken only after
+    /// `same_code: true`; `false` stops the join.
+    JoinConfirm { same_code: bool },
     Pending,
     Approve { code: String },
     Deny { code: String },
@@ -43,6 +53,16 @@ pub enum IpcReq {
     ClipGet { id: Option<String>, index: Option<usize>, remote_only: bool, copy: bool },
     ClipPin { id: String, pinned: bool },
     Pause { paused: bool },
+    /// Announce text clips with a preview of their first characters (off by default).
+    Previews { on: bool },
+    /// Put a password or one-time code on this computer's clipboard, marked so clipboard managers (hushd's own
+    /// watcher included) skip it, and clear it after `clear_after_secs` (default 30) unless something else was
+    /// copied meanwhile. The apps use this so a copied secret never becomes a clip.
+    ClipboardSecret {
+        text: String,
+        #[serde(default)]
+        clear_after_secs: Option<u64>,
+    },
     VaultList,
     VaultGet { query: String },
     VaultAdd { entry: EntryDto },
@@ -59,8 +79,46 @@ pub enum IpcReq {
     VaultImportCsv { data: String },
     VaultExport { passphrase: String },
     VaultImportEncrypted { data: String, passphrase: String },
+    /// Write a backup only the recovery phrase opens. With `path`, there; else into the backup folder, keeping
+    /// the newest few. Answers `{path}`.
+    BackupNow {
+        #[serde(default)]
+        path: Option<String>,
+    },
+    /// A backup as base64 (`{data}`), for apps that save it themselves (share sheet, Files).
+    BackupData,
+    /// Choose the folder for automatic backups (a full path), or `None` to turn them off.
+    BackupDir { path: Option<String> },
+    /// Bring back the passwords in a backup (base64), opened with the recovery phrase. On a device not set up
+    /// yet this also restores the identity. Answers `{restored}`: entries that were not already here.
+    RestoreBackup { phrase: String, data: String },
+    /// Unlock the engine. hushd asks the person at the computer to confirm (Touch ID or the login password on
+    /// macOS), showing `reason` ("reveal the password for github"). Answers once confirmed; an error if not.
+    Unlock {
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// Lock now.
+    Lock,
     Shutdown,
 }
+
+impl IpcReq {
+    /// Requests refused with a "locked" error while the engine is locked: they reveal a secret, take the vault
+    /// out, destroy data or change who belongs. A client unlocks (`Unlock`) and sends them again.
+    pub fn needs_unlock(&self) -> bool {
+        use IpcReq::*;
+        match self {
+            VaultGet { .. } | VaultCode { .. } | VaultWifi { .. } | VaultExport { .. } | VaultRm { .. } | Approve { .. } => true,
+            // The recovery phrase is the stronger confirmation.
+            DeviceRemove { phrase, .. } => phrase.is_none(),
+            _ => false,
+        }
+    }
+}
+
+/// The start of the error hushd answers while locked; see [`IpcReq::needs_unlock`].
+pub const LOCKED_ERROR: &str = "locked:";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct EntryDto {
@@ -86,6 +144,13 @@ pub struct WifiDto {
     pub security: String,
     #[serde(default)]
     pub hidden: bool,
+}
+
+impl std::fmt::Debug for IpcReq {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let cmd = serde_json::to_value(self).ok().and_then(|v| v.get("cmd").and_then(|c| c.as_str()).map(str::to_owned));
+        write!(f, "IpcReq::{}", cmd.as_deref().unwrap_or("?"))
+    }
 }
 
 impl std::fmt::Debug for EntryDto {

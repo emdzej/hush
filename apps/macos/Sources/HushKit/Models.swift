@@ -14,11 +14,24 @@ public struct HushStatus: Codable, Equatable {
     public var devices: Int
     public var connected: Int
     public var joiningCode: String?
+    /// While joining: approved on the other device; the code must be confirmed here to finish.
+    public var joinGranted: Bool?
+    /// While joining: the code was confirmed here.
+    public var joinConfirmed: Bool?
     public var pendingJoins: Int
     /// Added later than the first daemon builds; absent from older ones.
     public var revoked: Bool?
     public var paused: Bool?
+    /// Text clips are announced with a preview; absent from older daemons (which always sent one).
+    public var previews: Bool?
     public var keyEpoch: UInt32?
+    /// hushd is locked: revealing, exporting, deleting, approving and removing need Touch ID or the password.
+    public var locked: Bool?
+    public var lockEnabled: Bool?
+    /// Two devices removed each other; the recovery phrase settles it.
+    public var removalConflict: Bool?
+    public var lastBackupMs: UInt64?
+    public var backupDir: String?
 }
 
 public struct ClipSummary: Codable, Equatable, Identifiable {
@@ -232,6 +245,7 @@ public struct DeviceInfo: Codable, Equatable, Identifiable {
 public struct InitResult: Codable, Equatable { public var phrase: String }
 public struct JoinResult: Codable, Equatable { public var code: String }
 public struct ImportResult: Codable, Equatable { public var imported: Int }
+public struct PathResult: Codable, Equatable { public var path: String }
 public struct ExportResult: Codable, Equatable { public var data: String }
 public struct IdResult: Codable, Equatable { public var id: String }
 

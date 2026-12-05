@@ -44,6 +44,9 @@ struct SettingsView: View {
                     Toggle("Pause sending", isOn: Binding(get: { model.status?.paused ?? false }, set: { v in Task { await model.setPaused(v) } }))
                 } footer: { Text("iOS does not let apps watch the clipboard in the background, so Hush only sends when you tap the send button. Use the Hush keyboard to paste clips from your other devices.") }
                 Section {
+                    Toggle("Show previews on my other devices", isOn: Binding(get: { model.status?.previews ?? false }, set: { v in Task { await model.setPreviews(v) } }))
+                } footer: { Text("When on, your other devices see the first 80 characters of text you send from here at once. When off, they see only that it is text and its size until you paste it there.") }
+                Section {
                     Button("Export passwords (encrypted)…") { askExport = true }
                 } header: { Text("Backup") } footer: { Text("A backup plus your 24-word recovery phrase restores everything if you lose every device.") }
                 Section("AutoFill and keyboard") {

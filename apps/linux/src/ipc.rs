@@ -31,9 +31,18 @@ pub struct Status {
     pub pending_joins: usize,
     #[serde(default)]
     pub paused: bool,
+    /// Text clips are announced with a preview of their first characters (off by default).
+    #[serde(default)]
+    pub previews: bool,
     /// Set while this device waits for another device to approve its join.
     #[serde(default)]
     pub joining_code: Option<String>,
+    /// While joining: the other device approved; this one takes the grant once the code is confirmed here.
+    #[serde(default)]
+    pub join_granted: bool,
+    /// While joining: the code was confirmed here.
+    #[serde(default)]
+    pub join_confirmed: bool,
     #[serde(default)]
     pub listen: String,
     #[serde(default)]
@@ -250,6 +259,16 @@ impl Client {
     pub fn pause(&self, paused: bool) -> Result<(), String> {
         self.call(json!({"cmd": "pause", "paused": paused})).map(|_| ())
     }
+
+    /// hushd puts a password or code on the clipboard, marked so no clipboard manager (its own watcher included)
+    /// records it, and clears it after `secs` unless something else was copied meanwhile.
+    pub fn copy_secret(&self, text: &str, secs: u64) -> Result<(), String> {
+        self.call(json!({"cmd": "clipboard_secret", "text": text, "clear_after_secs": secs})).map(|_| ())
+    }
+
+    pub fn set_previews(&self, on: bool) -> Result<(), String> {
+        self.call(json!({"cmd": "previews", "on": on})).map(|_| ())
+    }
     pub fn vault_list(&self) -> Result<Vec<EntrySummary>, String> {
         self.typed(json!({"cmd": "vault_list"}))
     }
@@ -277,6 +296,10 @@ impl Client {
     /// Returns the code to compare with the other device's screen.
     pub fn join(&self, target: &str) -> Result<String, String> {
         self.call(json!({"cmd": "join", "target": target}))?["code"].as_str().map(String::from).ok_or_else(|| "no code returned".into())
+    }
+    /// While joining: whether the other device shows the same code. The join finishes only after `true`.
+    pub fn join_confirm(&self, same_code: bool) -> Result<(), String> {
+        self.call(json!({"cmd": "join_confirm", "same_code": same_code})).map(|_| ())
     }
     pub fn pending(&self) -> Result<Vec<Pending>, String> {
         self.typed(json!({"cmd": "pending"}))

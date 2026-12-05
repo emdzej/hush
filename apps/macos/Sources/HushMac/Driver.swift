@@ -298,6 +298,7 @@ final class Driver {
         let c = dir("c")
         let joined = cli(c, ["join", "127.0.0.1:\(env["HUSHMAC_PORT_A"] ?? "44601")"])
         let theirs = code(in: joined.out)
+        _ = cli(c, ["confirm", "yes"]) // the person checks the code on the joining device as well
         check("the second device is waiting with a code", theirs != nil, joined.out.replacingOccurrences(of: "\n", with: " | "))
         await press("nav-devices")
         let shown = await wait("pending-code", timeout: 12)
@@ -347,6 +348,9 @@ final class Driver {
         await snap("07-waiting-for-approval")
         let ap = cli(b, ["approve", mine])
         check("the other device approved", ap.code == 0, ap.out.trimmingCharacters(in: .whitespacesAndNewlines))
+        check("approved there is not enough: the app asks to confirm the code here", await wait("join-same", timeout: 10) != nil)
+        check("still not a member before confirming", (try? await client.status().initialized) == false)
+        await press("join-same")
         check("the app moves on to the main window", await wait("nav-clips", timeout: 20) != nil)
         check("this device is now a member", (try? await client.status().initialized) == true)
         check("both devices are listed", await waitFor({ await self.model.refresh(); return self.model.devices.count == 2 }))
@@ -498,6 +502,7 @@ final class Driver {
             let name = URL(fileURLWithPath: png).lastPathComponent
             check("…and the image arrives with its name", await waitFor({ await self.model.refresh(); return self.model.clips.contains { $0.name == name } }))
         }
+        _ = cli(dir("c"), ["previews", "on"])   // off by default; this checks the text of a clip not fetched yet
         let remote = cli(dir("c"), ["send", "Meeting moved to Thursday, see the calendar invite"])
         check("another device sent a clip", remote.code == 0, remote.out.trimmingCharacters(in: .whitespacesAndNewlines))
         check("it appears here as on-demand", await waitFor({ await self.model.refresh(); return self.model.clips.contains { ($0.snippet ?? "").hasPrefix("Meeting moved") && !$0.cached } }))

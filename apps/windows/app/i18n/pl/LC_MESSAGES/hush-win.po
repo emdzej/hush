@@ -42,6 +42,9 @@ msgstr "Wybierz, gdzie zapisać…"
 msgid "Clips"
 msgstr "Schowek"
 
+msgid "Confirmed. Waiting for approval on the other device."
+msgstr "Potwierdzone. Czekam na zatwierdzenie na drugim urządzeniu."
+
 msgid "Continue"
 msgstr "Dalej"
 
@@ -74,6 +77,9 @@ msgstr "Dołączające urządzenia widzą tę nazwę. Nowa nazwa trafi do pozost
 
 msgid "Dismiss"
 msgstr "Zamknij"
+
+msgid "Does your other device show this code?"
+msgstr "Czy Twoje drugie urządzenie pokazuje ten kod?"
 
 msgid "Edit"
 msgstr "Edytuj"
@@ -171,6 +177,9 @@ msgstr "Nowa nazwa"
 msgid "Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."
 msgstr "Za chwilę zobaczysz 24 słowa odzyskiwania. To jedyny sposób na powrót, jeśli stracisz wszystkie urządzenia, i nikt, łącznie z nami, nie odzyska ich za Ciebie."
 
+msgid "No, a different code"
+msgstr "Nie, inny kod"
+
 msgid "Notes"
 msgstr "Notatki"
 
@@ -264,6 +273,9 @@ msgstr "Pokaż"
 msgid "Show my recovery words"
 msgstr "Pokaż moje słowa odzyskiwania"
 
+msgid "Show previews on my other devices"
+msgstr "Pokazuj podgląd na moich innych urządzeniach"
+
 msgid "Start Hush when I sign in to Windows"
 msgstr "Uruchamiaj Hush po zalogowaniu do Windows"
 
@@ -297,9 +309,6 @@ msgstr "Odepnij"
 msgid "Username"
 msgstr "Nazwa użytkownika"
 
-msgid "Waiting for approval…"
-msgstr "Czekam na zatwierdzenie…"
-
 msgid "Waiting for your approval"
 msgstr "Czeka na Twoje zatwierdzenie"
 
@@ -309,11 +318,17 @@ msgstr "Strona"
 msgid "Welcome to Hush"
 msgstr "Witaj w Hush"
 
+msgid "When on, your other devices see the first 80 characters of text you copy here as soon as you copy it. When off, they see only that it is text and its size until you paste it there."
+msgstr "Gdy włączone, Twoje inne urządzenia widzą pierwsze 80 znaków tekstu skopiowanego tutaj od razu po skopiowaniu. Gdy wyłączone, widzą tylko, że to tekst, i jego rozmiar, dopóki go tam nie wkleisz."
+
 msgid "While paused, nothing you copy on this device is recorded or sent."
 msgstr "Po wstrzymaniu nic, co skopiujesz na tym urządzeniu, nie jest zapisywane ani wysyłane."
 
 msgid "Write down your recovery words"
 msgstr "Zapisz swoje słowa odzyskiwania"
+
+msgid "Yes, the same code"
+msgstr "Tak, ten sam kod"
 
 msgid "Your clipboard and passwords, shared between your own devices. No server, no account."
 msgstr "Twój schowek i hasła, współdzielone między Twoimi urządzeniami. Bez serwera, bez konta."

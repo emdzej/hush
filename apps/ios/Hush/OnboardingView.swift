@@ -16,7 +16,7 @@ struct OnboardingView: View {
                     if let phrase = model.recoveryPhrase {
                         RecoveryPhrase(phrase: phrase, confirmed: $wroteItDown) { model.recoveryPhrase = nil }
                     } else if let code = model.status?.joiningCode {
-                        JoiningCode(code: code)
+                        JoiningCode(model: model, code: code)
                     } else {
                         welcome
                     }
@@ -121,13 +121,24 @@ struct RecoveryPhrase: View {
 }
 
 struct JoiningCode: View {
+    @ObservedObject var model: AppModel
     let code: String
     var body: some View {
         VStack(spacing: 14) {
             Text("Check this code on your other device").font(.headline)
             Text(code).font(.system(size: 44, weight: .bold, design: .monospaced)).foregroundStyle(Brand.accent)
             Text("Approve this device there only if the code matches exactly.").font(.subheadline).foregroundStyle(Brand.secondaryText).multilineTextAlignment(.center)
-            ProgressView("Waiting for approval…")
+            // The same check from this side: a device posing as yours shows a different code, or none at all.
+            if model.status?.joinConfirmed == true {
+                ProgressView("Confirmed. Waiting for approval on the other device.")
+            } else {
+                Text("Does your other device show this code?").font(.headline)
+                if model.status?.joinGranted == true {
+                    Text("The other device approved. Confirm the code here to finish.").font(.subheadline).foregroundStyle(Brand.secondaryText)
+                }
+                Button("Yes, the same code") { Task { await model.joinConfirm(true) } }.buttonStyle(.borderedProminent)
+                Button("No, a different code") { Task { await model.joinConfirm(false) } }.buttonStyle(.bordered)
+            }
         }
         .frame(maxWidth: .infinity).padding(.top, 40)
     }

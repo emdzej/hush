@@ -38,14 +38,17 @@ On the new device choose **Join my other devices**. Nearby identities are listed
 <figure><img src="/screens/mac-window-devices.png" alt="Approving a join request on macOS" /><figcaption>Approve on a device you already have, only if the code matches.</figcaption></figure>
 </div>
 
-Approve only when the codes are identical. A different code means something is between the two devices, so deny it. Devices on the same network find each other automatically; over a VPN such as Tailscale, type the other device's address (the **Devices** page lists this device's local and Tailscale addresses).
+Approve only when the codes are identical, and confirm on the new device that they are. A different code means something is between the two devices, so deny it there and answer **No** on the new one. Devices on the same network find each other automatically; over a VPN such as Tailscale, type the other device's address (the **Devices** page lists this device's local and Tailscale addresses).
 
 ::: details From the command line
 ```text
 $ hush join "MacBook Pro"             # or an address: hush join 100.64.0.7:4433
-Check that the other device shows this code, then approve it there:
+This device shows the code
 
     847 045
+
+The other device shows a code too. Approve there only if it is this one.
+Does the other device show 847 045? [yes/no] yes
 
 $ hush pending                        # on the device you already trust
 847 045  iPhone  (2e019019aa31f0c7)
@@ -123,7 +126,7 @@ The **Devices** page lists every device in your identity and whether it is conne
 <figure><img src="/screens/mac-window-settings.png" alt="Settings on macOS with the identity name" /><figcaption>Settings on a Mac: the identity name, pausing, shortcuts.</figcaption></figure>
 </div>
 
-To retire a device you lost or sold, choose **Remove…** next to it. Your other devices stop trusting it and your passwords move to a new key it never receives. It keeps whatever it had already synced, so after losing a device also change the passwords that mattered.
+To retire a device you lost or sold, choose **Remove…** next to it. Your other devices stop trusting it and your passwords move to a new key it never receives. It erases its passwords and clips if it comes online again; one in someone else's hands may not, so after losing a device also change the passwords that mattered.
 
 ::: details From the command line
 ```text
@@ -138,14 +141,15 @@ $ hush rename "Alex"
 
 ## 6. Backup and recovery
 
-A backup is a passphrase-encrypted file: **Export an encrypted backup…** on the Passwords page (or `hush vault export backup.hush`). Make one now and then.
+Your computers write a backup of your passwords every day and keep the last seven. Only the 24 words open it, so it is safe on a shared drive or a USB stick. See [Backups](/guide/identity#backups) for where they go. You can also export a passphrase-encrypted file: **Export an encrypted backup…** on the Passwords page (or `hush vault export backup.hush`).
 
-If you lose **every** device, you need the 24 words and a backup. On a fresh install choose **I lost all my devices**, enter the words, then **Import a Hush backup…**.
+If you set up a new device with the 24 words while another of your devices is still around, it gets everything back from that device. If you lose **every** device, you need the 24 words and a backup. On a fresh install choose **I lost all my devices**, enter the words, then **Import a Hush backup…**.
 
 ::: details From the command line
 ```sh
 hush restore                              # asks for the 24 words
-hush vault import-encrypted backup.hush
+hush restore-backup "Hush backup 2026-12-05 1430.hushbackup"
+hush vault import-encrypted backup.hush   # a passphrase-encrypted export
 ```
 :::
 

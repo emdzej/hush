@@ -35,6 +35,29 @@ impl Client {
         call(&self.path, &req).await
     }
 
+    /// Send a request; if hushd is locked, ask it to unlock (it asks the person to confirm, showing `reason`)
+    /// and send the request once more.
+    pub async fn raw_unlocking(&self, req: IpcReq, reason: &str) -> Result<Value, Error> {
+        let body = serde_json::to_value(&req).map_err(|e| Error::msg(e.to_string()))?;
+        match self.raw(req).await {
+            Err(e) if e.is_locked() => {
+                self.unlock(reason).await?;
+                let again: IpcReq = serde_json::from_value(body).map_err(|e| Error::msg(e.to_string()))?;
+                self.raw(again).await
+            }
+            r => r,
+        }
+    }
+
+    /// Unlock hushd: it asks the person at the computer to confirm (Touch ID or the login password on macOS).
+    pub async fn unlock(&self, reason: &str) -> Result<(), Error> {
+        self.raw(IpcReq::Unlock { reason: Some(reason.to_owned()) }).await.map(drop)
+    }
+
+    pub async fn lock(&self) -> Result<(), Error> {
+        self.raw(IpcReq::Lock).await.map(drop)
+    }
+
     pub async fn is_up(&self) -> bool {
         self.status().await.is_ok()
     }
@@ -84,6 +107,11 @@ impl Client {
         decode(self.raw(IpcReq::Peers).await?)
     }
 
+    /// On the joining device: the approving device shows the same code (true), or not (false, stops the join).
+    pub async fn join_confirm(&self, same_code: bool) -> Result<(), Error> {
+        self.raw(IpcReq::JoinConfirm { same_code }).await.map(drop)
+    }
+
     pub async fn approve(&self, code: &str) -> Result<(), Error> {
         self.raw(IpcReq::Approve { code: code.to_owned() }).await.map(drop)
     }
@@ -94,6 +122,35 @@ impl Client {
 
     pub async fn set_paused(&self, paused: bool) -> Result<(), Error> {
         self.raw(IpcReq::Pause { paused }).await.map(drop)
+    }
+
+    /// Write a backup only the recovery phrase opens: to `path`, or into the backup folder. Returns where.
+    pub async fn backup_now(&self, path: Option<&str>) -> Result<String, Error> {
+        let v = self.raw(IpcReq::BackupNow { path: path.map(str::to_owned) }).await?;
+        Ok(v["path"].as_str().unwrap_or_default().to_owned())
+    }
+
+    /// Choose the folder for automatic backups, or `None` to turn them off.
+    pub async fn set_backup_dir(&self, path: Option<&str>) -> Result<(), Error> {
+        self.raw(IpcReq::BackupDir { path: path.map(str::to_owned) }).await.map(drop)
+    }
+
+    /// Bring back the passwords in a backup file with the recovery phrase. Returns how many came back.
+    pub async fn restore_backup(&self, phrase: &str, data: &[u8]) -> Result<u64, Error> {
+        use base64::Engine;
+        let v = self.raw(IpcReq::RestoreBackup { phrase: phrase.to_owned(), data: base64::engine::general_purpose::STANDARD.encode(data) }).await?;
+        Ok(v["restored"].as_u64().unwrap_or(0))
+    }
+
+    /// Announce text clips with a preview of their first characters (off by default).
+    pub async fn set_previews(&self, on: bool) -> Result<(), Error> {
+        self.raw(IpcReq::Previews { on }).await.map(drop)
+    }
+
+    /// Have hushd put a password or code on the clipboard: marked so it is never recorded as a clip, and cleared
+    /// after `clear_after` unless something else was copied meanwhile.
+    pub async fn copy_secret(&self, text: &str, clear_after: std::time::Duration) -> Result<(), Error> {
+        self.raw(IpcReq::ClipboardSecret { text: text.to_owned(), clear_after_secs: Some(clear_after.as_secs()) }).await.map(drop)
     }
 
     // ---- identity and devices ----------------------------------------------------------------
@@ -145,7 +202,7 @@ impl Client {
 
     /// Remove a device by name or key prefix: it is revoked and the vault key rotates.
     pub async fn remove_device(&self, target: &str) -> Result<(), Error> {
-        self.raw(IpcReq::DeviceRemove { target: target.to_owned() }).await.map(drop)
+        self.raw(IpcReq::DeviceRemove { target: target.to_owned(), phrase: None }).await.map(drop)
     }
 
     pub async fn discovered(&self) -> Result<Vec<Discovered>, Error> {
@@ -244,6 +301,26 @@ mod tests {
         assert!(!format!("{e:?}").contains("hunter2") && !format!("{e:?}").contains("SECRETSECRET"));
         let r = format!("{:?}", IpcReq::VaultAdd { entry: e });
         assert!(!r.contains("hunter2"));
+        assert_eq!(r, "IpcReq::vault_add");
+        for req in [
+            IpcReq::Restore { phrase: "abandon ability able".into(), name: None },
+            IpcReq::VaultExport { passphrase: "correct horse".into() },
+            IpcReq::ClipboardSecret { text: "hunter2".into(), clear_after_secs: None },
+            IpcReq::RestoreBackup { phrase: "abandon ability able".into(), data: "AA==".into() },
+            IpcReq::DeviceRemove { target: "iPad".into(), phrase: Some("abandon ability able".into()) },
+        ] {
+            let d = format!("{req:?}");
+            assert!(!d.contains("abandon") && !d.contains("horse") && !d.contains("hunter2"), "{d}");
+        }
+    }
+
+    #[test]
+    fn the_secret_and_preview_requests_have_the_wire_shape_the_daemon_expects() {
+        assert_eq!(serde_json::to_value(IpcReq::Previews { on: true }).unwrap(), json!({"cmd":"previews","on":true}));
+        assert_eq!(
+            serde_json::to_value(IpcReq::ClipboardSecret { text: "x".into(), clear_after_secs: Some(30) }).unwrap(),
+            json!({"cmd":"clipboard_secret","text":"x","clear_after_secs":30})
+        );
     }
 
     #[test]
@@ -260,7 +337,7 @@ mod tests {
         assert_eq!(v(IpcReq::Init { name: Some("Alex".into()) }), json!({"cmd":"init","name":"Alex"}));
         assert_eq!(v(IpcReq::Restore { phrase: "a b".into(), name: None }), json!({"cmd":"restore","phrase":"a b","name":null}));
         assert_eq!(v(IpcReq::Join { target: "10.0.0.2:4433".into() }), json!({"cmd":"join","target":"10.0.0.2:4433"}));
-        assert_eq!(v(IpcReq::DeviceRemove { target: "iPad".into() }), json!({"cmd":"device_remove","target":"iPad"}));
+        assert_eq!(v(IpcReq::DeviceRemove { target: "iPad".into(), phrase: None }), json!({"cmd":"device_remove","target":"iPad"}));
         assert_eq!(v(IpcReq::VaultRm { query: "ab".into() }), json!({"cmd":"vault_rm","query":"ab"}));
         let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into(), otp: String::new(), wifi: None };
         assert_eq!(
@@ -270,6 +347,12 @@ mod tests {
         assert_eq!(
             v(IpcReq::VaultImportEncrypted { data: "AA==".into(), passphrase: "x".into() }),
             json!({"cmd":"vault_import_encrypted","data":"AA==","passphrase":"x"})
+        );
+        assert_eq!(serde_json::to_value(IpcReq::BackupNow { path: None }).unwrap(), json!({"cmd":"backup_now","path":null}));
+        assert_eq!(serde_json::to_value(IpcReq::BackupDir { path: Some("/x".into()) }).unwrap(), json!({"cmd":"backup_dir","path":"/x"}));
+        assert_eq!(
+            serde_json::to_value(IpcReq::RestoreBackup { phrase: "w".into(), data: "AA==".into() }).unwrap(),
+            json!({"cmd":"restore_backup","phrase":"w","data":"AA=="})
         );
     }
 

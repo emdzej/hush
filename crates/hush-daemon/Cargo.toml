@@ -34,10 +34,20 @@ tempfile = "3"
 [target.'cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))'.dependencies]
 arboard = { version = "3", default-features = false }
 
+# Reading the "do not record" markers other apps put on the clipboard (arboard can only set them).
+[target.'cfg(windows)'.dependencies]
+clipboard-win = "5"
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+x11rb = "0.13"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSPasteboard"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSString", "NSData", "NSArray", "NSURL", "NSEnumerator"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSString", "NSData", "NSArray", "NSURL", "NSEnumerator", "NSError"] }
+# Touch ID or the login password before hushd unlocks (`presence.rs`).
+objc2-local-authentication = { version = "0.3", default-features = false, features = ["LAContext", "block2"] }
+block2 = "0.6"
 
 # Bluetooth LE links on desktops (CoreBluetooth, BlueZ, WinRT). Phones drive their own radio through hush-ffi.
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]

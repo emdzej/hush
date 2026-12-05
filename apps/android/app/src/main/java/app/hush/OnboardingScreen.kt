@@ -68,6 +68,15 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Card { Text(code, fontSize = 40.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("joinCode")) }
+            // The same check from this side: a device posing as yours shows a different code, or none at all.
+            if (status?.joinConfirmed == true) {
+                Text(stringResource(R.string.ob_join_confirmed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(stringResource(R.string.ob_join_ask), style = MaterialTheme.typography.titleMedium)
+                if (status?.joinGranted == true) Text(stringResource(R.string.ob_join_granted), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { model.joinConfirm(true) }, modifier = Modifier.testTag("joinSame")) { Text(stringResource(R.string.ob_join_same)) }
+                OutlinedButton(onClick = { model.joinConfirm(false) }, modifier = Modifier.testTag("joinDifferent")) { Text(stringResource(R.string.ob_join_different)) }
+            }
         } else {
             Text(stringResource(R.string.ob_tagline), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.ob_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -31,7 +31,7 @@
     <string name="dev_offline">Offline</string>
     <string name="dev_net_note">Other devices on this network find this one automatically. Over a VPN, give them this port and your VPN address.</string>
     <string name="dev_remove_title">Remove %1$s?</string>
-    <string name="dev_remove_body">It keeps what it already had, but cannot sync new data. New passwords will use a new key.</string>
+    <string name="dev_remove_body">New passwords will use a key it never gets, and it erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered.</string>
     <string name="dev_removed">%1$s removed</string>
     <string name="clips_empty">No clips yet. Copy something on another device, or send what is on this one with the button above. Clips are kept for 24 hours.</string>
     <string name="clip_unknown">unknown</string>
@@ -75,6 +75,11 @@
     <string name="set_this_device">This device: %1$s</string>
     <string name="set_listening">Listening on %1$s</string>
     <string name="set_pause">Pause recording</string>
+    <string name="set_previews">Show previews on my other devices</string>
+    <string name="set_previews_note">When on, your other devices see the first 80 characters of text you send from here at once. When off, they see only that it is text and its size until you paste it there.</string>
+    <string name="clip_text_size">Text, %1$s</string>
+    <string name="clip_image_size">Image, %1$s</string>
+    <string name="clip_file_size">File, %1$s</string>
     <string name="set_pause_note">Android lets apps read the clipboard only while they are on screen, so Hush sends only when you tap the send button in Clips.</string>
     <string name="set_export">Export passwords (encrypted)…</string>
     <string name="set_backup_note">A backup plus your 24-word recovery phrase restores everything if you lose every device.</string>
@@ -129,6 +134,12 @@
     <string name="ob_file_title">Hush recovery phrase</string>
     <string name="ob_file_note">Anyone with these words can rebuild your identity. Keep this file offline.</string>
     <string name="ob_waiting">Waiting for approval</string>
+    <string name="ob_join_ask">Does your other device show this code?</string>
+    <string name="ob_join_same">Yes, the same code</string>
+    <string name="ob_join_different">No, a different code</string>
+    <string name="ob_join_confirmed">Confirmed. Waiting for approval on the other device.</string>
+    <string name="ob_join_granted">The other device approved. Confirm the code here to finish.</string>
+    <string name="ob_join_cancelled">Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.</string>
     <string name="ob_waiting_note">On one of your other devices, open Hush and approve this device. Check that it shows exactly this code.</string>
     <string name="ob_tagline">Copy here. Paste there. Tell no one.</string>
     <string name="ob_intro">Your clipboard and passwords, shared between your own devices. No server, no account.</string>

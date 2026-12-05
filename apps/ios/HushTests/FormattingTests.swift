@@ -39,8 +39,10 @@ final class FormattingTests: XCTestCase {
     func testClipTitlePrefersNameThenSnippet() {
         XCTAssertEqual(Fmt.clipTitle(name: "a.pdf", snippet: "x", mime: "application/pdf", size: 10), "a.pdf")
         XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: "two\nlines", mime: "text/plain", size: 9), "two lines")
-        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "image/png", size: 2048), "image/png · 2.0 KB")
-        XCTAssertEqual(Fmt.clipTitle(name: "", snippet: "", mime: "text/plain", size: 0), "text/plain · 0 B", "empty strings count as absent")
+        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "image/png", size: 2048), "Image, 2.0 KB")
+        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "text/plain", size: 27), "Text, 27 B", "no preview: kind and size")
+        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "application/pdf", size: 10), "File, 10 B")
+        XCTAssertEqual(Fmt.clipTitle(name: "", snippet: "", mime: "text/plain", size: 0), "Text, 0 B", "empty strings count as absent")
     }
 
     func testHostNormalisation() {

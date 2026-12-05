@@ -524,6 +524,8 @@ fn join_approved_in_the_app(r: &mut Report, env: &Env) {
     };
     let code = code.unwrap_or_default();
     r.check("the joining device prints a code", code.len() == 7, code.clone());
+    // The person checks the code on the joining device as well; the grant is taken only then.
+    let _ = env.hush(D, &["confirm", "yes"]);
     let s = wait_ui(10_000, |s| s.pending.iter().any(|p| p.contains(&code)));
     r.check("the app shows the request with the identical code", s.is_some(), format!("pending {:?}", s.map(|s| s.pending)));
     pause(600);
@@ -553,6 +555,9 @@ fn join_approved_in_the_app(r: &mut Report, env: &Env) {
 // ---- 4. clips and removing a device -------------------------------------------------------------------------
 
 fn clips_and_devices(r: &mut Report, env: &Env) {
+    // Previews are off by default; this part reads clip text on the device that did not copy it.
+    let _ = env.hush(C, &["previews", "on"]);
+    let _ = env.hush(D, &["previews", "on"]);
     let _ = env.hush(D, &["send", "https://example.com/pricing"]);
     let _ = env.hush(D, &["send", "Meeting moved to Thursday, see the calendar invite"]);
     let file = env.root.join("invoice-2026-11.pdf");
@@ -600,7 +605,7 @@ fn clips_and_devices(r: &mut Report, env: &Env) {
     let found = ui_call(|m| m.t_remove_device_named("iPad")).unwrap_or(false);
     r.check("Remove finds the device", found, "");
     let s = wait_ui(3_000, |s| s.sheet == 2);
-    r.check("...and says what it does and does not do", s.map(|s| s.confirm_text.contains("stop trusting iPad") && s.confirm_text.contains("keeps everything it already had")).unwrap_or(false), "");
+    r.check("...and says what it does and does not do", s.map(|s| s.confirm_text.contains("stop trusting iPad") && s.confirm_text.contains("change the passwords that mattered")).unwrap_or(false), "");
     pause(300);
     shot(r, "09-remove-device");
     let _ = ui_call(|m| m.t_cancel_sheet());

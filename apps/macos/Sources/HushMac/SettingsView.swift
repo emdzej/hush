@@ -45,7 +45,37 @@ struct SettingsView: View {
                     .testID("settings-pause")
                 Text("While paused, nothing you copy on this Mac is recorded or announced. Use it before handling sensitive data. Anything a password manager marks as concealed is never recorded either way.")
                     .font(.callout).foregroundStyle(.secondary)
+                Toggle("Show previews on my other devices", isOn: Binding(
+                    get: { model.status?.previews ?? false },
+                    set: { v in Task { _ = await model.attempt { try await model.client.setPreviews(v) }; await model.refresh() } }))
+                    .testID("settings-previews")
+                Text("When on, your other devices see the first 80 characters of text you copy here as soon as you copy it. When off, they see only that it is text and its size until you paste it there.")
+                    .font(.callout).foregroundStyle(.secondary)
             } header: { Text("Clipboard") }
+
+            Section("Backups") {
+                LabeledContent("Folder") {
+                    Text(model.status?.backupDir ?? String(localized: "Off")).textSelection(.enabled).testID("settings-backup-dir")
+                }
+                LabeledContent("Last backup") {
+                    Text(model.status?.lastBackupMs.map { Date(timeIntervalSince1970: Double($0) / 1000).formatted(date: .abbreviated, time: .shortened) } ?? String(localized: "None yet"))
+                        .testID("settings-backup-last")
+                }
+                HStack {
+                    Button("Back Up Now") {
+                        Task {
+                            if let p = await model.attempt({ try await model.client.backupNow() }) { model.show(String(localized: "Backed up to \(p)")) }
+                            await model.refresh()
+                        }
+                    }.disabled(model.status?.backupDir == nil).testID("settings-backup-now")
+                    Button("Choose Folder…") { chooseBackupFolder() }.testID("settings-backup-choose")
+                    if model.status?.backupDir != nil {
+                        Button("Turn Off") { Task { _ = await model.attempt { try await model.client.setBackupDir(nil) }; await model.refresh() } }
+                    }
+                }
+                Text("Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it, so it is safe on a shared drive or a USB stick. To keep copies off this Mac, choose a folder that a sync service copies, or an external drive.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
 
             Section("Shortcuts") {
                 LabeledContent("⌥⌘V") { Text("Paste the newest clip copied on another device") }
@@ -90,6 +120,19 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .onAppear { axTrusted = AX.trusted; if inApp { launchAtLogin = SMAppService.mainApp.status == .enabled } }
         .task { while !Task.isCancelled { axTrusted = AX.trusted; try? await Task.sleep(nanoseconds: 2_000_000_000) } }
+    }
+
+    private func chooseBackupFolder() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.canCreateDirectories = true
+        p.prompt = String(localized: "Use This Folder")
+        guard p.runModal() == .OK, let url = p.url else { return }
+        Task {
+            _ = await model.attempt { try await model.client.setBackupDir(url.path) }
+            await model.refresh()
+        }
     }
 
     private func setLaunch(_ on: Bool) {

@@ -29,7 +29,7 @@
     <string name="dev_offline">Offline</string>
     <string name="dev_net_note">Inne urządzenia w tej sieci znajdą to urządzenie same. Przez VPN podaj im ten port i swój adres VPN.</string>
     <string name="dev_remove_title">Usunąć %1$s?</string>
-    <string name="dev_remove_body">Zachowa to, co już ma, ale nie zsynchronizuje nowych danych. Nowe hasła użyją nowego klucza.</string>
+    <string name="dev_remove_body">Nowe hasła użyją klucza, którego ono nie dostanie, a gdy znów połączy się z siecią, skasuje swoje hasła i schowek. Jeśli zostało zgubione lub skradzione, zmień też ważne hasła.</string>
     <string name="dev_removed">Usunięto %1$s</string>
     <string name="clips_empty">Schowek jest pusty. Skopiuj coś na innym urządzeniu albo wyślij zawartość tego przyciskiem powyżej. Elementy są przechowywane przez 24 godziny.</string>
     <string name="clip_unknown">nieznane</string>
@@ -73,6 +73,11 @@
     <string name="set_this_device">To urządzenie: %1$s</string>
     <string name="set_listening">Nasłuchuje na %1$s</string>
     <string name="set_pause">Wstrzymaj zapisywanie</string>
+    <string name="set_previews">Pokazuj podgląd na moich innych urządzeniach</string>
+    <string name="set_previews_note">Gdy włączone, Twoje inne urządzenia od razu widzą pierwsze 80 znaków tekstu wysłanego stąd. Gdy wyłączone, widzą tylko, że to tekst, i jego rozmiar, dopóki go tam nie wkleisz.</string>
+    <string name="clip_text_size">Tekst, %1$s</string>
+    <string name="clip_image_size">Obraz, %1$s</string>
+    <string name="clip_file_size">Plik, %1$s</string>
     <string name="set_pause_note">Android pozwala aplikacjom czytać schowek tylko wtedy, gdy są na ekranie, więc Hush wysyła tylko po dotknięciu przycisku wysyłania w zakładce Schowek.</string>
     <string name="set_export">Eksportuj hasła (zaszyfrowane)…</string>
     <string name="set_backup_note">Kopia razem z 24 słowami odzyskiwania przywraca wszystko, jeśli stracisz wszystkie urządzenia.</string>
@@ -127,6 +132,12 @@
     <string name="ob_file_title">Fraza odzyskiwania Hush</string>
     <string name="ob_file_note">Każdy, kto zna te słowa, może odtworzyć Twoją tożsamość. Trzymaj ten plik poza siecią.</string>
     <string name="ob_waiting">Czekam na zatwierdzenie</string>
+    <string name="ob_join_ask">Czy Twoje drugie urządzenie pokazuje ten kod?</string>
+    <string name="ob_join_same">Tak, ten sam kod</string>
+    <string name="ob_join_different">Nie, inny kod</string>
+    <string name="ob_join_confirmed">Potwierdzone. Czekam na zatwierdzenie na drugim urządzeniu.</string>
+    <string name="ob_join_granted">Drugie urządzenie zatwierdziło. Potwierdź kod tutaj, by dokończyć.</string>
+    <string name="ob_join_cancelled">Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje.</string>
     <string name="ob_waiting_note">Na jednym z pozostałych urządzeń otwórz Hush i zatwierdź to urządzenie. Sprawdź, czy pokazuje dokładnie ten kod.</string>
     <string name="ob_tagline">Kopiuj tu. Wklejaj tam. Nikomu nie mów.</string>
     <string name="ob_intro">Twój schowek i hasła, współdzielone między Twoimi urządzeniami. Bez serwera, bez konta.</string>

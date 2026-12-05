@@ -45,7 +45,7 @@ hush init --name "Your name"          # add --save words.txt to also write the w
 
 On the new device choose **Join my other devices**. Identities nearby are listed by name, with the device they were found on underneath ("Alex, via MacBook Pro"). Pick yours, and the new device shows a **6-digit code**.
 
-On a device you already have, the request appears under **Devices** with the same code (and as a notification). **Approve** only if the codes are identical; a different code means something is in between, so **Deny** it.
+On a device you already have, the request appears under **Devices** with the same code (and as a notification). **Approve** only if the codes are identical; a different code means something is in between, so **Deny** it. Then, on the new device, answer **Yes, the same code**: it joins only after both sides have checked. A device posing as yours would show a different code, or no request would appear on yours at all.
 
 <div class="shots">
 <figure><img src="/screens/mac-window-devices.png" alt="Devices page on macOS with a join request, its code, and this Mac's addresses" /><figcaption>Approving a new device on a Mac.</figcaption></figure>
@@ -59,6 +59,7 @@ On the new device:
 ```sh
 hush discover                 # identities and devices on the network
 hush join "MacBook Pro"       # or an address: hush join 100.64.0.7:4433
+                              # then answers: does the other device show the same code?
 ```
 On a device you already trust:
 ```sh
@@ -129,14 +130,14 @@ hush vault export backup.hush       # passphrase-encrypted
 
 ## 6. Removing a device, and recovery
 
-Remove a lost device on the **Devices** page (or `hush remove tablet`). No device trusts it any more, and new passwords use a fresh key it never receives. It keeps whatever it had already synced, so change the passwords that mattered.
+Remove a lost device on the **Devices** page (or `hush remove tablet`). No device trusts it any more, and new passwords use a fresh key it never receives. It erases its passwords and clips if it comes online again, but one in someone else's hands may not, so change the passwords that mattered.
 
-If you lose **every** device you need two things: the 24 recovery words and an encrypted backup. On a fresh install choose **I lost all my devices**, enter the words, then import the backup.
+If you set up a new device with the 24 recovery words while your other devices are still around, they let it back in and give it everything. If you lose **every** device, you also need a backup. Hush writes one a day on your computers (see [Backups](/guide/identity#backups)), and only the 24 words open it.
 
 ::: details From the command line
 ```sh
 hush restore                           # prompts for the 24 words; same identity as before
-hush vault import-encrypted backup.hush
+hush restore-backup "Hush backup 2026-12-05 1430.hushbackup"   # if no other device is left
 ```
 :::
 

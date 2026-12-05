@@ -151,6 +151,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** On this (joining) device: whether the other device shows the same code. The join finishes only after true. */
+    fun joinConfirm(same: Boolean) = viewModelScope.launch {
+        attempt { engine { it.joinConfirm(same) } }
+        if (!same) message.value = s(R.string.ob_join_cancelled)
+        refresh()
+    }
+
     fun approve(p: PendingInfo) = viewModelScope.launch { attempt { engine { it.approve(p.code) } }; refresh() }
     fun deny(p: PendingInfo) = viewModelScope.launch { attempt { engine { it.deny(p.code) } }; refresh() }
     fun remove(d: DeviceInfo) = viewModelScope.launch {
@@ -240,6 +247,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         try { engine { it.exportEncrypted(passphrase) } } catch (e: Exception) { failure.value = describe(e); null }
 
     fun setPaused(p: Boolean) = viewModelScope.launch { attempt { engine { it.setPaused(p) } }; refresh() }
+    fun setPreviews(on: Boolean) = viewModelScope.launch { attempt { engine { it.setPreviews(on) } }; refresh() }
 
     /** Copy a secret that is flagged sensitive (hidden from previews, API 33+) and clears itself after 30 s. */
     fun copySecret(secret: String) {

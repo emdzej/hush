@@ -2,6 +2,9 @@
 pub enum Error {
     #[error("{0}")]
     Msg(String),
+    /// The engine is locked; the client should ask to unlock (`IpcReq::Unlock`) and try again.
+    #[error("locked: confirm it is you to continue")]
+    Locked,
     #[error("store: {0}")]
     Store(#[from] hush_store::Error),
     #[error("network: {0}")]

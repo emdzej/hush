@@ -40,10 +40,14 @@ object Fmt {
 
     fun digits(s: String): String = s.filter { it.isDigit() }
 
-    fun clipTitle(name: String?, snippet: String?, mime: String, size: Long): String = when {
+    /** The row's title: file name, else the preview, else the kind and size (`text`, `image`, `file` are "%1$s" formats). */
+    fun clipTitle(name: String?, snippet: String?, mime: String, size: Long,
+                  text: String = "Text, %1\$s", image: String = "Image, %1\$s", file: String = "File, %1\$s"): String = when {
         !name.isNullOrEmpty() -> name
         !snippet.isNullOrEmpty() -> snippet.replace("\n", " ")
-        else -> "$mime · ${bytes(size)}"
+        mime.startsWith("text/") -> text.format(bytes(size))
+        mime.startsWith("image/") -> image.format(bytes(size))
+        else -> file.format(bytes(size))
     }
 
     fun host(urlOrDomain: String): String {

@@ -15,6 +15,11 @@ impl Error {
     pub fn msg(s: impl Into<String>) -> Self {
         Error::Msg(s.into())
     }
+
+    /// hushd refused because it is locked: unlock (`Client::unlock`) and send the request again.
+    pub fn is_locked(&self) -> bool {
+        matches!(self, Error::Msg(m) if m.starts_with(crate::LOCKED_ERROR))
+    }
 }
 
 /// Send one request over any stream and read the reply.
