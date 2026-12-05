@@ -39,7 +39,9 @@ Left open:
 - **H4, owner:** the Android release needs the release key in the repository secrets (`ANDROID_KEYSTORE_B64`,
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); without it no APK is released. macOS
   Developer ID signing and notarisation need the team's certificate, which is not in CI.
-- **L36, owner:** the iOS export-compliance answer.
+- **L36, owner:** the declaration now says the app uses encryption (`ITSAppUsesNonExemptEncryption = true`); App
+  Store Connect asks the export-compliance questions at upload, answered as qualifying for an exemption (standard
+  algorithms). Whether a yearly self-classification report or a French declaration is needed is for the owner to check.
 - **L23:** X11 lets any client watch keys; Hush cannot change that. The tray part is fixed.
 - **L11:** the CLI still writes the words to a file, owner-only, when asked with `hush init --save`.
 - IPC peers are not authenticated by code signature (the lock covers what matters: unlocking needs the person).
@@ -134,7 +136,7 @@ reproduced by a test; everything else is from reading the code. Nothing was veri
 | L33 | The iOS keyboard extension holds the identity seed and vault keys (same as the last item of L1–L5) | Fixed | Ninth pass |
 | L34 | No release-profile hardening; unused `tls12` and `ashpd` features | Fixed | Ninth pass |
 | L35 | `hush-win --launch-test` ships in release builds | Fixed | Ninth pass |
-| L36 | iOS export-compliance declaration to confirm | Owner to confirm | Ninth pass |
+| L36 | iOS export-compliance declaration to confirm | Declared as using encryption; exemption paperwork for the owner | Ninth pass |
 
 Also recorded: the `curve25519-dalek` advisory RUSTSEC-2026-0620 (assessed, not exploitable as built; third and
 fourth pass), three tables of documentation that disagrees with the code, and the test-coverage gaps (seventh and
@@ -733,5 +735,5 @@ What this review does not provide, or provides only in part:
 1. Run the device checks listed above on one machine per platform, including the unlock prompts (Touch ID,
    Face ID, Windows Hello, polkit) and a signed, minified Android release.
 2. Pair two devices on the new versions and settle a mutual removal with the words.
-3. The owner's items under "Left open": the Android release key, Developer ID notarisation, and L36.
+3. The owner's items under "Left open": the Android release key, Developer ID notarisation, and the L36 paperwork.
 4. Merge `security-fixes` into `main` once the owner has reviewed it.
