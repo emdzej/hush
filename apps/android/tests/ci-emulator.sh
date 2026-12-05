@@ -104,7 +104,7 @@ grep -q "Wi-Fi:    Phone Net" "$OUT/host-wifi.txt" && grep -q "password: phone-w
 # The logins the phone saved reached the host: a new one, the changed password, and an app saved by its package.
 "$HUSH" vault list | tee "$OUT/host-saved.txt"
 grep -q "saves.example.org" "$OUT/host-saved.txt" || { echo "the login saved on the phone did not sync to host"; exit 1; }
-"$HUSH" vault get "saves.example.org" -p 2>&1 | tee "$OUT/host-saved-pass.txt" | grep -q "saved-pass-2" || { echo "the changed password did not reach the host"; exit 1; }
+"$HUSH" vault get "saver@example.org" -p 2>&1 | tee "$OUT/host-saved-pass.txt" | grep -q "saved-pass-2" || { echo "the changed password did not reach the host"; exit 1; }
 grep -q "Example Shop" "$OUT/host-saved.txt" || { echo "the app login saved by package did not sync to host"; exit 1; }
 echo "E2E OK (autofill picker: $AF, autofill system dropdown: $DD, polish: $PL, wifi codes: $WF, save to Hush: $SV, system save sheet: $SS)"
 [ "$AF" = ok ] || { echo "AUTOFILL TEST FAILED"; exit 1; }
