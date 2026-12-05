@@ -63,7 +63,10 @@ targets:
         NSBluetoothAlwaysUsageDescription: Hush connects to your own devices over Bluetooth when they are not on the same network, to sync your clipboard and passwords.
         NSFaceIDUsageDescription: Hush asks for Face ID before it shows or copies a password, exports, or adds or removes a device.
         NSBonjourServices: ["_hush._udp"]
-        ITSAppUsesNonExemptEncryption: false
+        # Hush encrypts as its job (XChaCha20-Poly1305, SQLCipher, TLS), with standard published algorithms only.
+        # true: App Store Connect asks the export-compliance questions; the answer is that it qualifies for an
+        # exemption (L36).
+        ITSAppUsesNonExemptEncryption: true
         # Apple Passwords' "Export Data to Another App" hands off with this activity (Credential Exchange).
         NSUserActivityTypes: [ASCredentialExchangeActivity]
     settings:
