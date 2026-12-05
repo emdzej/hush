@@ -1379,6 +1379,8 @@ dependencies = [
  "thiserror",
  "tokio",
  "uuid",
+ "windows",
+ "windows-future",
  "x11rb",
  "zeroize",
 ]

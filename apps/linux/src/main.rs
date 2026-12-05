@@ -302,10 +302,12 @@ impl App {
                         // Typed only into the window the picker opened over, checked before every part (M17, M22).
                         let changed = || tr("Another window came to the front, so nothing was typed.").to_owned();
                         let back = |wait: bool| front.as_ref().map(|f| if wait { f.wait_back() } else { f.is_back() }).unwrap_or(true);
+                        // Fetched first: hushd may ask to unlock, and its prompt takes the focus for a moment.
+                        let mut e = c.vault_get(&id)?;
                         if !matches!(kind, ui::Action::CopyPassword(_)) && !back(true) {
+                            wipe(&mut e.password);
                             return Err(changed());
                         }
-                        let mut e = c.vault_get(&id)?;
                         let out = match kind {
                             ui::Action::TypePassword(_) => {
                                 inj.play(&inject::steps_for_text(&e.password))?;

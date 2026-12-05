@@ -1040,7 +1040,7 @@ impl Manager {
                 if busy.replace(true) { return glib::ControlFlow::Continue }
                 let (client, id, busy, cr, cl, ll, rg) = (this.client.clone(), id.clone(), busy.clone(), cr.clone(), cl.clone(), ll.clone(), rg.clone());
                 glib::spawn_future_local(async move {
-                    let r = gio::spawn_blocking(move || client.vault_code(&id)).await;
+                    let r = gio::spawn_blocking(move || client.vault_code_quiet(&id)).await;
                     busy.set(false);
                     match r {
                         Ok(Ok(c)) => {

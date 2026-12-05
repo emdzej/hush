@@ -214,9 +214,9 @@ impl Front {
         }
     }
 
-    /// Waits up to about half a second for the window to be back.
+    /// Waits up to about a second and a half for the window to be back (after an unlock prompt, focus returns late).
     pub fn wait_back(&self) -> bool {
-        for _ in 0..16 {
+        for _ in 0..50 {
             if self.is_back() {
                 return true;
             }
