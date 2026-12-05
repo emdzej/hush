@@ -63,6 +63,11 @@ S = [
  ("set_about", "About", None), ("set_privacy", "Nothing leaves your devices. No telemetry.", "Nic nie opuszcza Twoich urządzeń. Bez telemetrii."),
  ("pw_empty", "No passwords yet. Add one, or import an Apple Passwords export from Settings.",
   "Nie ma jeszcze haseł. Dodaj hasło albo zaimportuj eksport z Haseł Apple w Ustawieniach."),
+ # bluetooth
+ ("ble_switch", "Sync over Bluetooth", "Synchronizacja przez Bluetooth"),
+ ("ble_note", "Lets your Mac or PC reach this phone over Bluetooth when you share no network. Only while Hush is open.",
+  "Pozwala Twojemu Makowi lub komputerowi połączyć się z tym telefonem przez Bluetooth, gdy nie macie wspólnej sieci. Tylko gdy Hush jest otwarty."),
+ ("ble_unavailable", "Bluetooth is off, or Hush is not allowed to use it.", "Bluetooth jest wyłączony albo Hush nie ma do niego zgody."),
  # wifi
  ("wifi_title", "Wi-Fi network", "Sieć Wi-Fi"), ("wifi_new", "New Wi-Fi network", "Nowa sieć Wi-Fi"), ("wifi_add", "Add Wi-Fi network", "Dodaj sieć Wi-Fi"),
  ("wifi_name", "Network name", "Nazwa sieci"), ("wifi_security", "Security", "Zabezpieczenia"), ("wifi_wpa", "WPA", "WPA"), ("wifi_wep", "WEP", "WEP"),
