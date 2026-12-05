@@ -201,6 +201,20 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return ok
     }
 
+    /** Saves a Wi-Fi network (title defaults to its name); false with the reason shown if the engine refused it. */
+    suspend fun saveWifi(id: String?, wifi: uniffi.hush_ffi.WifiInfo, password: String, notes: String): Boolean {
+        var ok = false
+        attempt { engine { it.vaultPutWifi(id, "", wifi, password, notes) }; ok = true }
+        refresh()
+        return ok
+    }
+
+    /** The engine's own check of a network (password length for the security chosen), or null when it is fine. */
+    fun wifiError(wifi: uniffi.hush_ffi.WifiInfo, password: String): String? = runCatching { uniffi.hush_ffi.wifiCheck(wifi, password) }.getOrNull()
+
+    /** The join QR code for a network, drawn by the screen. */
+    fun wifiQr(wifi: uniffi.hush_ffi.WifiInfo, password: String): uniffi.hush_ffi.QrCode? = runCatching { uniffi.hush_ffi.wifiQr(wifi, password) }.getOrNull()
+
     /** The current one-time code of a login, or null if it has none. */
     suspend fun code(id: String): uniffi.hush_ffi.OtpCode? =
         try { engine { it.vaultCode(id) } } catch (_: Exception) { null }

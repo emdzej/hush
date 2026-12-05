@@ -139,6 +139,34 @@ class EndToEndTest {
         waitText("Phone Made")
         Log.i("HushTest", "HUSH_ADDED_ENTRY=Phone Made")
 
+        // A Wi-Fi network: a too-short WPA password is refused on the form, a good one is saved with its icon,
+        // the QR code is drawn on request, and Join hands the network to the system (what it does then is not checked).
+        rule.waitUntil(15_000) { rule.onAllNodesWithText("Copied", substring = true).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithTag("addWifi").performClick()
+        waitTag("fieldSsid")
+        rule.onNodeWithTag("fieldSsid").performTextInput("Phone Net")
+        rule.onNodeWithTag("fieldWifiPassword").performTextInput("short")
+        rule.onNodeWithTag("saveWifi").performClick()
+        waitTag("wifiStatus")
+        rule.onNodeWithTag("fieldWifiPassword").performTextClearance()
+        rule.onNodeWithTag("fieldWifiPassword").performTextInput("phone-wifi-pass")
+        shot("07c-wifi-form")
+        rule.onNodeWithTag("saveWifi").performClick()
+        waitText("Phone Net")
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("isWifi", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Phone Net").performClick()
+        waitTag("showWifiQr")
+        rule.onNodeWithTag("showWifiQr").performClick()
+        waitTag("wifiQr")
+        shot("07d-wifi-qr")
+        rule.onNodeWithTag("joinWifi").performClick()
+        Thread.sleep(4_000)
+        shot("07e-wifi-join")
+        // Whatever the system showed, get back to the app's list.
+        repeat(3) { if (rule.onAllNodesWithTag("joinWifi").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithTag("wifiQr").fetchSemanticsNodes().isNotEmpty()) device.pressBack() }
+        waitText("Phone Net")
+        Log.i("HushTest", "HUSH_ADDED_WIFI=Phone Net")
+
         // Devices: two devices, one is this phone.
         rule.onNodeWithText("Devices").performClick()
         waitText("This device")

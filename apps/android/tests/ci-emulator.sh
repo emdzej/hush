@@ -65,6 +65,12 @@ adb pull /sdcard/Android/data/app.hush/files/screens/. "$OUT/screens/" || true
 adb logcat -d > "$OUT/logcat.txt" || true
 grep -q "OK (1 test)" "$OUT/instrument.txt" || { echo "INSTRUMENTED TEST FAILED"; exit 1; }
 
+# Wi-Fi codes: the engine's code drawn as a picture and read back with the image reader.
+WF=ok
+adb shell am instrument -w -e class app.hush.WifiTest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-wifi.txt" 2>&1 || true
+cat "$OUT/instrument-wifi.txt"
+grep -q "OK (2 tests)" "$OUT/instrument-wifi.txt" || WF=failed
+
 # Autofill. The picker (what the service points at) must work; the system dropdown is reported separately.
 AF=ok; DD=ok
 adb shell am instrument -w -e class app.hush.AutofillTest#pickerAnswersAFillRequest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-autofill.txt" 2>&1 || true
@@ -82,6 +88,11 @@ grep -q "Phone Made" "$OUT/host-vault.txt" || { echo "phone-made entry did not s
 # Its one-time code reached the host intact: the host computes a 6-digit code from the synced secret.
 "$HUSH" vault code "Phone Made" | tee "$OUT/host-code.txt"
 grep -Eq '[0-9]{3} ?[0-9]{3}' "$OUT/host-code.txt" || { echo "host could not compute the phone-made entry's one-time code"; exit 1; }
-echo "E2E OK (autofill picker: $AF, autofill system dropdown: $DD, polish: $PL)"
+# The Wi-Fi network the phone created reached the host intact, and the host can draw its join code.
+"$HUSH" vault get "Phone Net" | tee "$OUT/host-wifi.txt"
+grep -q "Wi-Fi:    Phone Net" "$OUT/host-wifi.txt" && grep -q "password: phone-wifi-pass" "$OUT/host-wifi.txt" || { echo "the phone-made Wi-Fi network did not sync to host"; exit 1; }
+"$HUSH" wifi qr "Phone Net" | grep -q "Phone Net  (WPA)" || { echo "host cannot make the QR code for the phone-made network"; exit 1; }
+echo "E2E OK (autofill picker: $AF, autofill system dropdown: $DD, polish: $PL, wifi codes: $WF)"
 [ "$AF" = ok ] || { echo "AUTOFILL TEST FAILED"; exit 1; }
 [ "$PL" = ok ] || { echo "POLISH TEST FAILED"; exit 1; }
+[ "$WF" = ok ] || { echo "WIFI TEST FAILED"; exit 1; }
