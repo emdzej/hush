@@ -477,6 +477,21 @@
   "Reads the password of a network this Mac has joined; macOS asks for your password first": "Odczytuje hasło sieci, z którą łączył się ten Mac; macOS najpierw zapyta o Twoje hasło",
   "The hush command is missing from Hush.app": "W Hush.app brakuje polecenia hush",
   "Type the network's name first, then read its password from this Mac.": "Najpierw wpisz nazwę sieci, potem odczytaj jej hasło z tego Maca.",
+  "WPA": "WPA",
+  "WEP": "WEP",
+  "Show QR code": "Pokaż kod QR",
+  "Import saved networks": "Importuj zapisane sieci",
+  "Delete this network?": "Usunąć tę sieć?",
+  "Enter the network name first.": "Najpierw wpisz nazwę sieci.",
+  "Joining %@…": "Łączenie z siecią %@…",
+  "Joined %@.": "Połączono z siecią %@.",
+  "Could not join: %@": "Nie udało się połączyć: %@",
+  "Wi-Fi networks imported: %lld, skipped: %lld": "Zaimportowane sieci Wi-Fi: %1$lld, pominięte: %2$lld",
+  "Update the password in Hush?": "Zaktualizować hasło w Hush?",
+  "Save this password in Hush?": "Zapisać to hasło w Hush?",
+  "Update password": "Zaktualizuj hasło",
+  "Save password": "Zapisz hasło",
+  "Not now": "Nie teraz",
   "__plurals__": {
     "%llu d ago": {
       "en": {
@@ -598,15 +613,5 @@
         "other": "%lld urządzenia czeka na zatwierdzenie: otwórz Hush"
       }
     }
-  },
-  "WPA": "WPA",
-  "WEP": "WEP",
-  "Show QR code": "Pokaż kod QR",
-  "Import saved networks": "Importuj zapisane sieci",
-  "Delete this network?": "Usunąć tę sieć?",
-  "Enter the network name first.": "Najpierw wpisz nazwę sieci.",
-  "Joining %@…": "Łączenie z siecią %@…",
-  "Joined %@.": "Połączono z siecią %@.",
-  "Could not join: %@": "Nie udało się połączyć: %@",
-  "Wi-Fi networks imported: %lld, skipped: %lld": "Zaimportowane sieci Wi-Fi: %1$lld, pominięte: %2$lld"
+  }
 }

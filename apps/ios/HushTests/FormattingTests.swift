@@ -59,3 +59,26 @@ final class FormattingTests: XCTestCase {
         XCTAssertFalse(Fmt.matches(entryURL: "", service: "github.com"))
     }
 }
+
+final class SavedLoginsTests: XCTestCase {
+    let logins = [(id: "a", url: "https://github.com", username: "alex"), (id: "b", url: "https://bank.example.com", username: "alex")]
+
+    func testNewUpdatedOrUnchanged() {
+        let pw = ["a": "old", "b": "bank"]
+        XCTAssertEqual(SavedLogins.decide(logins: logins, service: "github.com", username: "alex", password: "new", passwordOf: { pw[$0] }), .update(id: "a"))
+        XCTAssertEqual(SavedLogins.decide(logins: logins, service: "https://github.com/login", username: "alex", password: "old", passwordOf: { pw[$0] }), .unchanged)
+        XCTAssertEqual(SavedLogins.decide(logins: logins, service: "github.com", username: "someone-else", password: "x", passwordOf: { pw[$0] }), .new)
+        XCTAssertEqual(SavedLogins.decide(logins: logins, service: "gitlab.com", username: "alex", password: "x", passwordOf: { pw[$0] }), .new)
+        XCTAssertEqual(SavedLogins.url(for: "github.com"), "https://github.com")
+    }
+
+    func testGeneratedPasswordsAreStrongAndFitTheRules() {
+        let p = SavedLogins.generate(rules: nil)
+        XCTAssertEqual(p.count, 20)
+        XCTAssertEqual(p.split(separator: "-").count, 3)
+        XCTAssertTrue(p.contains { $0.isUppercase } && p.contains { $0.isNumber })
+        let short = SavedLogins.generate(rules: "minlength: 8; maxlength: 12; required: lower; required: upper;")
+        XCTAssertEqual(short.count, 12)
+        XCTAssertTrue(short.contains { $0.isUppercase } && short.contains { $0.isNumber } && short.contains { $0.isLowercase })
+    }
+}

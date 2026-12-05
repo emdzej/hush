@@ -2,8 +2,8 @@ import AuthenticationServices
 import LocalAuthentication
 import SwiftUI
 
-/// Hush as a system password provider. Read-only: it opens the app's database (no networking) and returns
-/// the chosen login. Every fill asks for Face ID / passcode first.
+/// Hush as a system password provider. Filling reads the app's database (no networking) and returns the chosen
+/// login; every fill asks for Face ID / passcode first. Saving (iOS 26.2+) writes through the engine, offline.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     private var reader: HushReader?
 
@@ -73,6 +73,82 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
     }
 
+    // MARK: saving what was typed into a password field (iOS 26.2+)
+
+    /// New logins are saved at once; a changed password for a login Hush has is confirmed first unless the user
+    /// asked to save. Writing needs the engine, which the extension starts offline for the moment it takes; the app
+    /// sends the change to your other devices the next time it runs.
+    @available(iOS 26.2, *)
+    override func performWithoutUserInteractionIfPossible(savePasswordRequest r: ASSavePasswordRequest) {
+        switch r.event {
+        case .generatedPasswordFilled:
+            // A suggestion filled into a form not sent yet: the submit (or the form going away) comes next.
+            extensionContext.completeSavePasswordRequest(completionHandler: nil)
+        default:
+            switch decision(for: r) {
+            case .unchanged: extensionContext.completeSavePasswordRequest(completionHandler: nil)
+            case .new: finishSave(r, replacing: nil)
+            case .update(let id) where r.event == .userInitiated: finishSave(r, replacing: id)
+            case .update: extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userInteractionRequired.rawValue))
+            }
+        }
+    }
+
+    @available(iOS 26.2, *)
+    override func prepareInterface(for r: ASSavePasswordRequest) {
+        let d = decision(for: r)
+        let site = Fmt.host(r.serviceIdentifier.identifier)
+        show(SavePrompt(update: d != .new, site: site, user: r.credential.user,
+                        save: { [weak self] in
+                            guard let self else { return }
+                            if case .update(let id) = d { self.finishSave(r, replacing: id) } else { self.finishSave(r, replacing: nil) }
+                        },
+                        cancel: { [weak self] in self?.cancel() }))
+    }
+
+    @available(iOS 26.2, *)
+    private func decision(for r: ASSavePasswordRequest) -> SaveDecision {
+        guard let reader = try? openReader(), let list = try? reader.vaultList() else { return .new }
+        let logins = list.filter { !$0.wifi }.map { (id: $0.id, url: $0.url, username: $0.username) }
+        return SavedLogins.decide(logins: logins, service: r.serviceIdentifier.identifier, username: r.credential.user,
+                                  password: r.credential.password, passwordOf: { try? reader.vaultGet(id: $0).password })
+    }
+
+    @available(iOS 26.2, *)
+    private func finishSave(_ r: ASSavePasswordRequest, replacing id: String?) {
+        let service = r.serviceIdentifier.identifier
+        let user = r.credential.user, password = r.credential.password
+        let title = r.title ?? Fmt.host(service)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let h = try Hush.start(dataDir: HushShared.dataDir.path, deviceName: UIDevice.current.name, keychainGroup: HushShared.keychainGroup,
+                                       useFileKeystore: false, listenPort: 0, discovery: false)
+                defer { h.shutdown() }
+                var notes = "", otp = ""
+                if let id, let old = try? h.vaultGet(id: id) { notes = old.notes; otp = old.otp }
+                let newId = try h.vaultPut(id: id, title: id == nil ? title : ((try? h.vaultGet(id: id!).title) ?? title),
+                                           url: SavedLogins.url(for: service), username: user, password: password, notes: notes, otp: otp)
+                // Offer it in QuickType right away.
+                let identity = ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: Fmt.host(service), type: .domain),
+                                                            user: user, recordIdentifier: newId)
+                ASCredentialIdentityStore.shared.saveCredentialIdentities([identity]) { _, _ in }
+                DispatchQueue.main.async { self?.extensionContext.completeSavePasswordRequest(completionHandler: nil) }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.failed.rawValue))
+                }
+            }
+        }
+    }
+
+    /// Hush's suggestion for a new password field, next to the system's.
+    @available(iOS 26.2, *)
+    override func performWithoutUserInteraction(generatePasswordsRequest r: ASGeneratePasswordsRequest) {
+        let rules = r.passwordFieldPasswordRules ?? r.passwordRulesFromQuirks
+        let p = SavedLogins.generate(rules: rules)
+        extensionContext.completeGeneratePasswordRequest(results: [ASGeneratedPassword(kind: .strong, value: p)], completionHandler: nil)
+    }
+
     // MARK: helpers
 
     private func chooseCode(_ id: String) {
@@ -116,6 +192,26 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         self.view.addSubview(host.view)
         host.didMove(toParent: self)
+    }
+}
+
+private struct SavePrompt: View {
+    let update: Bool
+    let site: String
+    let user: String
+    let save: () -> Void
+    let cancel: () -> Void
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Image(systemName: "key.fill").font(.largeTitle).foregroundStyle(.tint)
+                Text(update ? String(localized: "Update the password in Hush?") : String(localized: "Save this password in Hush?")).font(.headline)
+                Text(user.isEmpty ? site : "\(user) · \(site)").foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Button(update ? String(localized: "Update password") : String(localized: "Save password"), action: save).buttonStyle(.borderedProminent)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).padding()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Not now", action: cancel) } }
+        }
     }
 }
 
