@@ -72,6 +72,11 @@ pub struct Manager {
     pause_switch: gtk::Switch,
     previews_switch: gtk::Switch,
     identity_label: gtk::Label,
+    /// Settings > Backups: the folder and the last backup (H3).
+    backup_label: gtk::Label,
+    /// Devices: shown while two devices have removed each other (H1).
+    conflict_label: gtk::Label,
+    removal_conflict: Cell<bool>,
     syncing_switch: Cell<bool>,
 }
 
@@ -208,6 +213,9 @@ impl Manager {
             pause_switch: gtk::Switch::new(),
             previews_switch: gtk::Switch::new(),
             identity_label: label(""),
+            backup_label: dim(""),
+            conflict_label: label(tr("Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.")),
+            removal_conflict: Cell::new(false),
             syncing_switch: Cell::new(false),
         });
         m.build();
@@ -319,6 +327,10 @@ impl Manager {
         self.rebuild_entries(&s);
         self.rebuild_devices(&s);
         self.identity_label.set_text(st.identity_name.as_deref().filter(|n| !n.is_empty()).unwrap_or(tr("Unnamed identity")));
+        self.removal_conflict.set(st.removal_conflict);
+        self.conflict_label.set_visible(st.removal_conflict);
+        let last = st.last_backup_ms.map(|ms| glib::DateTime::from_unix_local((ms / 1000) as i64).ok().and_then(|d| d.format("%x %X").ok()).map(|s| s.to_string()).unwrap_or_default());
+        self.backup_label.set_text(&fmt(tr("Folder: %@\nLast backup: %@"), &[&st.backup_dir.as_deref().unwrap_or(tr("Off")), &last.as_deref().unwrap_or(tr("None yet"))]));
         if self.pause_switch.is_active() != st.paused {
             self.syncing_switch.set(true);
             self.pause_switch.set_active(st.paused);
@@ -1437,6 +1449,75 @@ impl Manager {
         });
     }
 
+    /// A daily backup (opened with the recovery words) or an encrypted export (with its passphrase), told apart by
+    /// how the file starts (H3).
+    fn restore_from_backup(self: &Rc<Self>) {
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let dlg = gtk::FileDialog::builder().title(tr("Restore from a backup")).build();
+            let Ok(f) = dlg.open_future(Some(&this.window)).await else { return };
+            let Some(path) = f.path() else { return };
+            let Ok(data) = std::fs::read(&path) else { return this.fail(tr("Could not read the file.")) };
+            if !data.starts_with(b"HUSHBK01") {
+                let Some(pass) = this.ask_passphrase(tr("Passphrase of the backup"), false).await else { return };
+                return this.run(move |c| c.import_encrypted(&data, &pass), |this, r| match r {
+                    Ok(n) => this.say(&plural("Imported %lld logins", n)),
+                    Err(e) => this.fail(&fmt(tr("%@\n\nCheck the passphrase."), &[&e])),
+                });
+            }
+            let Some(words) = this.ask_words(tr("A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are.")).await else { return };
+            this.run(move |c| c.restore_backup(&words, &data), |this, r| match r {
+                Ok(n) => this.say(&plural("Restored %lld logins", n)),
+                Err(e) => this.fail(&e),
+            });
+        });
+    }
+
+    /// A small modal asking for the 24 recovery words (shown, so they can be checked; no spell check, no learning).
+    async fn ask_words(self: &Rc<Self>, detail: &str) -> Option<String> {
+        let win = gtk::Window::builder().title(tr("Recovery words")).transient_for(&self.window).modal(true).default_width(460).build();
+        let b = page(10);
+        b.append(&label(detail));
+        let e = gtk::Entry::new();
+        e.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::NO_EMOJI | gtk::InputHints::PRIVATE);
+        e.set_placeholder_text(Some(tr("Your 24 recovery words")));
+        e.set_widget_name("words-entry");
+        b.append(&e);
+        let row = hbox(8);
+        row.set_halign(gtk::Align::End);
+        let cancel = gtk::Button::with_label(tr("Cancel"));
+        let ok = gtk::Button::with_label("OK");
+        ok.add_css_class("suggested-action");
+        ok.set_sensitive(false);
+        ok.set_widget_name("words-ok");
+        row.append(&cancel);
+        row.append(&ok);
+        b.append(&row);
+        win.set_child(Some(&b));
+        let o = ok.clone();
+        e.connect_changed(move |e| o.set_sensitive(e.text().split_whitespace().count() == 24));
+        let (tx, rx) = async_channel::bounded::<Option<String>>(1);
+        let t = tx.clone();
+        cancel.connect_clicked(move |_| {
+            let _ = t.try_send(None);
+        });
+        let (t, w) = (tx.clone(), e.clone());
+        ok.connect_clicked(move |_| {
+            let words = w.text().split_whitespace().collect::<Vec<_>>().join(" ");
+            w.set_text("");
+            let _ = t.try_send(Some(words));
+        });
+        let t = tx.clone();
+        win.connect_close_request(move |_| {
+            let _ = t.try_send(None);
+            glib::Propagation::Proceed
+        });
+        win.present();
+        let r = rx.recv().await.ok().flatten();
+        win.close();
+        r
+    }
+
     fn import_encrypted(self: &Rc<Self>) {
         let this = self.clone();
         glib::spawn_future_local(async move {
@@ -1564,6 +1645,10 @@ impl Manager {
 
     fn build_devices(self: &Rc<Self>) -> gtk::Widget {
         let b = page(12);
+        self.conflict_label.add_css_class("error");
+        self.conflict_label.set_visible(false);
+        self.conflict_label.set_widget_name("removal-conflict");
+        b.append(&self.conflict_label);
         b.append(&self.pending_box);
         b.append(&heading(tr("Your devices"), "heading"));
         b.append(&self.devices_box);
@@ -1633,10 +1718,20 @@ impl Manager {
                             .build();
                         if dlg.choose_future(Some(&this.window)).await == Ok(1) {
                             let key = d.key.clone();
-                            this.run(move |c| c.device_remove(&key), move |this, r| match r {
-                                Ok(()) => this.say(&fmt(tr("%@ removed"), &[&d.name])),
-                                Err(e) => this.fail(&e),
-                            });
+                            // Two devices removed each other: only a removal the recovery words sign settles it (H1).
+                            let phrase = if this.removal_conflict.get() {
+                                let Some(p) = this.ask_words(tr("Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.")).await else { return };
+                                Some(p)
+                            } else {
+                                None
+                            };
+                            this.run(
+                                move |c| match &phrase { Some(p) => c.device_remove_with_phrase(&key, p), None => c.device_remove(&key) },
+                                move |this, r| match r {
+                                    Ok(()) => this.say(&fmt(tr("%@ removed"), &[&d.name])),
+                                    Err(e) => this.fail(&e),
+                                },
+                            );
                         }
                     });
                 });
@@ -1743,6 +1838,31 @@ impl Manager {
         });
         login.append(&sw);
         b.append(&framed("", &login));
+
+        // Backups: hushd writes one a day that only the recovery words open (H3).
+        let bk = vbox(6);
+        bk.append(&heading(tr("Backups"), "heading"));
+        self.backup_label.set_widget_name("backup-shown");
+        bk.append(&self.backup_label);
+        let bk_row = hbox(8);
+        let now = gtk::Button::with_label(tr("Back up now"));
+        now.set_widget_name("backup-now");
+        let restore = gtk::Button::with_label(tr("Restore from a backup…"));
+        restore.set_widget_name("backup-restore");
+        bk_row.append(&now);
+        bk_row.append(&restore);
+        bk.append(&bk_row);
+        bk.append(&dim(tr("Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it.")));
+        b.append(&framed("", &bk));
+        let this = self.clone();
+        now.connect_clicked(move |_| {
+            this.run(|c| c.backup_now(), |this, r| match r {
+                Ok(p) => this.say(&fmt(tr("Backed up to %@"), &[&p])),
+                Err(e) => this.fail(&e),
+            });
+        });
+        let this = self.clone();
+        restore.connect_clicked(move |_| this.restore_from_backup());
 
         let sc = vbox(4);
         sc.append(&heading(tr("Shortcuts"), "heading"));

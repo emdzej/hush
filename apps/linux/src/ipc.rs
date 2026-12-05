@@ -50,6 +50,14 @@ pub struct Status {
     /// The name of the identity (shown to devices that join it).
     #[serde(default)]
     pub identity_name: Option<String>,
+    /// Two devices removed each other; a removal signed with the recovery phrase settles it.
+    #[serde(default)]
+    pub removal_conflict: bool,
+    /// Where hushd writes its daily backups, and when it last did.
+    #[serde(default)]
+    pub backup_dir: Option<String>,
+    #[serde(default)]
+    pub last_backup_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -315,6 +323,19 @@ impl Client {
     }
     pub fn device_remove(&self, key: &str) -> Result<(), String> {
         self.call(json!({"cmd": "device_remove", "target": key})).map(|_| ())
+    }
+    /// A removal the recovery phrase signs: settles two devices that removed each other (H1).
+    pub fn device_remove_with_phrase(&self, key: &str, phrase: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "device_remove", "target": key, "phrase": phrase})).map(|_| ())
+    }
+    /// Write a backup into the backup folder now; returns where it went.
+    pub fn backup_now(&self) -> Result<String, String> {
+        Ok(self.call(json!({"cmd": "backup_now", "path": null}))?["path"].as_str().unwrap_or_default().to_owned())
+    }
+    /// Bring back the passwords in a daily backup, opened with the recovery phrase. Returns how many came back.
+    pub fn restore_backup(&self, phrase: &str, data: &[u8]) -> Result<u64, String> {
+        let d = base64::engine::general_purpose::STANDARD.encode(data);
+        Ok(self.call(json!({"cmd": "restore_backup", "phrase": phrase, "data": d}))?["restored"].as_u64().unwrap_or(0))
     }
     pub fn discovered(&self) -> Result<Vec<Discovered>, String> {
         self.typed(json!({"cmd": "discovered"}))

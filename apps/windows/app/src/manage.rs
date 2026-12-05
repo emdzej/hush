@@ -381,6 +381,9 @@ impl Manage {
                     }
                 }
                 self.win.set_identity_name(s(st.identity_name.as_deref().unwrap_or("")));
+                self.win.set_removal_conflict(st.removal_conflict);
+                self.win.set_backup_dir(s(st.backup_dir.as_deref().unwrap_or(tr("Off"))));
+                self.win.set_backup_last(s(&st.last_backup_ms.map(logic::date_ymd).unwrap_or_else(|| tr("None yet").to_owned())));
                 self.status = Some(st);
             }
             None => {}
@@ -1131,6 +1134,10 @@ impl Manage {
     fn confirm_remove(&mut self, key: String, name: String) {
         self.win.set_confirm_title(s(&format!("Remove {name}?")));
         self.win.set_confirm_text(s(&logic::removal_text(&name)));
+        // Two devices removed each other: only a removal the recovery words sign settles it (H1).
+        let conflict = self.status.as_ref().map(|st| st.removal_conflict).unwrap_or(false);
+        self.win.set_confirm_needs_phrase(conflict);
+        self.win.set_confirm_phrase(s(""));
         self.win.set_confirm_button(s("Remove device"));
         self.confirm = Some(Confirm::RemoveDevice { key, name });
         self.win.set_sheet(2);
@@ -1165,6 +1172,23 @@ impl Manage {
                 });
             }
             Confirm::RemoveDevice { key, name } => {
+                let phrase = self.win.get_confirm_phrase().split_whitespace().collect::<Vec<_>>().join(" ");
+                if self.win.get_confirm_needs_phrase() {
+                    if phrase.split(' ').count() != 24 {
+                        self.confirm = Some(Confirm::RemoveDevice { key, name });
+                        return self.win.set_sheet_error(s(tr("Type all 24 recovery words.")));
+                    }
+                    self.win.set_confirm_phrase(s(""));
+                    self.spawn(async move { client.remove_device_with_phrase(&key, &phrase).await.map_err(|e| e.to_string()) }, move |m, r| {
+                        m.close_sheet();
+                        match r {
+                            Ok(()) => m.info(trf!("{name} was removed.", name = name)),
+                            Err(e) => m.error(e),
+                        }
+                        m.poll();
+                    });
+                    return;
+                }
                 self.spawn(async move { client.remove_device(&key).await.map_err(|e| e.to_string()) }, move |m, r| {
                     m.close_sheet();
                     match r {
@@ -1178,6 +1202,8 @@ impl Manage {
     }
 
     fn close_sheet(&mut self) {
+        self.win.set_confirm_needs_phrase(false);
+        self.win.set_confirm_phrase(s(""));
         self.win.set_sheet(0);
         self.confirm = None;
         self.editing = None;
@@ -1254,9 +1280,21 @@ impl Manage {
         );
     }
 
+    /// Write a backup now, into the backup folder (H3).
+    fn backup_now(&mut self) {
+        let client = self.client.clone();
+        self.spawn(async move { client.backup_now(None).await.map_err(|e| e.to_string()) }, |m, r| match r {
+            Ok(path) => {
+                m.info(trf!("Backed up to {path}.", path = path));
+                m.poll();
+            }
+            Err(e) => m.error(e),
+        });
+    }
+
     fn import_backup(&mut self) {
         let owner = self.hwnd();
-        if let Some(p) = dialogs::open_file(owner, tr("Import a Hush backup"), &[(tr("Hush backups"), "*.hush")]) {
+        if let Some(p) = dialogs::open_file(owner, tr("Import a Hush backup"), &[(tr("Hush backups"), "*.hush;*.hushbackup")]) {
             self.open_backup_sheet(p);
         }
     }
@@ -1264,6 +1302,12 @@ impl Manage {
     pub fn open_backup_sheet(&mut self, path: std::path::PathBuf) {
         self.close_sheet();
         self.win.set_backup_file(s(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        // A daily backup (opened with the recovery words) or an export (with its passphrase), told apart by its start.
+        let daily = std::fs::File::open(&path).ok().and_then(|mut f| {
+            let mut head = [0u8; 8];
+            std::io::Read::read_exact(&mut f, &mut head).ok().map(|_| &head == b"HUSHBK01")
+        });
+        self.win.set_backup_is_phrase(daily.unwrap_or(false));
         self.backup_to_import = Some(path);
         self.win.set_sheet(4);
     }
@@ -1275,6 +1319,27 @@ impl Manage {
             return self.win.set_sheet_error(s("Enter the backup's passphrase."));
         }
         let client = self.client.clone();
+        if self.win.get_backup_is_phrase() {
+            let phrase = pass.split_whitespace().collect::<Vec<_>>().join(" ");
+            if phrase.split(' ').count() != 24 {
+                return self.win.set_sheet_error(s(tr("Type all 24 recovery words.")));
+            }
+            self.win.set_backup_pass(s(""));
+            return self.spawn(
+                async move {
+                    let bytes = tokio::fs::read(&path).await.map_err(|e| e.to_string())?;
+                    client.restore_backup(&phrase, &bytes).await.map_err(|e| e.to_string())
+                },
+                |m, r| match r {
+                    Ok(n) => {
+                        m.close_sheet();
+                        m.info(trf!("Restored {n} logins from the backup.", n = n));
+                        m.poll();
+                    }
+                    Err(e) => m.win.set_sheet_error(s(&e)),
+                },
+            );
+        }
         self.spawn(
             async move {
                 let bytes = tokio::fs::read(&path).await.map_err(|e| e.to_string())?;
@@ -1425,6 +1490,8 @@ impl Manage {
         w.on_import_csv(|| on_ui(|m| m.import_csv()));
         w.on_export_backup(|| on_ui(|m| m.export_backup()));
         w.on_import_backup(|| on_ui(|m| m.import_backup()));
+        w.on_restore_backup(|| on_ui(|m| m.import_backup()));
+        w.on_backup_now(|| on_ui(|m| m.backup_now()));
         w.on_detail_reveal(|| on_ui(|m| m.detail_reveal()));
         w.on_detail_show_qr(|| on_ui(|m| m.show_wifi_qr()));
         w.on_detail_copy_pass(|| on_ui(|m| m.detail_copy_pass()));
