@@ -71,6 +71,15 @@ adb shell am instrument -w -e class app.hush.WifiTest app.hush.test/androidx.tes
 cat "$OUT/instrument-wifi.txt"
 grep -q "OK (2 tests)" "$OUT/instrument-wifi.txt" || WF=failed
 
+# Saving typed logins: the service's save path against the real engine (required), then the system's Save sheet (reported).
+SV=ok; SS=ok
+adb shell am instrument -w -e class app.hush.SaveLoginTest#engineSavesNewChangedAndSame app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-save.txt" 2>&1 || true
+cat "$OUT/instrument-save.txt"
+grep -q "OK (1 test)" "$OUT/instrument-save.txt" || SV=failed
+adb shell am instrument -w -e class app.hush.SaveLoginTest#systemSheetOffersToSave app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-save-sheet.txt" 2>&1 || true
+cat "$OUT/instrument-save-sheet.txt"
+grep -q "OK (1 test)" "$OUT/instrument-save-sheet.txt" || SS=failed
+
 # Autofill. The picker (what the service points at) must work; the system dropdown is reported separately.
 AF=ok; DD=ok
 adb shell am instrument -w -e class app.hush.AutofillTest#pickerAnswersAFillRequest app.hush.test/androidx.test.runner.AndroidJUnitRunner >"$OUT/instrument-autofill.txt" 2>&1 || true
@@ -92,7 +101,13 @@ grep -Eq '[0-9]{3} ?[0-9]{3}' "$OUT/host-code.txt" || { echo "host could not com
 "$HUSH" vault get "Phone Net" | tee "$OUT/host-wifi.txt"
 grep -q "Wi-Fi:    Phone Net" "$OUT/host-wifi.txt" && grep -q "password: phone-wifi-pass" "$OUT/host-wifi.txt" || { echo "the phone-made Wi-Fi network did not sync to host"; exit 1; }
 "$HUSH" wifi qr "Phone Net" | grep -q "Phone Net  (WPA)" || { echo "host cannot make the QR code for the phone-made network"; exit 1; }
-echo "E2E OK (autofill picker: $AF, autofill system dropdown: $DD, polish: $PL, wifi codes: $WF)"
+# The logins the phone saved reached the host: a new one, the changed password, and an app saved by its package.
+"$HUSH" vault list | tee "$OUT/host-saved.txt"
+grep -q "saves.example.org" "$OUT/host-saved.txt" || { echo "the login saved on the phone did not sync to host"; exit 1; }
+"$HUSH" vault get "saver@example.org" -p 2>&1 | tee "$OUT/host-saved-pass.txt" | grep -q "saved-pass-2" || { echo "the changed password did not reach the host"; exit 1; }
+grep -q "Example Shop" "$OUT/host-saved.txt" || { echo "the app login saved by package did not sync to host"; exit 1; }
+echo "E2E OK (autofill picker: $AF, autofill system dropdown: $DD, polish: $PL, wifi codes: $WF, save to Hush: $SV, system save sheet: $SS)"
 [ "$AF" = ok ] || { echo "AUTOFILL TEST FAILED"; exit 1; }
 [ "$PL" = ok ] || { echo "POLISH TEST FAILED"; exit 1; }
 [ "$WF" = ok ] || { echo "WIFI TEST FAILED"; exit 1; }
+[ "$SV" = ok ] || { echo "SAVE LOGIN TEST FAILED"; exit 1; }

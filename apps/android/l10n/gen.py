@@ -63,6 +63,11 @@ S = [
  ("set_about", "About", None), ("set_privacy", "Nothing leaves your devices. No telemetry.", "Nic nie opuszcza Twoich urządzeń. Bez telemetrii."),
  ("pw_empty", "No passwords yet. Add one, or import an Apple Passwords export from Settings.",
   "Nie ma jeszcze haseł. Dodaj hasło albo zaimportuj eksport z Haseł Apple w Ustawieniach."),
+ # saving typed passwords
+ ("af_save", "Save to Hush", "Zapisz w Hush"), ("af_saved", "Saved to Hush", "Zapisano w Hush"),
+ ("af_updated", "Password updated in Hush", "Zaktualizowano hasło w Hush"),
+ ("af_save_failed", "Could not save to Hush", "Nie udało się zapisać w Hush"),
+ ("set_license", "Free software under the GNU GPL, version 3 or later.", "Wolne oprogramowanie na licencji GNU GPL w wersji 3 lub nowszej."),
  # bluetooth
  ("ble_switch", "Sync over Bluetooth", "Synchronizacja przez Bluetooth"),
  ("ble_note", "Lets your Mac or PC reach this phone over Bluetooth when you share no network. Only while Hush is open.",

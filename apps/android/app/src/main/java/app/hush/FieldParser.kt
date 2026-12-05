@@ -1,17 +1,24 @@
 package app.hush
 
 import android.app.assist.AssistStructure
+import android.os.Build
 import android.text.InputType
 import android.view.View
 import android.view.autofill.AutofillId
 
 /** What an Autofill request asks for: the username and password fields, and where the form lives. */
-data class ParsedForm(val username: AutofillId?, val password: AutofillId?, val webDomain: String?, val packageName: String?, val otp: AutofillId? = null) {
+data class ParsedForm(
+    val username: AutofillId?, val password: AutofillId?, val webDomain: String?, val packageName: String?, val otp: AutofillId? = null,
+    /** What the user typed (a save request carries it; a fill request does not). */
+    val usernameValue: String? = null, val passwordValue: String? = null,
+    /** The activity class the form lives in. */
+    val activity: String? = null,
+) {
     val hasCredentials get() = password != null || username != null || otp != null
 }
 
 object FieldParser {
-    private class Field(val id: AutofillId, val isPassword: Boolean, val isUser: Boolean, val isOtp: Boolean = false)
+    private class Field(val id: AutofillId, val isPassword: Boolean, val isUser: Boolean, val isOtp: Boolean = false, val value: String? = null)
     private val otpHints = setOf("smsOTPCode", "2faAppOTPCode", "emailOTPCode", "oneTimeCode", "android.hint.smsOtpCode")
 
     fun parse(structure: AssistStructure): ParsedForm {
@@ -21,7 +28,9 @@ object FieldParser {
         fun walk(n: AssistStructure.ViewNode) {
             if (domain == null) domain = n.webDomain?.takeIf { it.isNotBlank() }
             val id = n.autofillId
-            if (id != null && n.autofillType == View.AUTOFILL_TYPE_TEXT) {
+            // A field the app marked "not important for autofill" is left alone: nothing is offered or saved for it.
+            val excluded = Build.VERSION.SDK_INT >= 28 && n.importantForAutofill == View.IMPORTANT_FOR_AUTOFILL_NO
+            if (id != null && !excluded && n.autofillType == View.AUTOFILL_TYPE_TEXT) {
                 val hints = n.autofillHints?.toList().orEmpty()
                 val v = n.inputType and InputType.TYPE_MASK_VARIATION
                 val cls = n.inputType and InputType.TYPE_MASK_CLASS
@@ -31,7 +40,8 @@ object FieldParser {
                 val isUser = View.AUTOFILL_HINT_USERNAME in hints || View.AUTOFILL_HINT_EMAIL_ADDRESS in hints ||
                     n.htmlInfo?.attributes?.any { it.first == "autocomplete" && it.second.contains("username") } == true
                 val isOtp = hints.any { it in otpHints }
-                if (isPw || isUser || isOtp || cls == InputType.TYPE_CLASS_TEXT) fields += Field(id, isPw, isUser, isOtp)
+                val typed = n.autofillValue?.takeIf { it.isText }?.textValue?.toString()
+                if (isPw || isUser || isOtp || cls == InputType.TYPE_CLASS_TEXT) fields += Field(id, isPw, isUser, isOtp, typed)
             }
             for (i in 0 until n.childCount) walk(n.getChildAt(i))
         }
@@ -45,6 +55,6 @@ object FieldParser {
         // The username is a hinted field, else the text field just before the password field.
         val user = fields.firstOrNull { it.isUser && !it.isPassword && !it.isOtp }
             ?: pw?.let { p -> fields.takeWhile { it !== p }.lastOrNull { !it.isPassword && !it.isOtp } }
-        return ParsedForm(user?.id, pw?.id, domain, structure.activityComponent?.packageName ?: pkg, otp?.id)
+        return ParsedForm(user?.id, pw?.id, domain, structure.activityComponent?.packageName ?: pkg, otp?.id, user?.value, pw?.value, structure.activityComponent?.className)
     }
 }
