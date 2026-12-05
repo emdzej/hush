@@ -76,7 +76,7 @@ impl Client {
 
     /// Fetch a login with its password. Call only at the moment the user chooses it.
     pub async fn credential(&self, id: &str) -> Result<Credential, Error> {
-        decode(self.raw(IpcReq::VaultGet { query: id.to_owned() }).await?)
+        decode(self.raw_unlocking(IpcReq::VaultGet { query: id.to_owned() }, "show a password").await?)
     }
 
     pub async fn clip_content(&self, id: &str) -> Result<ClipContent, Error> {
@@ -176,13 +176,13 @@ impl Client {
 
     /// A login's current one-time code.
     pub async fn vault_code(&self, query: &str) -> Result<crate::models::OtpCode, Error> {
-        let v = self.raw(IpcReq::VaultCode { query: query.to_owned() }).await?;
+        let v = self.raw_unlocking(IpcReq::VaultCode { query: query.to_owned() }, "show a one-time code").await?;
         serde_json::from_value(v).map_err(|e| Error::msg(e.to_string()))
     }
 
     /// A Wi-Fi entry's network, password and join QR code.
     pub async fn vault_wifi(&self, query: &str) -> Result<crate::models::WifiShare, Error> {
-        let v = self.raw(IpcReq::VaultWifi { query: query.to_owned() }).await?;
+        let v = self.raw_unlocking(IpcReq::VaultWifi { query: query.to_owned() }, "share a Wi-Fi password").await?;
         let s = |k: &str| v[k].as_str().unwrap_or_default().to_owned();
         Ok(crate::models::WifiShare {
             id: s("id"),
@@ -229,7 +229,7 @@ impl Client {
     }
 
     pub async fn vault_remove(&self, query: &str) -> Result<(), Error> {
-        self.raw(IpcReq::VaultRm { query: query.to_owned() }).await.map(drop)
+        self.raw_unlocking(IpcReq::VaultRm { query: query.to_owned() }, "delete a password").await.map(drop)
     }
 
     /// Import an Apple Passwords (or compatible) CSV. Returns how many entries were added.

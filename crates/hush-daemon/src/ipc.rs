@@ -281,7 +281,7 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
 }
 
 /// Serve one client: one JSON request per line in, one JSON reply per line out.
-async fn serve_stream<S>(d: Daemon, stream: S)
+async fn serve_stream<S>(d: Daemon, stream: S, peer: Option<u32>)
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
 {
@@ -290,7 +290,10 @@ where
     let mut lines = BufReader::new(r).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         let resp = match serde_json::from_str::<IpcReq>(&line) {
-            Ok(req) => match handle(&d, req).await {
+            Ok(req) => match {
+                crate::presence::set_requester(peer);
+                handle(&d, req).await
+            } {
                 Ok(data) => IpcResp { ok: true, data, error: None },
                 Err(e) => IpcResp { ok: false, data: Value::Null, error: Some(e.to_string()) },
             },
@@ -337,7 +340,8 @@ pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
     };
     loop {
         let (stream, _) = listener.accept().await?;
-        tokio::spawn(serve_stream(d.clone(), stream));
+        let peer = stream.peer_cred().ok().and_then(|c| c.pid()).and_then(|p| u32::try_from(p).ok());
+        tokio::spawn(serve_stream(d.clone(), stream, peer));
     }
 }
 
@@ -359,7 +363,7 @@ pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
         server.connect().await?;
         let connected = server;
         server = create(&mut sec, &name, false)?;
-        tokio::spawn(serve_stream(d.clone(), connected));
+        tokio::spawn(serve_stream(d.clone(), connected, None));
     }
 }
 

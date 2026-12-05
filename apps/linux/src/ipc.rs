@@ -222,9 +222,28 @@ impl Client {
         &self.sock
     }
 
+    /// Send a request. If hushd is locked, ask it to unlock (it asks the person to confirm, through polkit) and send
+    /// it once more. hushd may also ask before approving, removing or exporting, so replies can take a while.
     pub fn call(&self, req: Value) -> Result<Value, String> {
+        match self.call_once(&req) {
+            Err(e) if e.starts_with("locked:") => {
+                let reason = match req["cmd"].as_str().unwrap_or("") {
+                    "vault_code" => "show a one-time code",
+                    "vault_wifi" => "share a Wi-Fi password",
+                    "vault_rm" => "delete a password",
+                    _ => "show a password",
+                };
+                self.call_once(&json!({"cmd": "unlock", "reason": reason}))?;
+                self.call_once(&req)
+            }
+            r => r,
+        }
+    }
+
+    /// One request, no unlocking: a locked hushd answers "locked: …".
+    pub fn call_once(&self, req: &Value) -> Result<Value, String> {
         let mut s = UnixStream::connect(&self.sock).map_err(|e| format!("cannot reach hushd at {}: {e}", self.sock.display()))?;
-        s.set_read_timeout(Some(Duration::from_secs(60))).ok();
+        s.set_read_timeout(Some(Duration::from_secs(150))).ok();
         let mut line = req.to_string();
         line.push('\n');
         s.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
@@ -346,6 +365,10 @@ impl Client {
     /// The password is requested only when the user chooses an entry, never to build the list.
     pub fn vault_code(&self, id: &str) -> Result<OtpCode, String> {
         self.typed(json!({"cmd": "vault_code", "query": id}))
+    }
+    /// The code for a display that refreshes by itself: never asks to unlock (a locked hushd just shows nothing).
+    pub fn vault_code_quiet(&self, id: &str) -> Result<OtpCode, String> {
+        serde_json::from_value(self.call_once(&json!({"cmd": "vault_code", "query": id}))?).map_err(|e| format!("unexpected reply: {e}"))
     }
     pub fn vault_wifi(&self, id: &str) -> Result<WifiShare, String> {
         let v = self.call(json!({"cmd": "vault_wifi", "query": id}))?;

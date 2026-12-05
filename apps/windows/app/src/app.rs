@@ -543,10 +543,11 @@ pub fn paste_clip_blocking(content: &ClipContent) -> Result<(), String> {
 }
 
 /// Whether the window the picker opened over (`front`, its top-level handle) is the foreground window again. The
-/// picker waits up to about half a second for it after hiding; nothing is typed into any other window (M17).
+/// picker waits up to about a second and a half for it after hiding (longer after a Windows Hello prompt); nothing
+/// is typed into any other window (M17).
 fn back_in_front(front: usize) -> bool {
     std::thread::sleep(Duration::from_millis(120));
-    for _ in 0..12 {
+    for _ in 0..50 {
         if still_in_front(front) {
             return true;
         }

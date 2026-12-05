@@ -105,10 +105,15 @@ async fn main() {
     // Bluetooth: on by default. On macOS only inside Hush.app, whose Info.plist explains the permission (macOS ends
     // a process that touches Bluetooth without one); a bare hushd needs --ble.
     let in_app_bundle = std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/Contents/MacOS/")).unwrap_or(false);
-    // Lock after 5 minutes without a sensitive request; unlocking asks for Touch ID or the login password. macOS
-    // only for now: elsewhere there is no confirmation for hushd to ask for yet, and the apps do not unlock it.
-    #[cfg(target_os = "macos")]
-    if !args.iter().any(|a| a == "--no-lock") {
+    // Lock after 5 minutes without a sensitive request; unlocking asks for Touch ID or the login password (macOS),
+    // Windows Hello (Windows) or the user's password through polkit (Linux). Where the machine has no such means
+    // (no Hello set up, the polkit action not installed), hushd says so and does not lock (H2, H6).
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    if !args.iter().any(|a| a == "--no-lock") && !hush_daemon::presence::available() {
+        eprintln!("hushd: no way to confirm it is you on this machine (Windows Hello not set up, or the polkit action not installed): passwords stay unlocked");
+    }
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    if !args.iter().any(|a| a == "--no-lock") && hush_daemon::presence::available() {
         let secs = arg(&args, "--lock-after").map(|s| s.parse::<u64>().expect("--lock-after expects seconds")).unwrap_or(300);
         cfg.lock_after = Some(std::time::Duration::from_secs(secs.max(10)));
         cfg.presence = Some(std::sync::Arc::new(hush_daemon::presence::verify));

@@ -37,6 +37,9 @@ arboard = { version = "3", default-features = false }
 # Reading the "do not record" markers other apps put on the clipboard (arboard can only set them).
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"
+# Windows Hello before hushd unlocks (`presence.rs`).
+windows = { version = "0.62", features = ["Foundation", "Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }
+windows-future = { version = "0.3", default-features = false }
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 x11rb = "0.13"

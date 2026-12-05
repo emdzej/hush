@@ -52,6 +52,7 @@ jobs:
           cp target/release/hushd target/release/hush apps/linux/target/release/hush-gtk "$d/"
           mkdir -p "$d/icons" && cp -R apps/linux/data/icons/hicolor "$d/icons/"
           cp scripts/install/linux.sh "$d/install.sh"
+          cp apps/linux/data/pl.emdzej.hush.policy "$d/"
           cp apps/linux/README.md "$d/README.md"
           tar czf "$d.tar.gz" "$d"
       - name: Install script
