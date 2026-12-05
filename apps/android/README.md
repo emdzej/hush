@@ -10,7 +10,7 @@ Strings: English is the source. `l10n/gen.py` writes `res/values/strings.xml` an
 
 ## What was verified, and what was not
 
-"Verified" means it ran in GitHub Actions on an API 34 x86_64 emulator (`google_apis`) against a real `hushd` on the runner (the emulator reaches the host at 10.0.2.2), and I read the screenshots. Latest green run: 47479338266 (branch `android`). Everything else is only compiled.
+"Verified" means it ran in GitHub Actions on an API 34 x86_64 emulator (`google_apis`) against a real `hushd` on the runner (the emulator reaches the host at 10.0.2.2), and I read the screenshots. Latest green run: 47483395933 (branch `android`). Everything else is only compiled.
 
 | Area | Status | How |
 |---|---|---|
@@ -26,6 +26,9 @@ Strings: English is the source. `l10n/gen.py` writes `res/values/strings.xml` an
 | Join: the system's "Save this network?" sheet opens with the network | Verified (up to the sheet) | screenshot `07e-wifi-join.png`; the sheet's Save is not pressed, so a real join is not verified |
 | Wi-Fi code drawn as a picture and read back with the image reader, non-ASCII name included | Verified | `WifiTest` (2 tests) |
 | Wi-Fi: paste a `WIFI:` code, read a QR from a picked image, camera scan | Not verified | the paste and picker buttons are not driven; the camera scan is not built |
+| Save typed logins: the fill response carries `SaveInfo`; the service's save path writes a new login, updates a changed password in place and ignores the same one (a site by domain, an app by `android://package`), and the host receives them | Verified | `SaveLoginTest#engineSavesNewChangedAndSame` plus `hush vault list` / `vault get` on the host in `ci-emulator.sh`; `LoginSaverTest` (the decision) |
+| The system "Save username and password to Hush?" sheet appears after a login form is submitted, and accepting it stores the login | Verified (on the emulator, a form in the debug build) | `SaveLoginTest#systemSheetOffersToSave`; screenshot `26-save-sheet.png` |
+| Save from a real browser or app (web domain, single-page apps, multi-step forms) | Not verified | only a plain form in the debug build was driven; `FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE` and the web domain path are compiled only |
 | Bluetooth LE: this phone as a GATT peripheral (advertise, presence, frames both ways), opt-in in Settings | Compiled only | the emulator has no Bluetooth LE; the frame arithmetic and the outbox are unit-tested (`BleFramesTest`); never run against a radio |
 | Copy of a one-time code, the clipboard clear | Not verified | same path as the password copy, not exercised separately |
 | QR scanning of a setup code | Not built | paste the link or key |
