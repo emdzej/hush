@@ -17,8 +17,25 @@ android {
         // The engine is built only for these ABIs (build-rust.sh).
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+    // The release key comes from the environment (the release workflow's secrets); without it the release build is
+    // unsigned and cannot be installed, and nothing debuggable is ever shipped instead (H4, M26).
+    signingConfigs {
+        System.getenv("HUSH_KEYSTORE")?.let { ks ->
+            create("release") {
+                storeFile = file(ks)
+                storePassword = System.getenv("HUSH_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HUSH_KEY_ALIAS")
+                keyPassword = System.getenv("HUSH_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

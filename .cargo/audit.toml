@@ -1,0 +1,4 @@
+# cargo audit. Each ignore says why it does not apply (see also deny.toml).
+[advisories]
+# curve25519-dalek 4: the bug is in the AVX-512 backend, compiled only on nightly Rust; Hush builds on stable.
+ignore = ["RUSTSEC-2026-0620"]

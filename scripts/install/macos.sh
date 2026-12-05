@@ -79,8 +79,12 @@ stop_running
 [ -f "$AGENT" ] && { echo "removing the CLI-only login agent: the app runs hushd now"; rm -f "$AGENT"; }
 sudo_if_needed "$APPS" rm -rf "$APPS/Hush.app"
 sudo_if_needed "$APPS" ditto "$SRC" "$APPS/Hush.app"
-# A download is quarantined; the ad-hoc signed build would then be refused. The team-signed build does not need it.
-sudo_if_needed "$APPS" xattr -dr com.apple.quarantine "$APPS/Hush.app" 2>/dev/null || true
+# A download is quarantined, and Gatekeeper then refuses the ad-hoc signed build. The quarantine is removed only
+# when Gatekeeper would refuse the app; a notarised build keeps it and is checked as usual (H4).
+if ! spctl --assess --type execute "$APPS/Hush.app" 2>/dev/null; then
+  echo "This build is not notarised: removing the download quarantine so macOS opens it." >&2
+  sudo_if_needed "$APPS" xattr -dr com.apple.quarantine "$APPS/Hush.app" 2>/dev/null || true
+fi
 link_cli "$APPS/Hush.app/Contents/MacOS"
 open -g "$APPS/Hush.app"
 cat <<M
