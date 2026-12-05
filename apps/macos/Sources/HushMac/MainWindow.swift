@@ -45,12 +45,13 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         w.setContentSize(NSSize(width: 980, height: 660))
         w.center()
         window = w
-        // While the recovery phrase is on screen, keep the window out of screenshots and screen recordings.
-        model.$recoveryPhrase
+        // While the recovery phrase or any other secret is on screen, keep the window out of screenshots and screen
+        // recordings (M18, L22).
+        model.$recoveryPhrase.combineLatest(model.$secretsOnScreen)
             .receive(on: RunLoop.main)
-            .sink { [weak self, weak w] phrase in
+            .sink { [weak self, weak w] phrase, secrets in
                 guard let self else { return }
-                w?.sharingType = (phrase != nil && !self.capturable) ? NSWindow.SharingType.none : NSWindow.SharingType.readOnly
+                w?.sharingType = ((phrase != nil || secrets > 0) && !self.capturable) ? NSWindow.SharingType.none : NSWindow.SharingType.readOnly
             }
             .store(in: &bag)
     }

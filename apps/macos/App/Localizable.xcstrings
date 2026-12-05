@@ -2889,6 +2889,16 @@
         }
       }
     },
+    "Show QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż kod QR"
+          }
+        }
+      }
+    },
     "Show every login": {
       "localizations": {
         "pl": {

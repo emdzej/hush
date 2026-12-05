@@ -44,6 +44,9 @@ final class AppModel: ObservableObject {
 
     /// The 24 words, from creating the identity until the user confirms. Never written anywhere by the app.
     @Published private(set) var recoveryPhrase: String?
+    /// How many views show a secret right now (a revealed password, a one-time code, a Wi-Fi QR). While any do, the
+    /// main window is kept out of screenshots and screen recordings (M18, L22).
+    @Published var secretsOnScreen = 0
 
     init(client: HushClient) { self.client = client }
 

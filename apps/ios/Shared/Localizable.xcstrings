@@ -1508,6 +1508,16 @@
         }
       }
     },
+    "Show QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż kod QR"
+          }
+        }
+      }
+    },
     "Skipped %lld items Hush does not store, such as passkeys or cards.": {
       "localizations": {
         "en": {

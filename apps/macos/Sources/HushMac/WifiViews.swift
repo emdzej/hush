@@ -12,6 +12,8 @@ struct WifiDetail: View {
     let network: WifiNetwork
     @ObservedObject var model: AppModel
     @State private var reveal = false
+    /// The QR encodes the password: drawn only when asked for, and for a minute (M18).
+    @State private var showQR = false
     @State private var share: WifiShare?
     @State private var joining = false
 
@@ -46,14 +48,20 @@ struct WifiDetail: View {
                             Button { Paster.copySecret(entry.password); model.show(String(localized: "Password copied; it clears in 30 seconds")) } label: { Image(systemName: "doc.on.doc") }
                                 .buttonStyle(.borderless).accessibilityLabel("Copy password").testID("wifi-copy-password")
                         }
+                        .secretOnScreen(reveal, model)
                     }
                 }
             }
             Section {
                 VStack(spacing: 10) {
-                    if let s = share {
+                    if !showQR {
+                        Button("Show QR code") { showQR = true }.testID("wifi-show-qr")
+                            .frame(height: 60)
+                    } else if let s = share {
                         QRView(size: s.qrSize, modules: s.modules).frame(width: 200, height: 200)
                             .accessibilityLabel("QR code to join \(network.ssid)").testID("wifi-qr")
+                            .secretOnScreen(true, model)
+                            .task { try? await Task.sleep(for: .seconds(60)); showQR = false }
                     } else {
                         ProgressView().frame(width: 200, height: 200)
                     }

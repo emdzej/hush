@@ -8,6 +8,8 @@ struct WifiDetailView: View {
     let detail: EntryDetail
     let wifi: WifiInfo
     @State private var reveal = false
+    /// The QR encodes the password: drawn only when asked for, and for a minute (M18).
+    @State private var showQR = false
 
     private var qr: QrCode? { try? wifiQr(wifi: wifi, password: detail.password) }
 
@@ -42,12 +44,17 @@ struct WifiDetailView: View {
         }
         if let q = qr {
             Section {
-                VStack(spacing: 10) {
-                    QRView(size: Int(q.size), modules: q.modules).frame(width: 220, height: 220)
-                        .accessibilityLabel(String(localized: "QR code to join \(wifi.ssid)"))
-                    Text("Point a phone's camera at this code to join.").font(.footnote).foregroundStyle(Brand.secondaryText)
+                if showQR {
+                    VStack(spacing: 10) {
+                        QRView(size: Int(q.size), modules: q.modules).frame(width: 220, height: 220)
+                            .accessibilityLabel(String(localized: "QR code to join \(wifi.ssid)"))
+                        Text("Point a phone's camera at this code to join.").font(.footnote).foregroundStyle(Brand.secondaryText)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+                    .task { try? await Task.sleep(for: .seconds(60)); showQR = false }
+                } else {
+                    Button { showQR = true } label: { Label("Show QR code", systemImage: "qrcode") }
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 6)
             }
         }
     }
