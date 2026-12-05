@@ -460,8 +460,6 @@ impl Daemon {
         Ok(d)
     }
 
-    /// Stop networking: close every connection and the listening socket. State on disk is untouched,
-    /// so a new `Daemon::start` on the same data directory resumes where this one left off.
     // ---- lock --------------------------------------------------------------
 
     pub fn locked(&self) -> bool {
@@ -522,6 +520,8 @@ impl Daemon {
         *self.inner.unlocked_until.lock().unwrap() = 0;
     }
 
+    /// Stop networking: close every connection and the listening socket. State on disk is untouched,
+    /// so a new `Daemon::start` on the same data directory resumes where this one left off.
     pub fn shutdown(&self) {
         self.inner.closed.store(true, std::sync::atomic::Ordering::Relaxed);
         for (_, c) in self.inner.conns.lock().unwrap().drain() {
