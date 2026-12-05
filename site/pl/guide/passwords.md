@@ -1,11 +1,49 @@
 # Hasła
 
-Długoterminowy sejf z wpisami logowania (nazwa, adres, użytkownik, hasło, notatki), zaszyfrowany i replikowany na każde urządzenie Twojej tożsamości.
+Długoterminowy sejf, zaszyfrowany i replikowany na każde urządzenie Twojej tożsamości. Mieści **dane logowania** (nazwa, adres, użytkownik, hasło, notatki i opcjonalnie konfiguracja kodów jednorazowych) oraz **sieci Wi-Fi**.
 
-- Skrót otwiera **wybór danych logowania**, filtrowany po aplikacji lub witrynie, w której jesteś.
-- Hasła są wpisywane w pole, więc nie przechodzą przez schowek (aplikacja na macOS już tak robi; zobacz [Aplikacje](/pl/guide/apps)).
-- Wklejone hasła nigdy nie trafiają do historii schowka.
+- Na komputerze skrót otwiera **wybór danych logowania**, filtrowany po aplikacji lub witrynie, w której jesteś. Hasła są wpisywane w pole, więc nigdy nie przechodzą przez schowek.
+- Na iPhonie i Androidzie Hush wypełnia dane logowania przez systemowe autouzupełnianie.
+- Hasła skopiowane celowo nie trafiają do historii schowka i znikają po 30 sekundach.
+
+## Zapisywanie podczas pisania
+
+Gdy logujesz się albo zakładasz konto z hasłem, którego Hush nie zna, Hush proponuje je zapisać, tak jak zrobiłby to systemowy menedżer haseł:
+
+- **Nowe dane logowania:** zostają zapisane, razem z witryną lub aplikacją, z której pochodzą.
+- **Zmienione hasło** do danych, które Hush już ma: hasło jest aktualizowane na miejscu; nazwa, notatki i kod jednorazowy zostają.
+- **To samo hasło:** nic się nie dzieje.
+
+| Platforma | Jak |
+|---|---|
+| **iPhone / iPad** (iOS 26.2+) | Hush jest dostawcą autouzupełniania (Ustawienia → Ogólne → Autouzupełnianie i hasła). System pyta, czy zapisać w Hush, a Hush może też zaproponować silne hasło w formularzu rejestracji. |
+| **Android** | Hush jest usługą autouzupełniania (w ustawieniach Androida, w sekcji haseł i autouzupełniania). Po wysłaniu formularza logowania Android pyta, czy zapisać nazwę użytkownika i hasło w Hush. |
+| **macOS, Windows, Linux** | Jeszcze nie. Systemy komputerowe nie pozwalają menedżerowi haseł zobaczyć, co wpisujesz w przeglądarce; do tego potrzebne jest rozszerzenie przeglądarki, którego jeszcze nie ma. Dodaj dane logowania w Hush. |
+
+## Kody jednorazowe
+
+Dane logowania mogą przechowywać konfigurację uwierzytelniania dwuskładnikowego, więc Hush pokazuje 6-cyfrowy kod obok hasła, z odliczaniem. Wklej link `otpauth://` albo klucz konfiguracji podczas edycji albo odczytaj kod QR (zrzut ekranu w schowku na Macu, aparat na iPhonie). Kody z Haseł Apple przychodzą przy imporcie. Konfiguracja synchronizuje się z danymi logowania i jest szyfrowana jak hasło; same kody są wyliczane na każdym urządzeniu.
+
+## Sieci Wi-Fi
+
+Trzymaj sieci Wi-Fi obok danych logowania: nazwę, hasło, zabezpieczenia (WPA/WPA2/WPA3, WEP albo otwarta) i to, czy sieć jest ukryta.
+
+- **Udostępnij ją kodem QR.** Każda sieć pokazuje kod; wyceluj w niego aparat telefonu, by dołączyć. To standardowy kod `WIFI:`, który czytają aparaty iPhone'a i Androida.
+- **Połącz się.** Każda aplikacja ma przycisk połączenia: aplikacje na Maca, Windows i Linuksa łączą się od razu; iPhone i Android najpierw pytają system.
+- **Dodaj je.** Odczytaj kod QR z routera (aparatem na iPhonie, ze zrzutu ekranu w schowku na Macu) albo zaimportuj sieci, które komputer już zna: **Z tego Maca…**, **Importuj zapisane sieci Wi-Fi** na Windowsie, **Importuj zapisane sieci** na Linuksie. Na Macu system pyta o Twoje hasło przy każdej sieci, którą oddaje.
+
+Sieci Wi-Fi nigdy nie są proponowane do wypełniania formularzy logowania.
+
+::: details Z wiersza poleceń
+```sh
+hush wifi add "Dom" --security wpa      # hasło jest pobierane z monitu
+hush wifi list
+hush wifi qr "Dom"                      # rysuje kod w terminalu
+hush wifi join "Dom"
+hush wifi import                        # sieci, które zna ten komputer (na macOS: hush wifi import "Dom")
+```
+:::
 
 ## Import i eksport
 
-Import zaczyna od eksportu CSV z aplikacji Hasła Apple; po imporcie warto usunąć plik z jawnym tekstem. Szyfrowany eksport jest dostępny od początku.
+Importuj z Haseł Apple: na iOS 26+ i macOS przez **Eksportuj dane do innej aplikacji** (bez pliku na dysku) albo z eksportu CSV, który potem warto usunąć. **Eksportuj zaszyfrowaną kopię…** zapisuje plik zaszyfrowany hasłem; razem z 24 słowami odzyskiwania pozwala wrócić, jeśli stracisz wszystkie urządzenia.

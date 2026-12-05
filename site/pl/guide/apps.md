@@ -48,6 +48,8 @@ Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i 
 
 **Podpisane i zainstalowane, jeszcze niewypróbowane:** **dostawca AutoFill**, dzięki któremu pola haseł w Safari i innych aplikacjach proponują dane z Hush (najpierw Touch ID lub hasło), **rozszerzenie udostępniania** (Udostępnij → Hush wysyła od razu) oraz Hush jako cel funkcji **Eksportuj dane do innej aplikacji** w Hasłach Apple. macOS rejestruje oba rozszerzenia; AutoFill włączysz w Ustawieniach systemowych > Ogólne > Autouzupełnianie i hasła.
 
+**Wi-Fi i Bluetooth.** Sieci Wi-Fi mają własną stronę w oknie: kod QR, **Połącz na tym Macu** i **Z tego Maca…**, by dodać sieć, którą Mac zna (macOS najpierw pyta o Twoje hasło). `hushd` aplikacji szuka Twojego telefonu przez Bluetooth, gdy nie mają wspólnej sieci; macOS za pierwszym razem pyta o dostęp do Bluetooth. Zapisywanie haseł wpisanych w Safari nie jest jeszcze możliwe na macOS: Apple daje to menedżerom haseł tylko na iOS.
+
 ## iOS i iPadOS
 
 Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze schowkiem, dostawca AutoFill dla haseł i rozszerzenie udostępniania. iOS nie ma globalnych skrótów i nie pozwala aplikacjom obserwować schowka w tle, więc na iOS wysyłasz przyciskiem albo arkuszem udostępniania, a wklejasz klawiaturą Hush.
@@ -72,6 +74,10 @@ Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze s
 
 **Czego nie sprawdzono:** paska podpowiedzi nad klawiaturą (symulator nie rejestruje danych logowania Hush), **rozszerzenia udostępniania** i **importu z Haseł Apple** (*Eksportuj dane do innej aplikacji*, iOS 26+): oba są zbudowane, mają testy jednostkowe i są zainstalowane na telefonie, ale jeszcze tam niewypróbowane. Sama aplikacja działa na prawdziwym iPhonie i znajduje Maca w sieci; nie uruchamiano jej na iPadzie.
 
+**Zapisywanie i proponowanie haseł** (iOS 26.2+): gdy Hush jest dostawcą autouzupełniania, iOS proponuje zapisanie danych logowania wpisanych w witrynie lub aplikacji, a Hush może zaproponować silne hasło w formularzu rejestracji. Decyzja jest taka sama jak na Androidzie (nowe, zmienione albo to samo hasło). Ma testy jednostkowe; jeszcze niewypróbowane w Safari na telefonie.
+
+**Wi-Fi i Bluetooth.** Sieć Wi-Fi pokazuje kod QR i przycisk **Połącz z tą siecią** (iOS najpierw pyta); dodaj sieć, skanując aparatem kod z routera. Gdy Hush jest otwarty, Mac lub PC może połączyć się z iPhone'em przez Bluetooth, jeśli nie mają wspólnej sieci. Żadnego z tych dwóch nie wypróbowano jeszcze na prawdziwym telefonie.
+
 ## Linux
 
 Aplikacja GTK4 z ikoną w zasobniku, globalnymi skrótami i tymi samymi dwoma oknami wyboru: schowka i danych logowania. Hasła są wpisywane w pole i nigdy nie przechodzą przez schowek.
@@ -84,6 +90,8 @@ Aplikacja GTK4 z ikoną w zasobniku, globalnymi skrótami i tymi samymi dwoma ok
 </div>
 
 **Co sprawdzono** automatycznie w GitHub Actions (Ubuntu, X11 z menedżerem okien): globalny skrót otwiera okno wyboru, Enter wpisuje hasło w aktywne pole, a fokus do niego wraca, Tab wpisuje nazwę użytkownika, Tab i hasło w dwóch polach, cyfra w wyborze schowka wkleja przez Ctrl+V, schowek nigdy nie zawierał hasła, a okno pojawia się w żądanym miejscu. Magazyn kluczy Secret Service przechodzi testy z portfelem KDE.
+
+**Wi-Fi.** **Dodaj > Sieć Wi-Fi**, kod QR i **Dołącz** (przez NetworkManagera) oraz **Więcej > Importuj zapisane sieci**. `hushd` szuka Twojego telefonu przez Bluetooth (BlueZ), gdy nie mają wspólnej sieci. Prawdziwego połączenia i importu nie sprawdzono: maszyny CI nie mają Wi-Fi.
 
 **Czego nie sprawdzono:** wpisywanie i skróty przez portale Wayland kompilują się, ale nigdy nie działały, bo wymagają prawdziwej sesji i Twojej zgody w oknie dialogowym. W Waylandzie kompozytor nie ujawnia pozycji kursora, więc okno otwiera się na środku u góry ekranu. GNOME i KeePassXC nie były testowane, ikona w zasobniku nie została sprawdzona na ekranie, a okno wyboru zabiera fokus i go oddaje, zamiast być bez aktywacji jak na macOS.
 
@@ -104,8 +112,20 @@ Aplikacja w Ruście i Slint z ikoną w zasobniku, globalnymi skrótami (Ctrl+Alt
 
 **Co sprawdzono** na prawdziwej maszynie z Windowsem w GitHub Actions (Windows Server 2025, z Notatnikiem jako celem): wszystkie trzy skróty się rejestrują, okno otwiera się dokładnie pod kursorem i nigdy nie zabiera fokusu, wybór elementu wkleja go i przywraca Twój schowek, Enter wpisuje hasło bez dotykania schowka, Tab wpisuje nazwę użytkownika, Tab i hasło, skopiowane hasło jest oznaczone do pominięcia w historii schowka i czyszczone po czasie, a elementy tekstowe, obrazy i pliki wychodzą w poprawnych formatach. Przechodzi 56 sprawdzeń. Ten sam test znalazł przy okazji prawdziwy błąd: skopiowane hasła nie były czyszczone, co już naprawiono.
 
+**Wi-Fi.** Strona Hasła ma **Dodaj sieć Wi-Fi** (z kodem QR i połączeniem) oraz **Importuj zapisane sieci Wi-Fi**, które czyta sieci znane Windowsowi. `hushd` szuka Twojego telefonu przez Bluetooth, gdy nie mają wspólnej sieci.
+
 **Czego nie sprawdzono:** przeglądarek, aplikacji Electron, terminali i okien z podwyższonymi uprawnieniami jako celów; skalowania ekranu innego niż 100% i wielu monitorów; układów z AltGr i edytorów metod wprowadzania; klikania w menu zasobnika; wklejenia obrazu lub pliku do prawdziwej aplikacji; Windows 10 i ARM; podpisywania kodu.
 
 ## Android
 
-Aplikacja na Androida nie została rozpoczęta.
+Aplikacja w Kotlinie i Jetpack Compose (Material 3, w kolorach Twojej tapety) na tym samym silniku, z tymi samymi czterema kartami co na iPhonie, **usługą autouzupełniania** i **klawiaturą ze schowkiem**. Android pozwala aplikacji czytać schowek tylko wtedy, gdy jest na wierzchu, więc element wysyłasz przyciskiem wysyłania w Schowku; nie ma przechwytywania w tle.
+
+<div class="shots phones">
+<figure><img src="/screens/pl/android-clips.png" alt="Schowek na Androidzie" /><figcaption>Elementy z innych urządzeń; obraz jest pobierany, gdy go otworzysz.</figcaption></figure>
+<figure><img src="/screens/android-wifi.png" alt="Sieć Wi-Fi z kodem QR" /><figcaption>Sieć Wi-Fi, jej kod QR i przycisk połączenia.</figcaption></figure>
+<figure><img src="/screens/android-save.png" alt="Systemowe okno proponujące zapisanie danych logowania w Hush" /><figcaption>Android proponuje zapisanie wpisanych danych logowania.</figcaption></figure>
+</div>
+
+**Co sprawdzono** w GitHub Actions na emulatorze Androida 14 z prawdziwym `hushd`: dołączenie ze zgodnymi kodami, elementy tekstowe i obrazy (pobierane na żądanie) i ich kopiowanie, zsynchronizowane hasła (ukryte, odsłonięte, skopiowane i wyczyszczone po 30 sekundach), dodanie danych logowania z kodem jednorazowym i sieci Wi-Fi, które docierają na komputer, kod QR sieci Wi-Fi odczytany z powrotem czytnikiem obrazów, okno wyboru autouzupełniania odpowiadające prawdziwemu formularzowi, systemowe okno **zapisu w Hush** po wysłaniu formularza, zmiana nazwy tożsamości, tryb ciemny i polski. Klucz bazy jest opakowany przez Android Keystore.
+
+**Czego nie sprawdzono:** systemowej listy autouzupełniania (nigdy nie pojawia się na emulatorze CI), zapisu z prawdziwej przeglądarki lub aplikacji, klawiatury, sprawdzenia blokady ekranu przed odsłonięciem, odtwarzania z 24 słów, Bluetooth (opcjonalny w Ustawieniach; emulator go nie ma) i żadnego prawdziwego telefonu. Pełna tabela jest w `apps/android/README.md`.

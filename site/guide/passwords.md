@@ -1,11 +1,49 @@
 # Passwords
 
-A long-term vault of login entries (title, URL, username, password, notes), encrypted and replicated to every device in your identity.
+A long-term vault, encrypted and replicated to every device in your identity. It holds **logins** (title, URL, username, password, notes and an optional one-time-code setup) and **Wi-Fi networks**.
 
-- A hotkey opens the **credentials picker**, filtered by the app or site you are in.
-- Passwords are typed into the field, so they do not pass through the clipboard (the macOS app does this today; see [Apps](/guide/apps)).
-- Pasted passwords never enter clipboard history.
+- On a desktop, a shortcut opens the **credentials picker**, filtered by the app or site you are in. Passwords are typed into the field, so they never pass through the clipboard.
+- On iPhone and Android, Hush fills logins through the system's AutoFill.
+- Passwords you copy on purpose are kept out of clipboard history and cleared after 30 seconds.
+
+## Saving as you type
+
+When you sign in or sign up somewhere with a password Hush doesn't know, Hush offers to save it, as the system password manager would:
+
+- **New login:** it is saved, with the site or the app it came from.
+- **Changed password** for a login Hush already has: the password is updated in place; the title, notes and one-time code stay.
+- **Same password:** nothing happens.
+
+| Platform | How |
+|---|---|
+| **iPhone / iPad** (iOS 26.2+) | Hush is your AutoFill provider (Settings → General → AutoFill & Passwords). The system asks whether to save to Hush, and Hush can also suggest a strong password on a sign-up form. |
+| **Android** | Hush is your Autofill service (in Android's settings, under passwords and Autofill). After a login form is sent, Android shows "Save username and password to Hush?". |
+| **macOS, Windows, Linux** | Not yet. Desktop systems don't let a password manager see what you type into a browser; that needs a browser extension, which is not built yet. Add the login in Hush instead. |
+
+## One-time codes
+
+A login can carry its two-factor setup, so Hush shows the 6-digit code next to the password, counting down. Paste the `otpauth://` link or the setup key when you edit the login, or read the QR code (a screenshot on the clipboard on a Mac, the camera on iPhone). Codes from Apple Passwords come along on import. The setup syncs with the login, encrypted like the password; the codes themselves are worked out on each device.
+
+## Wi-Fi networks
+
+Keep your Wi-Fi networks next to your logins: name, password, security (WPA/WPA2/WPA3, WEP or open) and whether the network is hidden.
+
+- **Share it as a QR code.** Every network shows a code; point a phone's camera at it to join. This is the standard `WIFI:` code that iPhone and Android cameras read.
+- **Join it.** Each app has a Join button: the Mac, Windows and Linux apps connect directly; iPhone and Android ask the system first.
+- **Bring them in.** Read a router's QR code (the camera on iPhone, a screenshot on the clipboard on a Mac), or import the networks a computer already knows: **From this Mac…**, **Import saved Wi-Fi** on Windows, **Import saved networks** on Linux. On a Mac the system asks for your password for each network it hands over.
+
+Wi-Fi networks are never offered for filling login forms.
+
+::: details From the command line
+```sh
+hush wifi add "Home" --security wpa     # the password is prompted for
+hush wifi list
+hush wifi qr "Home"                     # draws the code in the terminal
+hush wifi join "Home"
+hush wifi import                        # the networks this computer knows (on macOS: hush wifi import "Home")
+```
+:::
 
 ## Import and export
 
-Import from the Apple Passwords CSV export first; the plaintext file should be deleted afterwards. Encrypted export is available from the start.
+Import from Apple Passwords: on iOS 26+ and macOS with **Export Data to Another App** (no file on disk), or from its CSV export, which you should delete afterwards. **Export an encrypted backup…** writes a passphrase-encrypted file; together with your 24 recovery words it is how you come back if you lose every device.

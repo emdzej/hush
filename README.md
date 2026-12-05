@@ -2,31 +2,24 @@
 
 **Copy here. Paste there. Tell no one.**
 
-A clipboard manager and a password manager for your own devices. No server, no account, no cloud.
+A clipboard manager and a password manager for your own devices. No server, no account, no cloud, no subscription.
 Docs: <https://hush.emdzej.pl>. Design: [BRIEF.md](BRIEF.md).
 
-## Status: first version (headless engine + CLI)
+## Status: early, on every platform
 
-Working today, covered by tests and verified with real processes:
+Native apps for macOS, Windows, Linux, iOS/iPadOS and Android, on one Rust engine (`hushd`, also usable from the `hush` command line). Each app's README says exactly what has been verified and how; the short version:
 
-- **Identity and recovery:** create an identity (24-word recovery phrase), join more devices.
-- **Join with approval:** a new device asks to join; you compare a 6-digit code on both screens and approve.
-- **Discovery:** mDNS on the LAN, or `hush peer add host:port` (e.g. over a tailnet).
-- **Mutually authenticated QUIC** between devices, pinned to device keys. Unknown devices can only ask to join.
-- **Clips:** copies are announced to your devices immediately; content moves only when you paste, verified against its hash. 24 h retention, pinning, 60 s secrets, pause.
-- **Passwords:** an encrypted vault synced across devices; import an Apple Passwords CSV; passphrase-encrypted export.
-- Keys live in the macOS Keychain or, on Linux, the Secret Service (tested against KDE's wallet only; GNOME Keyring and KeePassXC are untested); elsewhere, or when no Secret Service is running, an owner-only file store.
+- **Identity and devices:** an identity with a 24-word recovery phrase; new devices join after you compare a 6-digit code on both screens; removal rotates the vault key; recovery from the phrase plus an encrypted backup.
+- **Finding each other:** mDNS on the LAN, a typed address (e.g. over a tailnet), or **Bluetooth LE** between a phone and a computer with no shared network. Every connection is mutually authenticated QUIC pinned to device keys, also over Bluetooth.
+- **Clips:** copies are announced at once; content (text, images, files up to 100 MB) moves only when you paste, checked against its hash. 24 h retention, pinning, 60 s secrets, pause.
+- **Passwords:** an encrypted, synced vault with one-time codes (TOTP) and **Wi-Fi networks** (QR codes to join, join from the app, import the networks a computer knows). Import from Apple Passwords (CSV, or *Export Data to Another App* on iOS 26+ / macOS); passphrase-encrypted export.
+- **Filling and saving:** desktop pickers at the caret that *type* passwords (never via the clipboard); AutoFill on iOS and Android; saving typed logins on iOS 26.2+ and Android.
+- **Keys** live in the macOS/iOS Keychain, the Linux Secret Service (tested with KDE's wallet only) or the Android Keystore; on Windows, and where no Secret Service runs, an owner-only file store.
+- **Install scripts** for release packages (`scripts/install`): per user, no root, with uninstall.
 
-Also in this repository:
+CI covers the engine on Linux, macOS and Windows, and drives the Linux (X11), Windows and Android (emulator) apps end to end. Not verified anywhere: Bluetooth between real radios, real Wi-Fi joins, saving from a real browser, Wayland portals.
 
-- **macOS app** (`apps/macos`): menu-bar app with global hotkeys, pickers at the text caret, pasting clips and *typing* passwords (never via the clipboard). See the screenshots at <https://hush.emdzej.pl/guide/apps>.
-- **Device removal** with vault-key rotation, **recovery** from the 24-word phrase plus an encrypted backup, **images and files** (chunked, up to 100 MB), macOS "concealed clipboard" filtering.
-- **Linux app** (`apps/linux`, GTK4): tray, global shortcuts, pickers, typing passwords. Verified in GitHub Actions on X11 (Xvfb + openbox): shortcut, typing, Tab, paste and placement checks all pass. Wayland portal input and shortcuts, Wayland caret placement and GNOME are compile-only; see `apps/linux/README.md`.
-- **iOS app** (`apps/ios`, `crates/hush-ffi`): builds and runs in the iOS Simulator, joined a real Mac with matching codes, synced passwords and fetched clips. The keyboard extension is verified inside Safari in the Simulator (chips insert text; no Full Access, ~28 MB, no network). The AutoFill extension is built but has never run: the Simulator never offers it as a provider, so it needs a real device. No real-device or iPad run yet.
-
-- **Windows app** (`apps/windows`, Slint): tray, hotkeys, caret-anchored non-activating picker, typing passwords, clipboard history exclusion. Verified on a real Windows runner in GitHub Actions (56 checks pass); other target apps, DPI other than 100%, multi-monitor, IMEs and tray clicks are not verified; see `apps/windows/README.md`.
-
-Not done yet (see [BRIEF.md](BRIEF.md)): the Android app, a native Windows key store, a settings UI and configurable hotkeys, concealed-flag detection outside macOS, peer-address gossip, and the post-quantum decision.
+Not done yet (see [BRIEF.md](BRIEF.md)): a browser extension (saving passwords on desktops), a native Windows key store (DPAPI), Bluetooth between two phones or two computers, peer-address gossip, published and signed release builds, and the post-quantum decision.
 
 ## Try it
 
@@ -62,9 +55,11 @@ hush vault get github -p
 | `hush-core` | Crypto, identity, device certificates, hybrid clock, signed last-writer-wins log |
 | `hush-keystore` | OS key store trait: macOS Keychain, Linux Secret Service, memory, owner-only file fallback |
 | `hush-store` | SQLCipher database: op log, clip history, certificates |
-| `hush-net` | QUIC transport authenticated by device keys |
-| `hush-vault` | Entry encryption, Apple Passwords CSV import, encrypted export |
-| `hush-daemon` | The engine (`hushd`): join, discovery, sync, local control socket |
+| `hush-net` | QUIC transport authenticated by device keys, over UDP or over Bluetooth LE links |
+| `hush-vault` | Entry encryption, one-time codes, Wi-Fi networks and their QR codes, Apple Passwords CSV import, encrypted export |
+| `hush-daemon` | The engine (`hushd`): join, discovery, sync, the desktop Bluetooth LE central, local control socket |
+| `hush-client` | The control-socket protocol and client the desktop apps and the CLI use |
+| `hush-ffi` | The engine embedded in the iOS and Android apps (UniFFI) |
 | `hush-cli` | The `hush` command |
 
 ## Security notes

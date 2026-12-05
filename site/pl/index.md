@@ -3,7 +3,7 @@ layout: home
 hero:
   name: Hush
   text: Kopiuj tu. Wklej tam. Ani słowa.
-  tagline: Menedżer schowka i menedżer haseł dla Twoich własnych urządzeń. Bez serwera, bez konta, bez chmury.
+  tagline: Twoje hasła i schowek na każdym Twoim urządzeniu, bez niczyjej chmury po drodze. Bez konta, bez abonamentu.
   actions:
     - theme: brand
       text: Jak to działa
@@ -18,12 +18,20 @@ features:
   - title: Schowek wszędzie
     details: "Skopiuj na jednym urządzeniu, wklej na drugim. Skrót wkleja ostatni element albo otwiera listę z ostatnich 24 godzin: tekst, obrazy i pliki."
   - title: Hasła na lata
-    details: "Zaszyfrowany sejf replikowany między Twoimi urządzeniami, z wyborem danych logowania pod skrótem. Import z aplikacji Hasła Apple."
+    details: "Zaszyfrowany sejf replikowany między Twoimi urządzeniami, z kodami jednorazowymi, sieciami Wi-Fi i wyborem danych logowania pod skrótem. Import z aplikacji Hasła Apple."
   - title: Zero infrastruktury
-    details: "Urządzenia znajdują się w sieci lokalnej lub tailnecie i synchronizują się z szyfrowaniem end-to-end. Nic nie trafia do chmury."
+    details: "Urządzenia znajdują się w sieci lokalnej, w tailnecie albo przez Bluetooth i synchronizują się z szyfrowaniem end-to-end. Nic nie trafia do chmury."
   - title: Twoje klucze, magazyn systemu
-    details: "Klucze są w Pęku kluczy, Windows Hello, Secret Service albo Android Keystore. Jedyną kopią zapasową jest 24-wyrazowy klucz odzyskiwania."
+    details: "Klucze są w Pęku kluczy, Secret Service albo Android Keystore (na Windowsie na razie w pliku, który czytasz tylko Ty). Jedyną kopią zapasową jest 24-wyrazowy klucz odzyskiwania."
 ---
+
+## Twoje sekrety zostają u Ciebie
+
+Nie potrzebujesz usługi w chmurze, żeby mieć hasła i schowek na wszystkich swoich urządzeniach. Urządzenia poradzą sobie same. Tworzą sieć Hush, małą prywatną sieć, do której dołączysz tylko Ty, i synchronizują się bezpośrednio ze sobą. Dane należą do Ciebie i żadna firma ich nie widzi, bo nie ma firmowego serwera, na który mogłyby trafić.
+
+A laptop w biurze albo telefon na danych komórkowych? Dodaj je do prywatnej sieci, takiej jak [Tailscale](https://tailscale.com), a zostaną w sieci Hush, gdziekolwiek są.
+
+I nie ma rachunku. Żadnych miesięcznych opłat, żadnego abonamentu, żadnej wersji premium. Hush jest darmowy i otwarty, na licencji GPL v3.
 
 ## Zobacz
 
@@ -48,12 +56,12 @@ features:
 
 ## Wszędzie, gdzie pracujesz
 
-<div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS i iPadOS</span><span>Android</span><span>Sieć lokalna</span><span>Tailscale</span></div>
+<div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS i iPadOS</span><span>Android</span><span>Sieć lokalna</span><span>Tailscale</span><span>Bluetooth</span></div>
 
 ## Prywatność z założenia
 
 Twoje urządzenia tworzą małą sieć, do której dołączysz tylko Ty: nowe urządzenie musi zatwierdzić jedno z już zaufanych. Nie ma serwera do włamania, konta do wyłudzenia ani telemetrii. Jeśli stracisz wszystkie urządzenia, wrócisz dzięki 24-wyrazowemu kluczowi odzyskiwania, a nikt inny tego nie zrobi.
 
-::: tip Wczesna faza prac
-Silnik i wiersz poleceń już działają. Aplikacje natywne i skróty są następne. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
+::: tip Wczesna faza
+Hush działa na macOS, Windows, Linuksie, iOS i Androidzie, ale jest młody: spodziewaj się niedoróbek. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
 :::

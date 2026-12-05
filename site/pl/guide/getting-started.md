@@ -2,7 +2,7 @@
 
 Hush to aplikacja na każdym z Twoich urządzeń. Aplikacja pilnuje małej usługi w tle (`hushd`), która zajmuje się synchronizacją; nie musisz jej uruchamiać sam. Wszystko da się też zrobić z wiersza poleceń (`hush`), pokazanego pod każdym krokiem.
 
-Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platformy ze źródeł. Aplikacje mówią po polsku, jeśli system jest ustawiony na polski; nazwy przycisków w tym przewodniku pochodzą z nich.
+Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platformy ze źródeł. Paczki wydań będą miały skrypt instalacyjny, który ustawi wszystko dla Twojego użytkownika, bez uprawnień administratora: `install.sh` na macOS i Linuksie, `install.ps1` na Windowsie. Każdy ma też `--uninstall` (`-Uninstall` na Windowsie), który zostawia Twoje dane. Aplikacje mówią po polsku, jeśli system jest ustawiony na polski; nazwy przycisków w tym przewodniku pochodzą z nich.
 
 ## 1. Instalacja
 
@@ -12,9 +12,16 @@ Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platfor
 | **Windows** 10/11 | `cargo build --release -p hush-win -p hush-daemon -p hush-cli` | Aplikacja w zasobniku; zobacz [Aplikacje](/pl/guide/apps). |
 | **Linux** (GTK 4) | `cd apps/linux && cargo build --release` | X11 w pełni, Wayland z ograniczeniami; zobacz [Aplikacje](/pl/guide/apps). |
 | **iPhone / iPad** | `apps/ios`: `./build-rust.sh`, `xcodegen generate`, budowanie w Xcode | Klawiatura, AutoFill i udostępnianie do Hush. |
+| **Android** 8+ | `apps/android`: `./build-rust.sh`, potem `./gradlew assembleDebug` | Usługa autouzupełniania i klawiatura ze schowkiem. |
 | **Wiersz poleceń** | `cargo build --release` | `hushd` i `hush` w `target/release/`, na każdej z powyższych. |
 
 Po instalacji uruchom Hush. Na komputerze siedzi w pasku menu lub zasobniku; za pierwszym razem okno otworzy się samo.
+
+Co ustawiają skrypty instalacyjne, żebyś wiedział, co usunąć ręcznie, jeśli budujesz ze źródeł:
+
+- **Linux:** programy w `~/.local/bin`, usługa użytkownika systemd (`hush.service`), która uruchamia `hushd` w sesji pulpitu, wpis w menu i wpis autostartu.
+- **macOS:** Hush w Aplikacjach i polecenie `hush` w `/usr/local/bin`. Aplikacja uruchamia własny `hushd`; `install.sh --cli` instaluje tylko polecenia, z agentem logowania, który pilnuje `hushd`.
+- **Windows:** programy w `%LOCALAPPDATA%\Programs\Hush`, dodane do PATH, skrót w menu Start i uruchamianie przy logowaniu (ten sam przełącznik co w Ustawieniach aplikacji).
 
 ## 2. Pierwsze urządzenie
 
@@ -95,6 +102,8 @@ Zaimportuj hasła raz, na dowolnym urządzeniu; do pozostałych trafią same.
 - **Z Haseł Apple** (macOS / iOS 26+): w aplikacji Hasła wybierz **Eksportuj dane do innej aplikacji** i wskaż Hush. Dane logowania trafiają wprost, bez pliku na dysku. (Na Macu wymaga to nowej aplikacji budowanej w Xcode; zobacz [Aplikacje](/pl/guide/apps).)
 - **Z eksportu CSV** (Hasła Apple lub zgodne): **Importuj z Haseł Apple (CSV)…** w menu strony Passwords, a potem usuń plik.
 
+Na iPhonie (iOS 26.2+) i Androidzie Hush proponuje też zapisanie danych logowania, gdy logujesz się gdzieś po raz pierwszy albo zmieniasz hasło; zobacz [Zapisywanie podczas pisania](/pl/guide/passwords#zapisywanie-podczas-pisania).
+
 Wypełniaj je wyborem danych logowania (⌥⌘P), który wpisuje hasło w pole zamiast kłaść je do schowka, albo przez AutoFill na iPhonie (Ustawienia → Autouzupełnianie i hasła → Hush). Strona **Hasła** dodaje, edytuje i generuje hasła oraz robi zaszyfrowaną kopię (**Eksportuj zaszyfrowaną kopię…**).
 
 **Kody jednorazowe.** Hasło może przechowywać konfigurację uwierzytelniania dwuskładnikowego, więc Hush pokazuje 6-cyfrowy kod obok hasła, z odliczaniem. Gdy strona proponuje aplikację uwierzytelniającą, edytuj hasło i wklej link `otpauth://` albo klucz konfiguracji w polu **Kod jednorazowy**. Na Macu **Odczytaj kod QR** odczyta kod ze zrzutu ekranu w schowku (⌃⇧⌘4), na iPhonie **Zeskanuj kod QR** użyje aparatu. Kody zaimportowane z Haseł Apple przychodzą same. Konfiguracja synchronizuje się z hasłem i jest szyfrowana tak samo; kody są wyliczane na każdym urządzeniu i nigdy nie trafiają do historii schowka. ⌥⌘P, a potem ⌘O wpisuje kod, a AutoFill proponuje go w polach na kod (macOS 15, iOS 18).
@@ -115,6 +124,8 @@ hush vault code example             # bieżący kod i ile sekund zostało
 hush vault export kopia.hush        # zaszyfrowane frazą
 ```
 :::
+
+**Sieci Wi-Fi** są w tym samym sejfie: dodaj sieć przez **Dodaj sieć Wi-Fi**, pokaż jej kod QR, by telefon dołączył, albo połącz się z niej w aplikacji. Zobacz [Sieci Wi-Fi](/pl/guide/passwords#sieci-wi-fi).
 
 ## 6. Usuwanie urządzenia i odzyskiwanie
 

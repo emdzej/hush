@@ -2,7 +2,7 @@
 
 Hush is an app on each of your devices. The app looks after a small background service (`hushd`) that does the syncing; you never have to start it yourself. Everything can also be done from the command line (`hush`), shown under each step.
 
-There are no prebuilt downloads yet: build the app for your platform from the source.
+There are no published downloads yet: build the app for your platform from the source. Release packages will come with an install script that sets everything up for your user, no administrator rights needed: `install.sh` on macOS and Linux, `install.ps1` on Windows. Each one also has `--uninstall` (`-Uninstall` on Windows), which keeps your data.
 
 ## 1. Install
 
@@ -12,9 +12,16 @@ There are no prebuilt downloads yet: build the app for your platform from the so
 | **Windows** 10/11 | `cargo build --release -p hush-win -p hush-daemon -p hush-cli` | Tray app; see [Apps](/guide/apps). |
 | **Linux** (GTK 4) | `cd apps/linux && cargo build --release` | X11 fully, Wayland with limits; see [Apps](/guide/apps). |
 | **iPhone / iPad** | `apps/ios`: `./build-rust.sh`, `xcodegen generate`, build in Xcode | Keyboard and AutoFill extensions, Share to Hush. |
+| **Android** 8+ | `apps/android`: `./build-rust.sh`, then `./gradlew assembleDebug` | Autofill service and a clips keyboard. |
 | **Command line** | `cargo build --release` | `hushd` and `hush` in `target/release/`, on any of the above. |
 
 Start Hush once it is installed. On a desktop it lives in the menu bar or tray; the window opens by itself the first time.
+
+What the install scripts set up, so you know what to remove by hand if you built from source:
+
+- **Linux:** the programs in `~/.local/bin`, a systemd user service (`hush.service`) that runs `hushd` in your desktop session, a menu entry and an autostart entry.
+- **macOS:** Hush in Applications and the `hush` command in `/usr/local/bin`. The app runs its own `hushd`; `install.sh --cli` installs only the commands, with a login agent that keeps `hushd` running.
+- **Windows:** the programs in `%LOCALAPPDATA%\Programs\Hush`, added to your PATH, a Start menu shortcut, and start at sign-in (the same switch as in the app's Settings).
 
 ## 2. Your first device
 
@@ -95,6 +102,8 @@ Bring your passwords in once, from any device; they reach the others by themselv
 - **From Apple Passwords** (macOS / iOS 26+): in Passwords choose **Export Data to Another App** and pick Hush. Logins arrive directly, with no file on disk. (On the Mac this needs the new Xcode-built app; see [Apps](/guide/apps).)
 - **From a CSV export** (Apple Passwords, or compatible): **Import from Apple Passwords (CSV)…** in the Passwords page's menu, then delete the file.
 
+On iPhone (iOS 26.2+) and Android, Hush also offers to save a login when you sign in somewhere new or change a password; see [Saving as you type](/guide/passwords#saving-as-you-type).
+
 Fill them with the credentials picker (⌥⌘P), which types the password into the field rather than putting it on the clipboard, or with AutoFill on iPhone (Settings → AutoFill & Passwords → Hush). The **Passwords** page adds, edits and generates passwords, and makes an encrypted backup (**Export an encrypted backup…**).
 
 **One-time codes.** A login can hold its two-factor setup, so Hush shows the 6-digit code next to the password, counting down. When a site offers an authenticator app, edit the login and paste the `otpauth://` link or the setup key under **One-time code**. On a Mac, **Read QR code** reads the QR from a screenshot on the clipboard (⌃⇧⌘4). On iPhone, **Scan QR code** uses the camera. Codes imported from Apple Passwords come along by themselves. The setup syncs with the login, encrypted like the password; codes are worked out on each device and never go through clip history. ⌥⌘P then ⌘O types the code, and AutoFill offers it on code fields (macOS 15, iOS 18).
@@ -115,6 +124,8 @@ hush vault code example             # the current code and seconds left
 hush vault export backup.hush       # passphrase-encrypted
 ```
 :::
+
+**Wi-Fi networks** live in the same vault: add one with **Add Wi-Fi network**, show its QR code for a phone to join, or join it from the app. See [Wi-Fi networks](/guide/passwords#wi-fi-networks).
 
 ## 6. Removing a device, and recovery
 
