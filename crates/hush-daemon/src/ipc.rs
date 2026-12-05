@@ -335,11 +335,18 @@ pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
 pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
     use tokio::net::windows::named_pipe::ServerOptions;
     let name = path.to_string_lossy().into_owned();
-    let mut server = ServerOptions::new().first_pipe_instance(true).reject_remote_clients(true).create(&name)?;
+    // Owner-only: this user is the owner, and the DACL lets nobody else open it (M8). Clients check the owner (M24).
+    let mut sec = hush_client::winsec::OwnerOnly::new()?;
+    fn create(sec: &mut hush_client::winsec::OwnerOnly, name: &str, first: bool) -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeServer> {
+        let attrs = &mut sec.attrs as *mut _ as *mut std::ffi::c_void;
+        // SAFETY: the attributes and the descriptor they point to live in `sec`, which outlives the call.
+        unsafe { ServerOptions::new().first_pipe_instance(first).reject_remote_clients(true).create_with_security_attributes_raw(name, attrs) }
+    }
+    let mut server = create(&mut sec, &name, true)?;
     loop {
         server.connect().await?;
         let connected = server;
-        server = ServerOptions::new().reject_remote_clients(true).create(&name)?;
+        server = create(&mut sec, &name, false)?;
         tokio::spawn(serve_stream(d.clone(), connected));
     }
 }
