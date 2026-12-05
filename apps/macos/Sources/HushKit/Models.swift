@@ -111,6 +111,11 @@ public struct WifiShare: Codable, Equatable {
     /// "0"/"1" per module.
     public var qrModules: String
     public var modules: [Bool] { qrModules.map { $0 == "1" } }
+
+    public init(ssid: String, security: String, hidden: Bool, password: String, qr: String, qrSize: Int, qrModules: String) {
+        self.ssid = ssid; self.security = security; self.hidden = hidden; self.password = password
+        self.qr = qr; self.qrSize = qrSize; self.qrModules = qrModules
+    }
 }
 
 /// A network read from a `WIFI:` QR code.
