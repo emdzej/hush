@@ -245,11 +245,31 @@ struct WaitingView: View {
                 .testID("join-code")
             Text("Approve this device there only if the code matches exactly. If it does not, deny it: something may be between the two devices.")
                 .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Waiting for approval…").foregroundStyle(.secondary)
+            // The same check from this side: a device posing as yours shows a different code, or none at all.
+            if model.status?.joinConfirmed == true {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Confirmed. Waiting for approval on the other device.").foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Does your other device show this code?").font(.headline)
+                if model.status?.joinGranted == true {
+                    Text("The other device approved. Confirm the code here to finish.").foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Button("Yes, the same code") { Task { _ = await model.attempt { try await model.client.joinConfirm(sameCode: true) }; await model.refresh() } }
+                        .buttonStyle(.borderedProminent).testID("join-same")
+                    Button("No, a different code") {
+                        Task {
+                            _ = await model.attempt { try await model.client.joinConfirm(sameCode: false) }
+                            step = .failed(String(localized: "Join cancelled. If a code appeared that you did not expect, another device may be posing as yours."))
+                        }
+                    }.buttonStyle(.bordered).testID("join-different")
+                }
             }
-            Button("Cancel") { step = .welcome }.buttonStyle(.bordered).testID("join-cancel")
+            Button("Cancel") {
+                Task { _ = try? await model.client.joinConfirm(sameCode: false); step = .welcome }
+            }.buttonStyle(.bordered).testID("join-cancel")
         }
         .task {
             // The daemon keeps the code while it waits; when it stops without us being a member, it was denied or failed.

@@ -58,6 +58,9 @@ pub struct Manager {
     unavailable: gtk::Label,
     discovered_box: gtk::Box,
     code_label: gtk::Label,
+    /// The question on the joining page: does the other device show the same code?
+    join_ask: gtk::Box,
+    join_note: gtk::Label,
     phrase_grid: gtk::Grid,
     clips_list: gtk::ListBox,
     clips_search: gtk::SearchEntry,
@@ -67,6 +70,7 @@ pub struct Manager {
     devices_box: gtk::Box,
     toast: gtk::Label,
     pause_switch: gtk::Switch,
+    previews_switch: gtk::Switch,
     identity_label: gtk::Label,
     syncing_switch: Cell<bool>,
 }
@@ -191,6 +195,8 @@ impl Manager {
             unavailable: label(""),
             discovered_box: vbox(6),
             code_label: heading("", "title-1"),
+            join_ask: vbox(8),
+            join_note: label(""),
             phrase_grid: gtk::Grid::new(),
             clips_list: gtk::ListBox::new(),
             clips_search: gtk::SearchEntry::new(),
@@ -200,6 +206,7 @@ impl Manager {
             devices_box: vbox(8),
             toast: dim(""),
             pause_switch: gtk::Switch::new(),
+            previews_switch: gtk::Switch::new(),
             identity_label: label(""),
             syncing_switch: Cell::new(false),
         });
@@ -283,6 +290,14 @@ impl Manager {
             if let Some(code) = &st.joining_code {
                 self.was_joining.set(true);
                 self.code_label.set_text(code);
+                self.join_ask.set_visible(!st.join_confirmed);
+                self.join_note.set_text(if st.join_confirmed {
+                    tr("Confirmed. Waiting for approval on the other device.")
+                } else if st.join_granted {
+                    tr("The other device approved. Confirm the code here to finish.")
+                } else {
+                    ""
+                });
                 self.root.set_visible_child_name("joining");
             } else {
                 if self.was_joining.replace(false) {
@@ -307,6 +322,11 @@ impl Manager {
         if self.pause_switch.is_active() != st.paused {
             self.syncing_switch.set(true);
             self.pause_switch.set_active(st.paused);
+            self.syncing_switch.set(false);
+        }
+        if self.previews_switch.is_active() != st.previews {
+            self.syncing_switch.set(true);
+            self.previews_switch.set_active(st.previews);
             self.syncing_switch.set(false);
         }
         *self.last.borrow_mut() = s;
@@ -498,6 +518,29 @@ impl Manager {
         }));
         let warn = label(tr("Approve only if that device shows exactly this code. If it does not match, deny it there: someone else may be trying to join."));
         b.append(&warn);
+        // The same check from this side: a device posing as yours would show a different code, or none.
+        self.join_ask.append(&heading(tr("Does your other device show this code?"), "heading"));
+        let row = hbox(8);
+        let same = gtk::Button::with_label(tr("Yes, the same code"));
+        same.add_css_class("suggested-action");
+        same.set_widget_name("join-same");
+        let differ = gtk::Button::with_label(tr("No, a different code"));
+        differ.set_widget_name("join-different");
+        row.append(&same);
+        row.append(&differ);
+        self.join_ask.append(&row);
+        b.append(&self.join_ask);
+        b.append(&self.join_note);
+        for (btn, yes) in [(same, true), (differ, false)] {
+            let this = self.clone();
+            btn.connect_clicked(move |_| {
+                this.run(move |c| c.join_confirm(yes), |this, r| match r {
+                    Ok(()) if !yes => this.welcome_note.set_text(tr("Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.")),
+                    Ok(()) => this.join_note.set_text(tr("Confirmed. Waiting for approval on the other device.")),
+                    Err(e) => this.fail(&e),
+                });
+            });
+        }
         let spin = gtk::Spinner::new();
         spin.start();
         spin.set_halign(gtk::Align::Start);
@@ -1012,17 +1055,8 @@ impl Manager {
                 let Some(id) = id.clone() else { return };
                 match this.client.vault_code(&id) {
                     Ok(mut c) => {
-                        crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: c.code.clone().into_bytes() }, true);
-                        let expect = c.code.clone();
-                        crate::wipe(&mut c.code);
+                        crate::App::copy_secret(&this.client, std::mem::take(&mut c.code));
                         this.say(tr("Copied. Clears in 30 seconds."));
-                        glib::spawn_future_local(async move {
-                            glib::timeout_future(std::time::Duration::from_secs(30)).await;
-                            let cb = crate::App::clipboard();
-                            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
-                                let _ = cb.set_content(None::<&gtk4::gdk::ContentProvider>);
-                            }
-                        });
                     }
                     Err(e) => this.fail(&e),
                 }
@@ -1031,18 +1065,8 @@ impl Manager {
 
         let (this, p) = (self.clone(), pw.clone());
         copy.connect_clicked(move |_| {
-            let mut secret = p.text().to_string();
-            crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: secret.clone().into_bytes() }, true);
-            let expect = secret.clone();
-            crate::wipe(&mut secret);
+            crate::App::copy_secret(&this.client, p.text().to_string());
             this.say(tr("Copied. Clears in 30 seconds."));
-            glib::spawn_future_local(async move {
-                glib::timeout_future(std::time::Duration::from_secs(30)).await;
-                let cb = crate::App::clipboard();
-                if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
-                    let _ = cb.set_content(None::<&gtk4::gdk::ContentProvider>);
-                }
-            });
         });
 
         let (this, w, idc) = (self.clone(), win.clone(), id.clone());
@@ -1265,18 +1289,8 @@ impl Manager {
 
         let (this, p) = (self.clone(), pw.clone());
         copy.connect_clicked(move |_| {
-            let mut secret = p.text().to_string();
-            crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: secret.clone().into_bytes() }, true);
-            let expect = secret.clone();
-            crate::wipe(&mut secret);
+            crate::App::copy_secret(&this.client, p.text().to_string());
             this.say(tr("Copied. Clears in 30 seconds."));
-            glib::spawn_future_local(async move {
-                glib::timeout_future(std::time::Duration::from_secs(30)).await;
-                let cb = crate::App::clipboard();
-                if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
-                    let _ = cb.set_content(None::<&gtk4::gdk::ContentProvider>);
-                }
-            });
         });
 
         // Join: NetworkManager does it; whatever it says, good or bad, shows here.
@@ -1575,7 +1589,7 @@ impl Manager {
                     glib::spawn_future_local(async move {
                         let dlg = gtk::AlertDialog::builder()
                             .message(fmt(tr("Remove %@?"), &[&d.name]))
-                            .detail(tr("It keeps what it already had, but cannot sync new data. New passwords will use a new key."))
+                            .detail(tr("New passwords will use a key it never gets, and it erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered."))
                             .buttons([tr("Cancel"), tr("Remove")])
                             .cancel_button(0)
                             .default_button(0)
@@ -1645,6 +1659,29 @@ impl Manager {
             }
             let on = sw.is_active();
             this.run(move |c| c.pause(on), |this, r| {
+                if let Err(e) = r {
+                    this.fail(&e)
+                }
+            });
+        });
+
+        let previews = hbox(10);
+        let t = vbox(2);
+        t.set_hexpand(true);
+        t.append(&label(tr("Show previews on my other devices")));
+        t.append(&dim(tr("When on, your other devices see the first 80 characters of text you copy here as soon as you copy it. When off, they see only that it is text and its size until you paste it there.")));
+        previews.append(&t);
+        self.previews_switch.set_valign(gtk::Align::Center);
+        self.previews_switch.set_widget_name("previews-switch");
+        previews.append(&self.previews_switch);
+        b.append(&framed("", &previews));
+        let this = self.clone();
+        self.previews_switch.connect_active_notify(move |sw| {
+            if this.syncing_switch.get() {
+                return;
+            }
+            let on = sw.is_active();
+            this.run(move |c| c.set_previews(on), |this, r| {
                 if let Err(e) = r {
                     this.fail(&e)
                 }

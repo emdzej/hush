@@ -75,11 +75,12 @@ private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () 
         Icon(when { c.mime.startsWith("image/") -> Icons.Default.Image; c.mime.startsWith("text/") -> Icons.Default.TextSnippet; else -> Icons.Default.Description },
             null, tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(Fmt.clipTitle(c.name, c.snippet, c.mime, c.size.toLong()), maxLines = 2)
+            Text(Fmt.clipTitle(c.name, c.snippet, c.mime, c.size.toLong(),
+                stringResource(R.string.clip_text_size), stringResource(R.string.clip_image_size), stringResource(R.string.clip_file_size)), maxLines = 2)
             image?.let { Image(it, null, Modifier.heightIn(max = 120.dp).clip(RoundedCornerShape(8.dp)).testTag("clipImage"), contentScale = ContentScale.Fit) }
             Text(buildString {
                 append(c.originName.ifEmpty { stringResource(R.string.clip_unknown) }); append(" · "); append(ageText(c.createdMs.toLong()))
-                if (c.size > 0u && c.snippet == null) append(" · ${Fmt.bytes(c.size.toLong())}")
+                if (c.size > 0u && c.snippet == null && !c.name.isNullOrEmpty()) append(" · ${Fmt.bytes(c.size.toLong())}")
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {

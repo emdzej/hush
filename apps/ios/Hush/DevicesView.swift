@@ -44,7 +44,7 @@ struct DevicesView: View {
             .alert("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
                 Button("Remove", role: .destructive) { if let d = removing { Task { await model.remove(d) } } }
                 Button("Cancel", role: .cancel) {}
-            } message: { Text("It keeps what it already had, but cannot sync new data. New passwords will use a new key.") }
+            } message: { Text("New passwords will use a key it never gets, and it erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered.") }
         }
     }
 }

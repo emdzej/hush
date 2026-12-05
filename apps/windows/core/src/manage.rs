@@ -94,8 +94,8 @@ pub fn device_rows(devices: &[Device], peers: &[Peer]) -> Vec<DeviceRow> {
 pub fn removal_text(name: &str) -> String {
     format!(
         "Your other devices will stop trusting {name}, and new passwords will use a new key that {name} never receives.\n\n\
-         It keeps everything it already had: passwords and clips that were synced to it before now stay readable on it. \
-         If it was lost or stolen, also change the passwords that mattered."
+         When it next comes online it erases its passwords and clips. One in someone else's hands may not come online \
+         again, so if it was lost or stolen, also change the passwords that mattered."
     )
 }
 
@@ -418,7 +418,7 @@ mod tests {
     fn removal_says_what_it_does_not_do() {
         let t = removal_text("iPad");
         assert!(t.contains("stop trusting iPad") && t.contains("new key"));
-        assert!(t.contains("keeps everything it already had"), "the limit of removal must be stated");
+        assert!(t.contains("change the passwords that mattered"), "the limit of removal must be stated");
     }
 
     #[test]

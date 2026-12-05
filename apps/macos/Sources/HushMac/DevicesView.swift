@@ -119,7 +119,7 @@ struct RemoveSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Your other devices stop trusting it, and it can no longer sync.", systemImage: "checkmark.circle").foregroundStyle(.green)
                 Label("New passwords are protected with a new key that it never receives.", systemImage: "checkmark.circle").foregroundStyle(.green)
-                Label("It keeps everything it had already synced. If it was lost or stolen, also change the passwords that mattered.", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                Label("It erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered.", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             }
             .font(.callout)
             HStack {

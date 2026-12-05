@@ -137,6 +137,37 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(obj["code"] as? String, "109 991")
     }
 
+    func testALockedDaemonIsUnlockedAndAskedAgain() async throws {
+        let unlocked = NSLock(); var isUnlocked = false
+        let d = try FakeDaemon { line in
+            unlocked.lock(); defer { unlocked.unlock() }
+            if line.contains(#""cmd":"unlock""#) { isUnlocked = true; return #"{"ok":true,"data":{},"error":null}"# }
+            if !isUnlocked { return #"{"ok":false,"data":null,"error":"locked: confirm it is you to continue"}"# }
+            return #"{"ok":true,"data":{"id":"ab","title":"github","url":"","username":"me","password":"hunter2","notes":"","otp":""},"error":null}"#
+        }
+        let e = try await HushClient(socketPath: d.path).vaultGet(query: "github")
+        XCTAssertEqual(e.password, "hunter2")
+        XCTAssertEqual(d.received.count, 3)
+        let unlock = try JSONSerialization.jsonObject(with: Data(d.received[1].utf8)) as! [String: Any]
+        XCTAssertEqual(unlock["cmd"] as? String, "unlock")
+        XCTAssertEqual(unlock["reason"] as? String, "show a password")
+    }
+
+    func testTurningBackupsOffSendsNull() async throws {
+        let d = try FakeDaemon { _ in #"{"ok":true,"data":{},"error":null}"# }
+        try await HushClient(socketPath: d.path).setBackupDir(nil)
+        let obj = try JSONSerialization.jsonObject(with: Data(d.received[0].utf8)) as! [String: Any]
+        XCTAssertEqual(obj["cmd"] as? String, "backup_dir")
+        XCTAssertTrue(obj["path"] is NSNull)
+    }
+
+    func testOtherErrorsAreNotRetried() async throws {
+        let d = try FakeDaemon { _ in #"{"ok":false,"data":null,"error":"no such entry"}"# }
+        do { _ = try await HushClient(socketPath: d.path).vaultGet(query: "x"); XCTFail("should throw") }
+        catch { XCTAssertEqual(error as? HushError, .engine("no such entry")) }
+        XCTAssertEqual(d.received.count, 1)
+    }
+
     func testMissingSocketIsNotRunning() async {
         let c = HushClient(socketPath: "/tmp/definitely-not-here-\(UUID().uuidString).sock")
         do { _ = try await c.status(); XCTFail("should fail") }

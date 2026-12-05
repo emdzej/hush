@@ -11,7 +11,7 @@ use hush_core::oplog::{EntryId, LwwMap};
 use hush_daemon::{Config, Daemon};
 use hush_keystore::KeyStore;
 use hush_store::Store;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -51,10 +51,19 @@ pub struct StatusInfo {
     pub devices: u32,
     pub connected: u32,
     pub joining_code: Option<String>,
+    /// While joining: approved on the other device; the code must be confirmed here (`join_confirm`).
+    pub join_granted: bool,
+    pub join_confirmed: bool,
     pub pending_joins: u32,
     pub revoked: bool,
     pub key_epoch: Option<u32>,
     pub paused: bool,
+    /// Text clips are announced with a preview of their first characters (off by default).
+    pub previews: bool,
+    /// Two of this identity's devices removed each other; the recovery phrase settles it.
+    pub removal_conflict: bool,
+    /// When the last backup was written (ms since 1970).
+    pub last_backup_ms: Option<u64>,
 }
 
 #[derive(uniffi::Record)]
@@ -143,6 +152,12 @@ fn wifi_from_info(w: &WifiInfo) -> Res<hush_vault::wifi::Wifi> {
 }
 
 /// The join QR code for a network: phones' cameras offer to join it.
+/// A file name for a backup written now: `Hush backup 2026-12-05 1430.hushbackup` (UTC).
+#[uniffi::export]
+pub fn backup_file_name() -> String {
+    hush_daemon::backup::file_name(hush_daemon::daemon::now_ms())
+}
+
 #[uniffi::export]
 pub fn wifi_qr(wifi: WifiInfo, password: String) -> Res<QrCode> {
     let text = hush_vault::wifi::qr_payload(&wifi_from_info(&wifi)?, &password);
@@ -387,11 +402,22 @@ impl Hush {
             devices: s.devices as u32,
             connected: s.connected as u32,
             joining_code: s.joining_code,
+            join_granted: s.join_granted,
+            join_confirmed: s.join_confirmed,
             pending_joins: s.pending_joins as u32,
             revoked: s.revoked,
             key_epoch: s.key_epoch,
             paused: self.d.paused(),
+            previews: self.d.previews(),
+            removal_conflict: s.removal_conflict,
+            last_backup_ms: s.last_backup_ms,
         }
+    }
+
+    /// On the joining device: whether the approving device shows the same code. The join finishes only after
+    /// true; false stops it.
+    pub fn join_confirm(&self, same_code: bool) -> Res<()> {
+        Ok(self.d.join_confirm(same_code)?)
     }
 
     /// Create a new identity. Returns the 24-word recovery phrase; show it once.
@@ -532,6 +558,23 @@ impl Hush {
 
     pub fn set_paused(&self, paused: bool) {
         self.d.set_paused(paused);
+    }
+
+    /// A backup of every password that only the recovery phrase opens, for the app to save (share sheet,
+    /// Files, a folder the user picks). Name it with `backup_file_name`.
+    pub fn backup_data(&self) -> Res<Vec<u8>> {
+        Ok(self.d.backup_bytes()?)
+    }
+
+    /// Bring back the passwords in a backup with the recovery phrase. On a device not set up yet this also
+    /// restores the identity. Returns how many entries came back (those not already here).
+    pub fn restore_backup(&self, phrase: String, data: Vec<u8>) -> Res<u32> {
+        Ok(self.d.restore_backup(&phrase, &data)? as u32)
+    }
+
+    /// Announce text clips with a preview of their first characters (off by default).
+    pub fn set_previews(&self, on: bool) -> Res<()> {
+        Ok(self.d.set_previews(on)?)
     }
 
     pub fn vault_list(&self) -> Res<Vec<EntrySummary>> {
@@ -703,18 +746,14 @@ impl HushReader {
         let store = self.store.lock().unwrap();
         let idp = store.meta_get("identity-pub").map_err(fail)?.ok_or_else(|| fail("no identity yet"))?;
         let idp: [u8; 32] = idp.try_into().map_err(|_| fail("bad identity"))?;
-        let revoked: HashSet<[u8; 32]> = store.revocations().map_err(fail)?.into_iter().map(|r| r.device).collect();
-        let mut trusted = HashSet::new();
-        let mut names = Vec::new();
-        for c in store.certs().map_err(fail)? {
-            if c.verify(&idp).is_ok() && !revoked.contains(&c.device) {
-                trusted.insert(c.device);
-                names.push((hex::encode(c.device), c.name));
-            }
-        }
+        // Same rules as the engine (hush_core::membership): who is a member, and which of a removed device's
+        // entries stay valid.
+        let m = hush_core::membership::Membership::evaluate(&idp, &store.certs().map_err(fail)?, &store.revocations().map_err(fail)?);
+        let names: Vec<(String, String)> =
+            m.members().iter().filter_map(|d| m.current(d).map(|c| (hex::encode(d), c.name.clone()))).collect();
         let mut lww = LwwMap::new();
         for op in store.load_ops().map_err(fail)? {
-            let _ = lww.apply(&op, &trusted);
+            let _ = lww.apply_if(&op, |o, h| m.accepts_op(&o.device, h, o.hlc.wall_ms));
         }
         let mut keys = BTreeMap::new();
         if let Some(v) = self.ks.get(&format!("{PROFILE}/vault-keys")).map_err(fail)? {
@@ -870,6 +909,9 @@ mod tests {
         let pending = wait("pending", || a.pending().into_iter().next());
         assert_eq!(pending.code, code, "both sides must show the same code");
         a.approve(code).unwrap();
+        wait("approved", || b.status().join_granted.then_some(()));
+        assert!(!b.status().initialized, "not before the code is confirmed here");
+        b.join_confirm(true).unwrap();
         wait("joined", || b.status().initialized.then_some(()));
         let b_port: u16 = b.status().listen.rsplit(':').next().unwrap().parse().unwrap();
         a.add_peer(format!("127.0.0.1:{b_port}")).unwrap();
@@ -949,6 +991,9 @@ mod tests {
         let code = b.join_start(seen[0].addrs.clone()).unwrap();
         wait("pending", || a.pending().into_iter().next());
         a.approve(code).unwrap();
+        wait("approved", || b.status().join_granted.then_some(()));
+        assert!(!b.status().initialized, "not before the code is confirmed here");
+        b.join_confirm(true).unwrap();
         wait("joined", || b.status().initialized.then_some(()));
 
         // A learns of B only through a reported discovery (no add_peer) and dials it.

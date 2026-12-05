@@ -13,7 +13,8 @@ class FmtTest {
     @Test fun words() { assertEquals(listOf(1 to "hour", 2 to "fatal"), Fmt.numberedWords(" hour  fatal ")) }
     @Test fun digits() { assertEquals(Fmt.digits("109 991"), Fmt.digits("109991")) }
     @Test fun title() {
-        assertEquals("a.png", Fmt.clipTitle("a.png", "x", "image/png", 1)); assertEquals("a b", Fmt.clipTitle(null, "a\nb", "text/plain", 1)); assertEquals("image/png · 1 B", Fmt.clipTitle(null, null, "image/png", 1))
+        assertEquals("a.png", Fmt.clipTitle("a.png", "x", "image/png", 1)); assertEquals("a b", Fmt.clipTitle(null, "a\nb", "text/plain", 1)); assertEquals("Image, 1 B", Fmt.clipTitle(null, null, "image/png", 1))
+        assertEquals("Text, 27 B", Fmt.clipTitle(null, null, "text/plain", 27)); assertEquals("Tekst, 27 B", Fmt.clipTitle(null, null, "text/plain", 27, text = "Tekst, %1${'$'}s"))
     }
     @Test fun host() { assertEquals("example.com", Fmt.host("https://www.example.com:8443/login?x=1")); assertEquals("example.com", Fmt.host("Example.com")) }
     @Test fun matches() {

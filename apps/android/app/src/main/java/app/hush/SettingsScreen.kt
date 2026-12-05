@@ -81,6 +81,14 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
                     }
                     Switch(st?.paused == true, { model.setPaused(it) })
                 }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.set_previews))
+                        Text(stringResource(R.string.set_previews_note),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(st?.previews == true, { model.setPreviews(it) }, Modifier.testTag("previews"))
+                }
             }
             Card {
                 Text(stringResource(R.string.tab_passwords), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)

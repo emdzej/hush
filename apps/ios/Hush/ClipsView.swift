@@ -43,7 +43,7 @@ struct ClipRow: View {
                 HStack(spacing: 6) {
                     Text(clip.originName.isEmpty ? "unknown" : clip.originName)
                     Text("·"); Text(Fmt.age(ms: clip.createdMs))
-                    if clip.size > 0 && clip.snippet == nil { Text("·"); Text(Fmt.bytes(clip.size)) }
+                    if clip.size > 0 && clip.snippet == nil && clip.name != nil { Text("·"); Text(Fmt.bytes(clip.size)) }
                 }.font(.caption).foregroundStyle(Brand.secondaryText)
             }
             Spacer()

@@ -16,10 +16,23 @@ pub struct Status {
     pub devices: usize,
     pub connected: usize,
     pub joining_code: Option<String>,
+    /// While joining: approved on the other device; confirm the code here (`Client::join_confirm`) to finish.
+    pub join_granted: bool,
+    /// While joining: the code was confirmed here.
+    pub join_confirmed: bool,
     pub pending_joins: usize,
     pub revoked: bool,
     pub paused: bool,
+    /// Text clips are announced with a preview of their first characters.
+    #[serde(default)]
+    pub previews: bool,
     pub key_epoch: Option<u32>,
+    /// Two of this identity's devices removed each other; the recovery phrase settles it.
+    pub removal_conflict: bool,
+    /// When the last backup was written (ms since 1970).
+    pub last_backup_ms: Option<u64>,
+    /// Where automatic backups go; None when they are off.
+    pub backup_dir: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

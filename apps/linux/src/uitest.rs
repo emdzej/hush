@@ -240,6 +240,8 @@ async fn join(r: &Run) {
     std::fs::write(r.dir.join("join-code.txt"), &code).unwrap();
     r.ok(&format!("the joining code is shown ({} chars)", code.len()));
     r.shot("10-joining").await;
+    // The person checks the code here as well; the join finishes only then.
+    r.click("join-same");
 
     // The script compares the code with the other device and approves.
     r.until("approved by the other device: main window", 120, || r.m.page() == "main").await;

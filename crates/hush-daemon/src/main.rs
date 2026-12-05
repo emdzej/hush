@@ -64,11 +64,22 @@ async fn main() {
     cfg.profile = profile;
     cfg.device_name = arg(&args, "--name").unwrap_or_else(system_device_name);
     cfg.listen = arg(&args, "--listen").map(|a| a.parse().expect("--listen expects ADDR:PORT")).unwrap_or_else(|| "0.0.0.0:4433".parse().unwrap());
+    // Daily backups only the recovery phrase opens. By default inside the data folder, which needs no permission
+    // prompt and which system backups (Time Machine and the like) cover; the settings can point it elsewhere.
+    cfg.backup_dir = if args.iter().any(|a| a == "--no-backups") { None } else { Some(arg(&args, "--backup-dir").map(std::path::PathBuf::from).unwrap_or_else(|| data_dir.join("backups"))) };
     cfg.mdns = !args.iter().any(|a| a == "--no-mdns");
     cfg.clipboard = !args.iter().any(|a| a == "--no-clipboard");
     // Bluetooth: on by default. On macOS only inside Hush.app, whose Info.plist explains the permission (macOS ends
     // a process that touches Bluetooth without one); a bare hushd needs --ble.
     let in_app_bundle = std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/Contents/MacOS/")).unwrap_or(false);
+    // Lock after 5 minutes without a sensitive request; unlocking asks for Touch ID or the login password. macOS
+    // only for now: elsewhere there is no confirmation for hushd to ask for yet, and the apps do not unlock it.
+    #[cfg(target_os = "macos")]
+    if !args.iter().any(|a| a == "--no-lock") {
+        let secs = arg(&args, "--lock-after").map(|s| s.parse::<u64>().expect("--lock-after expects seconds")).unwrap_or(300);
+        cfg.lock_after = Some(std::time::Duration::from_secs(secs.max(10)));
+        cfg.presence = Some(std::sync::Arc::new(hush_daemon::presence::verify));
+    }
     cfg.ble = if args.iter().any(|a| a == "--no-ble") { false } else { args.iter().any(|a| a == "--ble") || !cfg!(target_os = "macos") || in_app_bundle };
 
     let d = match Daemon::start(cfg).await {

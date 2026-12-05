@@ -75,7 +75,18 @@ fn resolve_entry(d: &Daemon, q: &str) -> Result<hush_core::oplog::EntryId> {
 
 pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
     use IpcReq::*;
+    if req.needs_unlock() {
+        d.require_unlocked()?;
+    }
     Ok(match req {
+        Unlock { reason } => {
+            d.unlock(reason.as_deref().unwrap_or("")).await?;
+            json!({})
+        }
+        Lock => {
+            d.lock();
+            json!({})
+        }
         Status => serde_json::to_value(d.status()).unwrap(),
         Init { name } => json!({ "phrase": d.init_named(name.as_deref().unwrap_or(""))? }),
         SetIdentityName { name } => {
@@ -87,13 +98,16 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             json!({})
         }
         Devices => json!(d.devices()?.iter().map(|c| json!({"name": c.name, "key": hex::encode(c.device), "issued_ms": c.issued_at_ms, "this": c.device == d.device_key()})).collect::<Vec<_>>()),
-        DeviceRemove { target } => {
+        DeviceRemove { target, phrase } => {
             let t = target.to_lowercase();
-            let certs = d.devices()?;
+            let certs = if phrase.is_some() { d.all_devices() } else { d.devices()? };
             let m: Vec<_> = certs.iter().filter(|c| c.name.to_lowercase() == t || hex::encode(c.device).starts_with(&t)).collect();
             match m.len() {
                 0 => return Err(Error::msg(format!("no device matches '{target}'"))),
-                1 => d.remove_device(&m[0].device).await?,
+                1 => match &phrase {
+                    Some(p) => d.remove_device_with_phrase(p, &m[0].device).await?,
+                    None => d.remove_device(&m[0].device).await?,
+                },
                 _ => return Err(Error::msg("several devices match; use the key prefix from `hush devices`")),
             }
             json!({})
@@ -117,6 +131,10 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
                 }
             };
             json!({ "code": d.join_start(addrs).await? })
+        }
+        JoinConfirm { same_code } => {
+            d.join_confirm(same_code)?;
+            json!({})
         }
         Pending => json!(d.pending().into_iter().map(|(code, name, key)| json!({"code": code, "name": name, "key": key})).collect::<Vec<_>>()),
         Approve { code } => {
@@ -159,6 +177,15 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
         Pause { paused } => {
             d.inner.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
             json!({ "paused": paused })
+        }
+        Previews { on } => {
+            d.set_previews(on)?;
+            json!({ "previews": on })
+        }
+        ClipboardSecret { text, clear_after_secs } => {
+            let secs = clear_after_secs.unwrap_or(30).clamp(1, 300);
+            crate::clipboard::set_secret(&text, std::time::Duration::from_secs(secs)).map_err(Error::msg)?;
+            json!({ "clears_after_secs": secs })
         }
         VaultList => json!(d.vault_list()?),
         VaultGet { query } => {
@@ -210,6 +237,26 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
                 d.vault_put(None, e)?;
             }
             json!({ "imported": n })
+        }
+        BackupNow { path } => {
+            let p = match path {
+                Some(p) => {
+                    let p = std::path::PathBuf::from(p);
+                    d.backup_to(&p)?;
+                    p
+                }
+                None => d.backup_now()?,
+            };
+            json!({ "path": p.display().to_string() })
+        }
+        BackupData => json!({ "data": B64.encode(d.backup_bytes()?) }),
+        BackupDir { path } => {
+            d.set_backup_dir(path.as_deref().map(std::path::Path::new))?;
+            json!({})
+        }
+        RestoreBackup { phrase, data } => {
+            let bytes = B64.decode(data).map_err(|_| Error::msg("bad base64"))?;
+            json!({ "restored": d.restore_backup(&phrase, &bytes)? })
         }
         Shutdown => {
             tokio::spawn(async {

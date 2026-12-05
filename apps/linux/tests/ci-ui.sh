@@ -28,6 +28,7 @@ start A "Device A" 4433
 H A init --name "CI Home" >/dev/null
 printf 'Title,URL,Username,Password,Notes,OTPAuth\nExample Mail,https://mail.example.org,demo@example.org,demo-pass-1,,otpauth://totp/Example%%20Mail:demo@example.org?secret=JBSWY3DPEHPK3PXP&issuer=Example%%20Mail\n' >"$OUT/seed.csv"
 H A vault import "$OUT/seed.csv" >/dev/null; rm -f "$OUT/seed.csv"
+H A previews on >/dev/null   # previews are off by default; the test reads the clip text on another device
 H A send "hello from A" >/dev/null
 
 # --- first run: create an identity (light, then dark)
@@ -80,6 +81,7 @@ for i in $(seq 1 240); do [ -f "$OUT/shots-join/ready-for-c" ] && break; sleep 1
 start C "Device C" 4444
 CCODE=$(H C join 127.0.0.1:4442 2>&1 | grep -oE '[0-9]{3} [0-9]{3}' | head -1)
 [ -n "$CCODE" ] || bad "device C got no join code"
+H C confirm yes >/dev/null || bad "device C could not confirm its code"
 echo "$CCODE" >"$OUT/shots-join/c-code.txt"
 
 wait $APPPID; RC=$?

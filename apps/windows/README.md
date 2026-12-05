@@ -41,8 +41,8 @@ as the app icon and as an accent on join codes and the badge on Devices.
   (asks first); **Import CSV…** (reminds the user to delete the plain-text file); **Export backup…** (passphrase typed
   twice, at least 8 characters, encrypted by the daemon); **Import backup…** (wrong passphrase is refused with a reason).
 - **Devices**: this device and the others, connected or offline; **join requests** with name, code and
-  Approve / Deny; **Remove** asks first and says what removal does and does not do (the removed device keeps what it
-  already had). A request that arrives while another page is open raises a notice in the window; the tray icon gets a
+  Approve / Deny; **Remove** asks first and says what removal does and does not do (a removed device erases its data when it next
+  comes online, and one that never does keeps it). A request that arrives while another page is open raises a notice in the window; the tray icon gets a
   dot and its tooltip says how many devices are waiting. There is no Windows toast notification.
 - **Settings**: pause / resume recording copies, **Start Hush when I sign in** (per-user `Run` registry key), the
   shortcuts (fixed in this version) and the version.

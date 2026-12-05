@@ -4,7 +4,7 @@
 //! associative and idempotent, so replicas converge regardless of delivery order.
 
 use crate::hlc::Hlc;
-use crate::identity::{verify_sig, DeviceKey, PublicKey};
+use crate::identity::{stmt_hash, verify_sig, DeviceKey, PublicKey, StmtHash};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -49,6 +49,11 @@ impl SignedOp {
     pub fn verify(&self) -> Result<()> {
         verify_sig(&self.op.device, &Self::bytes(&self.op), &self.sig)
     }
+
+    /// What a removal lists to keep this op valid (see `membership`).
+    pub fn hash(&self) -> StmtHash {
+        stmt_hash(&Self::bytes(&self.op))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,7 +76,14 @@ impl LwwMap {
 
     /// Apply an op from a device in `trusted`. Returns whether state changed.
     pub fn apply(&mut self, signed: &SignedOp, trusted: &HashSet<PublicKey>) -> Result<bool> {
-        if !trusted.contains(&signed.op.device) {
+        self.apply_if(signed, |op, _| trusted.contains(&op.device))
+    }
+
+    /// Apply an op if `accept(op, hash)` says its writer may write it: a member, or a removed device whose
+    /// removal kept this op (`Membership::accepts_op`). Removing a device must not make the entries it wrote
+    /// disappear, here or on a device that joins later; and it must not let it write more.
+    pub fn apply_if(&mut self, signed: &SignedOp, accept: impl Fn(&Op, StmtHash) -> bool) -> Result<bool> {
+        if !accept(&signed.op, signed.hash()) {
             return Err(Error::UntrustedDevice);
         }
         signed.verify()?;
@@ -154,6 +166,20 @@ mod tests {
         let mut forged = put(&a, 1, 1, b"x");
         forged.op.kind = OpKind::Put(b"tampered".to_vec());
         assert_eq!(m.apply(&forged, &trusted), Err(Error::BadSignature));
+    }
+
+    #[test]
+    fn the_acceptance_rule_decides_per_op() {
+        let (a, b) = (DeviceKey::generate(), DeviceKey::generate());
+        let before = put(&b, 1, 100, b"before");
+        let keep = before.hash();
+        let mut m = LwwMap::new();
+        let rule = |op: &Op, h: StmtHash| op.device == a.public() || h == keep;
+        assert!(m.apply_if(&before, rule).unwrap());
+        assert_eq!(m.apply_if(&put(&b, 2, 50, b"backdated"), rule), Err(Error::UntrustedDevice));
+        assert_eq!(m.apply_if(&del(&b, 1, 101), rule), Err(Error::UntrustedDevice));
+        assert_eq!(m.get(&[1; 16]), Some(&b"before"[..]));
+        assert_ne!(put(&b, 1, 100, b"before").hash(), put(&b, 1, 100, b"other").hash());
     }
 
     #[test]

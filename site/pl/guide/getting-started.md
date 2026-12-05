@@ -45,7 +45,7 @@ hush init --name "Twoje imię"         # --save slowa.txt zapisze też słowa do
 
 Na nowym urządzeniu wybierz **Dołącz do moich urządzeń**. Pobliskie tożsamości są wymienione z nazwy, z urządzeniem, na którym je znaleziono („Alex, przez MacBook Pro”). Wybierz swoją, a nowe urządzenie pokaże **6-cyfrowy kod**.
 
-Na urządzeniu, które już masz, prośba pojawi się w **Urządzenia** z tym samym kodem (i jako powiadomienie). Wybierz **Zatwierdź** tylko wtedy, gdy kody są identyczne; inny kod oznacza, że coś stoi pomiędzy, więc wybierz **Odrzuć**.
+Na urządzeniu, które już masz, prośba pojawi się w **Urządzenia** z tym samym kodem (i jako powiadomienie). Wybierz **Zatwierdź** tylko wtedy, gdy kody są identyczne; inny kod oznacza, że coś stoi pomiędzy, więc wybierz **Odrzuć**. Potem na nowym urządzeniu odpowiedz **Tak, ten sam kod**: dołączy dopiero, gdy obie strony to sprawdzą. Urządzenie podszywające się pod Twoje pokazałoby inny kod albo na Twoim urządzeniu nie pojawiłaby się żadna prośba.
 
 <div class="shots">
 <figure><img src="/screens/mac-window-devices.png" alt="Strona Devices w macOS z prośbą o dołączenie, kodem i adresami tego Maca" /><figcaption>Zatwierdzanie nowego urządzenia na Macu.</figcaption></figure>
@@ -59,6 +59,7 @@ Na nowym urządzeniu:
 ```sh
 hush discover                 # tożsamości i urządzenia w sieci
 hush join "MacBook Pro"       # albo adres: hush join 100.64.0.7:4433
+                              # potem pyta: czy drugie urządzenie pokazuje ten sam kod?
 ```
 Na urządzeniu, któremu już ufasz:
 ```sh
@@ -129,14 +130,14 @@ hush vault export kopia.hush        # zaszyfrowane frazą
 
 ## 6. Usuwanie urządzenia i odzyskiwanie
 
-Zgubione urządzenie usuniesz na stronie **Urządzenia** (albo `hush remove tablet`). Żadne urządzenie mu już nie ufa, a nowe hasła używają świeżego klucza, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc zmień ważne hasła.
+Zgubione urządzenie usuniesz na stronie **Urządzenia** (albo `hush remove tablet`). Żadne urządzenie mu już nie ufa, a nowe hasła używają świeżego klucza, którego ono nie dostanie. Jeśli znów połączy się z siecią, skasuje swoje hasła i schowek, ale urządzenie w cudzych rękach może tego nie zrobić, więc zmień ważne hasła.
 
-Jeśli stracisz **wszystkie** urządzenia, potrzebujesz dwóch rzeczy: 24 słów i zaszyfrowanej kopii. Na świeżej instalacji wybierz **Nie mam już żadnego urządzenia**, wpisz słowa, a potem zaimportuj kopię.
+Jeśli skonfigurujesz nowe urządzenie 24 słowami, gdy Twoje pozostałe urządzenia wciąż działają, wpuszczą je z powrotem i dadzą mu wszystko. Jeśli stracisz **wszystkie** urządzenia, potrzebujesz też kopii zapasowej. Hush zapisuje ją codziennie na Twoich komputerach (zobacz [Kopie zapasowe](/pl/guide/identity#kopie-zapasowe)), a otworzą ją tylko te 24 słowa.
 
 ::: details Z wiersza poleceń
 ```sh
 hush restore                           # pyta o 24 słowa; ta sama tożsamość co wcześniej
-hush vault import-encrypted kopia.hush
+hush restore-backup "Hush backup 2026-12-05 1430.hushbackup"   # gdy nie zostało żadne inne urządzenie
 ```
 :::
 

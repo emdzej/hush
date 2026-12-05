@@ -222,6 +222,17 @@ pub fn write_clip(c: &ClipContent, transient: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Copy a password or code: hushd places it, so its clipboard watcher never records it as a clip (marked for
+/// clipboard history, cloud sync and monitors, and cleared after `clear_after`). Without a reachable hushd the
+/// app copies it itself, which is just as safe: then nothing is watching the clipboard to record it.
+pub async fn copy_secret_via(client: &hush_client::Client, secret: &str, clear_after: std::time::Duration) -> Result<(), String> {
+    if client.copy_secret(secret, clear_after).await.is_ok() {
+        return Ok(());
+    }
+    let s = secret.to_owned();
+    tokio::task::spawn_blocking(move || copy_secret(&s, clear_after)).await.map_err(|e| e.to_string())?
+}
+
 /// Copy a secret for a short time and clear it afterwards, unless something else was copied meanwhile.
 pub fn copy_secret(secret: &str, clear_after: std::time::Duration) -> Result<(), String> {
     {

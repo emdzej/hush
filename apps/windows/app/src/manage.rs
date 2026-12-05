@@ -345,6 +345,7 @@ impl Manage {
                 }
                 self.own_key = st.device_key.clone();
                 self.win.set_paused(st.paused);
+                self.win.set_previews(st.previews);
                 self.win.set_service_text(s(&if st.initialized {
                     trf!("{device} · {connected} of {total} devices connected", device = st.device_name, connected = st.connected + 1, total = st.devices.max(1))
                 } else {
@@ -356,6 +357,7 @@ impl Manage {
                     self.sync_screen();
                 }
                 if matches!(self.onboarding.screen, Screen::JoinWaiting { .. }) {
+                    self.win.set_join_confirmed(st.join_confirmed);
                     match self.onboarding.join_poll(&st, now_ms()) {
                         JoinProgress::Joined => {
                             self.sync_screen();
@@ -909,13 +911,16 @@ impl Manage {
     fn detail_copy_code(&mut self) {
         let Some(id) = self.selected_login.clone() else { return };
         let client = self.client.clone();
-        self.spawn(async move { client.vault_code(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
-            Ok(c) => match clipboard::copy_secret(&c.code, copy_clear_after()) {
+        self.spawn(
+            async move {
+                let c = client.vault_code(&id).await.map_err(|e| e.to_string())?;
+                crate::clipboard::copy_secret_via(&client, &c.code, copy_clear_after()).await
+            },
+            |m, r| match r {
                 Ok(()) => m.info(trf!("Code copied. It is removed from the clipboard in {seconds} seconds.", seconds = copy_clear_after().as_secs())),
                 Err(e) => m.error(e),
             },
-            Err(e) => m.error(e),
-        });
+        );
     }
 
     fn detail_reveal(&mut self) {
@@ -953,13 +958,16 @@ impl Manage {
     fn detail_copy_pass(&mut self) {
         let Some(id) = self.selected_login.clone() else { return };
         let client = self.client.clone();
-        self.spawn(async move { client.credential(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
-            Ok(cred) => match clipboard::copy_secret(&cred.password, copy_clear_after()) {
+        self.spawn(
+            async move {
+                let cred = client.credential(&id).await.map_err(|e| e.to_string())?;
+                crate::clipboard::copy_secret_via(&client, &cred.password, copy_clear_after()).await
+            },
+            |m, r| match r {
                 Ok(()) => m.info(trf!("Password copied. It is removed from the clipboard in {seconds} seconds.", seconds = copy_clear_after().as_secs())),
                 Err(e) => m.error(e),
             },
-            Err(e) => m.error(e),
-        });
+        );
     }
 
     fn detail_copy_user(&mut self) {
@@ -1239,6 +1247,19 @@ impl Manage {
         });
     }
 
+    /// On this (joining) device: the other device shows the same code, or not.
+    fn join_confirm(&mut self, same: bool) {
+        let client = self.client.clone();
+        self.spawn(async move { client.join_confirm(same).await.map_err(|e| e.to_string()) }, move |m, r| {
+            match r {
+                Ok(()) if same => m.win.set_join_confirmed(true),
+                Ok(()) => m.info(tr("Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.")),
+                Err(e) => m.error(e),
+            }
+            m.poll();
+        });
+    }
+
     fn deny(&mut self, i: usize) {
         let Some(p) = self.pending.get(i).cloned() else { return };
         let client = self.client.clone();
@@ -1256,6 +1277,16 @@ impl Manage {
     fn pause_toggled(&mut self, paused: bool) {
         let client = self.client.clone();
         self.spawn(async move { client.set_paused(paused).await.map_err(|e| e.to_string()) }, |m, r| {
+            if let Err(e) = r {
+                m.error(e);
+            }
+            m.poll();
+        });
+    }
+
+    fn previews_toggled(&mut self, on: bool) {
+        let client = self.client.clone();
+        self.spawn(async move { client.set_previews(on).await.map_err(|e| e.to_string()) }, |m, r| {
             if let Err(e) = r {
                 m.error(e);
             }
@@ -1350,9 +1381,11 @@ impl Manage {
 
         w.on_approve(|i| on_ui(move |m| m.approve(i.max(0) as usize)));
         w.on_deny(|i| on_ui(move |m| m.deny(i.max(0) as usize)));
+        w.on_join_confirm(|b| on_ui(move |m| m.join_confirm(b)));
         w.on_remove_device(|i| on_ui(move |m| m.remove_device_row(i.max(0) as usize)));
 
         w.on_pause_toggled(|b| on_ui(move |m| m.pause_toggled(b)));
+        w.on_previews_toggled(|b| on_ui(move |m| m.previews_toggled(b)));
         w.on_autostart_toggled(|b| on_ui(move |m| m.autostart_toggled(b)));
     }
 

@@ -124,6 +124,26 @@ impl App {
         let _ = if transient { cb.set_content(Some(&gdk::ContentProvider::new_union(&[provider, hint]))) } else { cb.set_content(Some(&provider)) };
     }
 
+    /// Copy a password or one-time code for 30 seconds. hushd places it, so its clipboard watcher never records it
+    /// as a clip; without a reachable hushd the app does it itself (nothing records it then either). Marked for
+    /// clipboard managers either way, and cleared after 30 s unless something else was copied meanwhile.
+    pub(crate) fn copy_secret(client: &ipc::Client, mut text: String) {
+        if client.copy_secret(&text, 30).is_ok() {
+            wipe(&mut text);
+            return;
+        }
+        Self::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: text.clone().into_bytes() }, true);
+        let expect = text.clone();
+        wipe(&mut text);
+        glib::spawn_future_local(async move {
+            glib::timeout_future(std::time::Duration::from_secs(30)).await;
+            let cb = Self::clipboard();
+            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
+                let _ = cb.set_content(None::<&gdk::ContentProvider>);
+            }
+        });
+    }
+
     /// Put `content` on the clipboard, send Ctrl+V, then put back what was there (text only).
     fn paste_content(self: &Rc<Self>, content: ipc::Content) {
         let this = self.clone();
@@ -293,16 +313,9 @@ impl App {
                     })
                     .await;
                     match r {
-                        Ok(Ok(Some(mut pw))) => {
+                        Ok(Ok(Some(pw))) => {
                             // Clipboard fallback with a short life: cleared after 30 s if unchanged.
-                            Self::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: pw.clone().into_bytes() }, true);
-                            let expect = pw.clone();
-                            wipe(&mut pw);
-                            glib::timeout_future(std::time::Duration::from_secs(30)).await;
-                            let cb = Self::clipboard();
-                            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
-                                let _ = cb.set_content(None::<&gdk::ContentProvider>);
-                            }
+                            Self::copy_secret(&this.client, pw);
                         }
                         Ok(Ok(None)) => {}
                         Ok(Err(e)) => notify(&this.gtk, tr("Hush: could not type"), &e),

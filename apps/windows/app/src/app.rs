@@ -380,13 +380,18 @@ impl Controller {
 
     fn hide_then_type(&mut self, cred: hush_client::models::Credential, kind: Choose) {
         self.hide();
+        if matches!(kind, Choose::Copy) {
+            let client = self.client.clone();
+            self.rt.spawn(async move {
+                if let Err(e) = clipboard::copy_secret_via(&client, &cred.password, copy_clear_after()).await {
+                    on_ui(move |ctl| ctl.notice(e));
+                }
+            });
+            return;
+        }
         self.rt.spawn_blocking(move || {
             match kind {
-                Choose::Copy => {
-                    if let Err(e) = clipboard::copy_secret(&cred.password, copy_clear_after()) {
-                        on_ui(move |ctl| ctl.notice(e));
-                    }
-                }
+                Choose::Copy => {}
                 Choose::UserOnly => {
                     std::thread::sleep(Duration::from_millis(120));
                     typing::type_text(&cred.username);
