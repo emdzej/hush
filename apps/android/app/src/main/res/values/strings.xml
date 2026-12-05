@@ -83,6 +83,9 @@
     <string name="set_about">About</string>
     <string name="set_privacy">Nothing leaves your devices. No telemetry.</string>
     <string name="pw_empty">No passwords yet. Add one, or import an Apple Passwords export from Settings.</string>
+    <string name="ble_switch">Sync over Bluetooth</string>
+    <string name="ble_note">Lets your Mac or PC reach this phone over Bluetooth when you share no network. Only while Hush is open.</string>
+    <string name="ble_unavailable">Bluetooth is off, or Hush is not allowed to use it.</string>
     <string name="wifi_title">Wi-Fi network</string>
     <string name="wifi_new">New Wi-Fi network</string>
     <string name="wifi_add">Add Wi-Fi network</string>

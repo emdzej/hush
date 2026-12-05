@@ -50,6 +50,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val message = MutableStateFlow<String?>(null)
     val failure = MutableStateFlow<String?>(null)
 
+    /** Bluetooth LE sync (Settings): whether it is on, and whether this phone has the radio at all. */
+    val bluetooth = MutableStateFlow(hushApp.bluetoothOn)
+    val bluetoothSupported = BleLink.supported(app)
+
+    fun setBluetooth(on: Boolean) {
+        val running = hushApp.setBluetooth(on)
+        bluetooth.value = on
+        if (on && !running) message.value = s(R.string.ble_unavailable)
+    }
+
     private var hush: Hush? = null
     private var poller: Job? = null
     private var holding = false
