@@ -85,7 +85,14 @@ async fn main() {
                 }
             }
         }
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(windows)]
+        {
+            // DPAPI needs nothing installed, so it is used even with `--keystore file`; it reads
+            // the plain files older versions wrote and rewrites them protected (M8).
+            let _ = want_file;
+            Arc::new(hush_keystore::windows::DpapiStore::new(data_dir.join("keys")).expect("create key directory"))
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             let _ = want_file;
             eprintln!("note: using a file-based key store; a native OS store is not implemented on this platform yet");

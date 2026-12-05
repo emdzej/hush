@@ -1,6 +1,6 @@
 # Bezpieczeństwo
 
-- **Klucze** są w magazynie systemu (Pęk kluczy na urządzeniach Apple, Secret Service na Linuksie, Android Keystore), nieeksportowalne tam, gdzie pozwala na to sprzęt. Windows nie ma jeszcze natywnego magazynu: klucze są w pliku, który może czytać tylko Twój użytkownik, dopóki magazyn DPAPI nie będzie gotowy.
+- **Klucze** są w magazynie systemu (Pęk kluczy na urządzeniach Apple, Secret Service na Linuksie, Android Keystore), nieeksportowalne tam, gdzie pozwala na to sprzęt. Na Windowsie klucze są szyfrowane przez DPAPI kluczem Twojego konta, więc pliki są bezużyteczne dla innego konta i na innym komputerze; klucze zapisane przez starsze wersje są zabezpieczane przy pierwszym odczycie.
 - **Dane na dysku** to baza SQLCipher; jej klucz wydaje magazyn systemu.
 - **Rekordy są podpisane** przez urządzenie, które je zapisało. Niesparowane lub usunięte urządzenia nie mogą wstrzykiwać danych.
 - **Żadne urządzenie nie ma klucza tożsamości.** Powstaje z 24 słów, gdy tworzysz lub odtwarzasz tożsamość, i zostaje porzucony. Urządzenia ręczą za urządzenia, które zatwierdziły; usunięte urządzenie nie może już zatwierdzać, usuwać ani zapisywać.

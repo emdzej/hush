@@ -14,6 +14,9 @@ pub mod macos;
 #[cfg(target_os = "linux")]
 pub mod linux;
 
+#[cfg(windows)]
+pub mod windows;
+
 pub mod wrapped;
 pub use wrapped::{SecretWrapper, WrappedKeyStore};
 
@@ -59,7 +62,7 @@ impl KeyStore for MemoryKeyStore {
 }
 
 /// Plain files, owner-only (0600) on Unix. This is a *fallback* for platforms without a native
-/// backend yet (Windows DPAPI is tracked separately; on Linux it is used when no Secret Service is running); it protects against
+/// backend yet (on Linux it is used when no Secret Service is running; Windows uses DPAPI, `windows::DpapiStore`); it protects against
 /// other users but not against malware running as you.
 pub struct FileKeyStore {
     dir: std::path::PathBuf,
