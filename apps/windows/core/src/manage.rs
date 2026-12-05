@@ -210,6 +210,8 @@ pub struct LoginRow {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    /// A Wi-Fi network rather than a login.
+    pub wifi: bool,
 }
 
 pub fn login_rows(entries: &[EntrySummary], query: &str) -> Vec<LoginRow> {
@@ -217,15 +219,66 @@ pub fn login_rows(entries: &[EntrySummary], query: &str) -> Vec<LoginRow> {
         .into_iter()
         .map(|e| {
             let host = display::context::host(&e.url);
-            let subtitle = match (e.username.is_empty(), host.is_empty()) {
+            let subtitle = if e.wifi { crate::i18n::tr("Wi-Fi network").to_owned() } else { match (e.username.is_empty(), host.is_empty()) {
                 (false, false) => format!("{} · {host}", e.username),
                 (false, true) => e.username.clone(),
                 (true, false) => host,
                 (true, true) => String::new(),
-            };
-            LoginRow { id: e.id, title: if e.title.is_empty() { crate::i18n::tr("(no name)").to_owned() } else { e.title }, subtitle }
+            } };
+            LoginRow { id: e.id, title: if e.title.is_empty() { crate::i18n::tr("(no name)").to_owned() } else { e.title }, subtitle, wifi: e.wifi }
         })
         .collect()
+}
+
+/// A QR code as an RGBA image: `scale` pixels per module, dark on white, with the 4-module quiet zone cameras need.
+/// Returns the side length in pixels and the pixels.
+pub fn qr_rgba(size: usize, modules: &[bool], scale: usize) -> (usize, Vec<u8>) {
+    let side = (size + 8) * scale;
+    let mut px = vec![255u8; side * side * 4];
+    if modules.len() != size * size {
+        return (side, px);
+    }
+    for y in 0..size {
+        for x in 0..size {
+            if !modules[y * size + x] {
+                continue;
+            }
+            for dy in 0..scale {
+                let row = ((y + 4) * scale + dy) * side;
+                for dx in 0..scale {
+                    let i = (row + (x + 4) * scale + dx) * 4;
+                    px[i..i + 3].copy_from_slice(&[0, 0, 0]);
+                }
+            }
+        }
+    }
+    (side, px)
+}
+
+/// The security choices in the Wi-Fi form, in order: what hushd expects, and the label shown.
+pub const WIFI_SECURITY: [&str; 3] = ["wpa", "wep", "none"];
+
+pub fn wifi_security_index(s: &str) -> i32 {
+    WIFI_SECURITY.iter().position(|x| *x == s).unwrap_or(0) as i32
+}
+
+pub fn wifi_security_label(s: &str) -> &'static str {
+    match s {
+        "wep" => "WEP",
+        "none" => crate::i18n::tr("Open (no password)"),
+        _ => "WPA/WPA2/WPA3",
+    }
+}
+
+/// What is wrong with the Wi-Fi form, if anything (hushd checks the details again).
+pub fn wifi_form_problem(ssid: &str, security: &str, password: &str) -> Option<&'static str> {
+    if ssid.trim().is_empty() {
+        return Some(crate::i18n::tr("Enter the network's name."));
+    }
+    if security != "none" && password.is_empty() {
+        return Some(crate::i18n::tr("Enter the network's password."));
+    }
+    None
 }
 
 pub fn logins_empty_text(total: usize, query: &str) -> &'static str {
@@ -290,6 +343,23 @@ mod tests {
 
     fn found(name: &str, key: &str, net: &str, addrs: &[&str]) -> Discovered {
         Discovered { name: name.into(), identity_name: String::new(), key: key.into(), net: net.into(), addrs: addrs.iter().map(|s| s.to_string()).collect(), ours: false }
+    }
+
+    #[test]
+    fn wifi_rows_qr_and_form_checks() {
+        let e = EntrySummary { id: "w".into(), title: "Home".into(), url: String::new(), username: String::new(), has_otp: false, wifi: true };
+        let r = login_rows(&[e], "");
+        assert!(r[0].wifi);
+        assert_eq!(r[0].subtitle, "Wi-Fi network");
+        let (side, px) = qr_rgba(2, &[true, false, false, true], 3);
+        assert_eq!(side, 30);
+        let at = |x: usize, y: usize| px[(y * side + x) * 4];
+        assert_eq!((at(0, 0), at(12, 12), at(15, 12), at(15, 15)), (255, 0, 255, 0), "quiet zone white, modules where set");
+        assert_eq!(wifi_security_index("wep"), 1);
+        assert_eq!(wifi_security_index("bogus"), 0);
+        assert!(wifi_form_problem(" ", "wpa", "x").is_some());
+        assert!(wifi_form_problem("Home", "wpa", "").is_some());
+        assert!(wifi_form_problem("Home", "none", "").is_none());
     }
 
     #[test]
@@ -412,7 +482,7 @@ mod tests {
 
     #[test]
     fn login_rows_show_username_and_site() {
-        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into(), has_otp: false };
+        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into(), has_otp: false, wifi: false };
         let rows = login_rows(&[e("1", "GitHub", "https://github.com/login", "alex"), e("2", "", "", ""), e("3", "Bank", "", "me")], "");
         assert_eq!(rows[0].subtitle, "alex · github.com");
         assert_eq!(rows[1].title, "(no name)");

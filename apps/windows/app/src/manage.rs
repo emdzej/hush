@@ -421,7 +421,7 @@ impl Manage {
     fn render_logins(&mut self) {
         let q = self.win.get_login_search().to_string();
         self.shown_logins = logic::login_rows(&self.logins, &q);
-        let data: Vec<LoginRowData> = self.shown_logins.iter().map(|r| LoginRowData { id: s(&r.id), title: s(&r.title), subtitle: s(&r.subtitle) }).collect();
+        let data: Vec<LoginRowData> = self.shown_logins.iter().map(|r| LoginRowData { id: s(&r.id), title: s(&r.title), subtitle: s(&r.subtitle), wifi: r.wifi }).collect();
         self.win.set_logins(ModelRc::new(VecModel::from(data)));
         self.win.set_logins_empty(s(logic::logins_empty_text(self.logins.len(), &q)));
         let idx = self.selected_login.as_ref().and_then(|id| self.shown_logins.iter().position(|r| &r.id == id));
@@ -717,6 +717,9 @@ impl Manage {
         self.win.set_detail_user(s(&row.subtitle));
         self.win.set_detail_notes(s(""));
         self.win.set_detail_has_otp(false);
+        self.win.set_detail_wifi(row.wifi);
+        self.win.set_detail_ssid(s(""));
+        self.win.set_detail_qr(slint::Image::default());
         self.otp_ticket += 1;
         // The password comes along but is dropped at once: only what is not secret is kept for display.
         let client = self.client.clone();
@@ -729,9 +732,135 @@ impl Manage {
                     m.win.set_detail_user(s(&cred.username));
                     m.win.set_detail_notes(s(&cred.notes));
                     if !cred.otp.is_empty() { m.start_otp(cred.id.clone()); }
+                    if let Some(w) = &cred.wifi {
+                        m.win.set_detail_wifi(true);
+                        m.win.set_detail_ssid(s(&w.ssid));
+                        m.win.set_detail_wifi_security(s(logic::wifi_security_label(&w.security)));
+                        m.win.set_detail_wifi_open(w.security == "none");
+                        m.win.set_detail_wifi_hidden(w.hidden);
+                        m.show_wifi_qr(cred.id.clone());
+                    }
                 }
             }
         });
+    }
+
+    /// The network's join QR code, drawn from the modules hushd computes.
+    fn show_wifi_qr(&mut self, id: String) {
+        let client = self.client.clone();
+        self.spawn(async move { client.vault_wifi(&id).await.map_err(|e| e.to_string()) }, |m, r| {
+            if let Ok(share) = r {
+                if m.selected_login.as_deref() == Some(share.id.as_str()) {
+                    let (side, px) = logic::qr_rgba(share.qr_size, &share.qr_modules, 6);
+                    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px, side as u32, side as u32);
+                    m.win.set_detail_qr(slint::Image::from_rgba8(buf));
+                }
+            }
+        });
+    }
+
+    fn detail_copy_ssid(&mut self) {
+        let ssid = self.win.get_detail_ssid().to_string();
+        match clipboard::set_text(&ssid) {
+            Ok(()) => self.info(tr("Network name copied.")),
+            Err(e) => self.error(e),
+        }
+    }
+
+    /// Connect this PC through `netsh wlan` (a per-user profile, then connect).
+    fn detail_wifi_join(&mut self) {
+        let Some(id) = self.selected_login.clone() else { return };
+        let client = self.client.clone();
+        self.spawn(
+            async move {
+                let share = client.vault_wifi(&id).await.map_err(|e| e.to_string())?;
+                let w = hush_client::WifiDto { ssid: share.ssid.clone(), security: share.security.clone(), hidden: share.hidden };
+                let password = share.password.clone();
+                tokio::task::spawn_blocking(move || hush_client::wifi::join(&w, &password)).await.map_err(|e| e.to_string())??;
+                Ok::<String, String>(share.ssid)
+            },
+            |m, r| match r {
+                Ok(ssid) => m.info(trf!("Joining {name}.", name = ssid)),
+                Err(e) => m.error(e),
+            },
+        );
+    }
+
+    fn login_add_wifi(&mut self) {
+        self.editing = None;
+        self.clear_form();
+        self.win.set_form_ssid(s(""));
+        self.win.set_form_wifi_security(0);
+        self.win.set_form_wifi_hidden(false);
+        self.win.set_form_heading(s(tr("Add Wi-Fi network")));
+        self.win.set_sheet_error(s(""));
+        self.win.set_sheet(5);
+    }
+
+    fn wifi_form_save(&mut self) {
+        let ssid = self.win.get_form_ssid().trim().to_owned();
+        let security = logic::WIFI_SECURITY.get(self.win.get_form_wifi_security().max(0) as usize).copied().unwrap_or("wpa").to_owned();
+        let password = if security == "none" { String::new() } else { self.win.get_form_pass().to_string() };
+        if let Some(p) = logic::wifi_form_problem(&ssid, &security, &password) {
+            return self.win.set_sheet_error(s(p));
+        }
+        let title = if self.editing.is_some() { self.win.get_form_title().trim().to_owned() } else { String::new() };
+        let dto = EntryDto {
+            title,
+            url: String::new(),
+            username: String::new(),
+            password,
+            notes: self.win.get_form_notes().to_string(),
+            otp: String::new(),
+            wifi: Some(hush_client::WifiDto { ssid, security, hidden: self.win.get_form_wifi_hidden() }),
+        };
+        let editing = self.editing.clone();
+        let client = self.client.clone();
+        self.spawn(
+            async move {
+                match &editing {
+                    Some(id) => client.vault_update(id, dto).await.map(|_| id.clone()),
+                    None => client.vault_add(dto).await,
+                }
+                .map_err(|e| e.to_string())
+            },
+            |m, r| match r {
+                Ok(id) => {
+                    m.close_sheet();
+                    m.selected_login = Some(id);
+                    m.info(tr("Saved."));
+                    m.poll();
+                }
+                Err(e) => m.win.set_sheet_error(s(&e)),
+            },
+        );
+    }
+
+    /// Save the networks Windows knows (`netsh wlan export profile key=clear`) that are not in the vault yet.
+    fn wifi_import(&mut self) {
+        let client = self.client.clone();
+        let have: Vec<String> = self.logins.iter().filter(|e| e.wifi).map(|e| e.title.clone()).collect();
+        self.spawn(
+            async move {
+                let saved = tokio::task::spawn_blocking(|| hush_client::wifi::saved(None)).await.map_err(|e| e.to_string())??;
+                let mut added = 0usize;
+                for n in saved {
+                    if have.contains(&n.wifi.ssid) {
+                        continue;
+                    }
+                    let dto = EntryDto { title: String::new(), url: String::new(), username: String::new(), password: n.password, notes: String::new(), otp: String::new(), wifi: Some(n.wifi) };
+                    if client.vault_add(dto).await.is_ok() {
+                        added += 1;
+                    }
+                }
+                Ok::<usize, String>(added)
+            },
+            |m, r| match r {
+                Ok(0) => m.info(tr("No new Wi-Fi networks to import.")),
+                Ok(n) => { m.info(trf!("Imported {count} Wi-Fi networks.", count = n)); m.poll(); }
+                Err(e) => m.error(e),
+            },
+        );
     }
 
     /// Show the login's one-time code and count it down; fetch the next one when it runs out.
@@ -853,6 +982,20 @@ impl Manage {
         let Some(id) = self.selected_login.clone() else { return };
         let client = self.client.clone();
         self.spawn(async move { client.credential(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
+            Ok(cred) if cred.wifi.is_some() => {
+                let w = cred.wifi.clone().unwrap_or_default();
+                m.clear_form();
+                m.editing = Some(cred.id.clone());
+                m.win.set_form_title(s(&cred.title));
+                m.win.set_form_ssid(s(&w.ssid));
+                m.win.set_form_wifi_security(logic::wifi_security_index(&w.security));
+                m.win.set_form_wifi_hidden(w.hidden);
+                m.win.set_form_pass(s(&cred.password));
+                m.win.set_form_notes(s(&cred.notes));
+                m.win.set_form_heading(s(tr("Edit Wi-Fi network")));
+                m.win.set_sheet_error(s(""));
+                m.win.set_sheet(5);
+            }
             Ok(cred) => {
                 m.editing = Some(cred.id.clone());
                 m.win.set_form_title(s(&cred.title));
@@ -888,7 +1031,7 @@ impl Manage {
         if let Err(e) = form.validate() {
             return self.win.set_sheet_error(s(e));
         }
-        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone(), otp: self.win.get_form_otp().trim().to_owned() };
+        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone(), otp: self.win.get_form_otp().trim().to_owned(), wifi: None };
         let editing = self.editing.clone();
         let client = self.client.clone();
         self.spawn(
@@ -1183,6 +1326,11 @@ impl Manage {
         w.on_login_search_edited(|_| on_ui(|m| m.render_logins()));
         w.on_login_select(|i| on_ui(move |m| m.login_select(i.max(0) as usize)));
         w.on_login_add(|| on_ui(|m| m.login_add()));
+        w.on_login_add_wifi(|| on_ui(|m| m.login_add_wifi()));
+        w.on_wifi_form_save(|| on_ui(|m| m.wifi_form_save()));
+        w.on_wifi_import(|| on_ui(|m| m.wifi_import()));
+        w.on_detail_copy_ssid(|| on_ui(|m| m.detail_copy_ssid()));
+        w.on_detail_wifi_join(|| on_ui(|m| m.detail_wifi_join()));
         w.on_import_csv(|| on_ui(|m| m.import_csv()));
         w.on_export_backup(|| on_ui(|m| m.export_backup()));
         w.on_import_backup(|| on_ui(|m| m.import_backup()));
@@ -1287,6 +1435,18 @@ impl Manage {
         self.win.set_form_user(s(user));
         self.win.set_form_pass(s(pass));
         self.win.set_form_notes(s(notes));
+    }
+    pub fn t_login_add_wifi(&mut self) {
+        self.login_add_wifi();
+    }
+    pub fn t_wifi_form(&mut self, ssid: &str, security: i32, pass: &str, hidden: bool) {
+        self.win.set_form_ssid(s(ssid));
+        self.win.set_form_wifi_security(security);
+        self.win.set_form_pass(s(pass));
+        self.win.set_form_wifi_hidden(hidden);
+    }
+    pub fn t_wifi_form_save(&mut self) {
+        self.wifi_form_save();
     }
     pub fn t_form_save(&mut self) {
         self.form_save()
@@ -1463,6 +1623,9 @@ impl Manage {
             detail_user: w.get_detail_user().to_string(),
             detail_pass_revealed: w.get_detail_revealed(),
             detail_pass: w.get_detail_pass().to_string(),
+            detail_wifi: w.get_detail_wifi(),
+            detail_ssid: w.get_detail_ssid().to_string(),
+            detail_qr_px: w.get_detail_qr().size().width,
             devices: w.get_devices().iter().map(|d| format!("{} | {}", d.name, d.state)).collect(),
             pending: w.get_pending().iter().map(|p| format!("{} | {}", p.name, p.code)).collect(),
             sheet_error: w.get_sheet_error().to_string(),
@@ -1504,6 +1667,10 @@ pub struct UiState {
     pub detail_user: String,
     pub detail_pass_revealed: bool,
     pub detail_pass: String,
+    pub detail_wifi: bool,
+    pub detail_ssid: String,
+    /// Width of the shown QR code image, 0 when there is none.
+    pub detail_qr_px: u32,
     pub devices: Vec<String>,
     pub pending: Vec<String>,
     pub sheet_error: String,

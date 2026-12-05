@@ -188,7 +188,7 @@ mod tests {
     }
 
     fn entry(title: &str, url: &str, user: &str) -> EntrySummary {
-        EntrySummary { id: format!("id-{title}"), title: title.into(), url: url.into(), username: user.into(), has_otp: false }
+        EntrySummary { id: format!("id-{title}"), title: title.into(), url: url.into(), username: user.into(), has_otp: false, wifi: false }
     }
 
     #[test]

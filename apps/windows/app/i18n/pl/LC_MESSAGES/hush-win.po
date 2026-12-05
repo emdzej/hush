@@ -9,6 +9,9 @@ msgstr "Skopiowane hasło znika ze schowka po 30 sekundach."
 msgid "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick."
 msgstr "Kopia tekstowa z 24 ponumerowanymi słowami. Trzymaj ją poza siecią, np. na pendrivie."
 
+msgid "Add Wi-Fi network"
+msgstr "Dodaj sieć Wi-Fi"
+
 msgid "Add login"
 msgstr "Dodaj hasło"
 
@@ -90,6 +93,9 @@ msgstr "Plik: "
 msgid "Have a pen and paper ready. Do not take a screenshot or save them on this computer."
 msgstr "Przygotuj kartkę i długopis. Nie rób zrzutu ekranu i nie zapisuj ich na tym komputerze."
 
+msgid "Hidden network"
+msgstr "Sieć ukryta"
+
 msgid "Hide"
 msgstr "Ukryj"
 
@@ -129,11 +135,17 @@ msgstr "Importuj kopię…"
 msgid "Import backup…"
 msgstr "Importuj kopię…"
 
+msgid "Import saved Wi-Fi"
+msgstr "Importuj zapisane sieci Wi-Fi"
+
 msgid "Join"
 msgstr "Dołącz"
 
 msgid "Join my other devices"
 msgstr "Dołącz do moich urządzeń"
+
+msgid "Join on this PC"
+msgstr "Połącz na tym komputerze"
 
 msgid "Join your existing network. The other device must approve this one."
 msgstr "Dołącz do swojej sieci. Drugie urządzenie musi zatwierdzić to."
@@ -146,6 +158,12 @@ msgstr "Szukam urządzeń w tej sieci…"
 
 msgid "Name"
 msgstr "Nazwa"
+
+msgid "Network"
+msgstr "Sieć"
+
+msgid "Network name"
+msgstr "Nazwa sieci"
 
 msgid "New name"
 msgstr "Nowa nazwa"
@@ -161,6 +179,9 @@ msgstr "Na tamtym urządzeniu otwórz Hush, przejdź do Urządzeń i zatwierdź 
 
 msgid "One-time code"
 msgstr "Kod jednorazowy"
+
+msgid "Open (no password)"
+msgstr "Otwarta (bez hasła)"
 
 msgid "Or enter an address (another network, or over a VPN such as Tailscale)"
 msgstr "Albo wpisz adres (inna sieć lub VPN, np. Tailscale)"
@@ -182,6 +203,9 @@ msgstr "Wybierz urządzenie w tej sieci albo wpisz jego adres. Zobaczysz kod do 
 
 msgid "Pin"
 msgstr "Przypnij"
+
+msgid "Point a phone's camera at this code to join."
+msgstr "Skieruj aparat telefonu na ten kod, aby się połączyć."
 
 msgid "Remove"
 msgstr "Usuń"
@@ -215,6 +239,9 @@ msgstr "Szukaj w schowku"
 
 msgid "Search logins"
 msgstr "Szukaj haseł"
+
+msgid "Security"
+msgstr "Zabezpieczenia"
 
 msgid "Select a login to see it, or add one."
 msgstr "Wybierz hasło, aby je zobaczyć, albo dodaj nowe."
@@ -311,4 +338,7 @@ msgstr "{} s"
 
 msgid "{} wants to join"
 msgstr "{} chce dołączyć"
+
+msgid "{} · hidden network"
+msgstr "{} · sieć ukryta"
 

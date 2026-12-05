@@ -101,5 +101,15 @@
   "e.g. your name": "np. Twoje imię",
   "otpauth:// link or setup key": "link otpauth:// lub klucz konfiguracji",
   "{} s": "{} s",
-  "{} wants to join": "{} chce dołączyć"
+  "{} wants to join": "{} chce dołączyć",
+  "Add Wi-Fi network": "Dodaj sieć Wi-Fi",
+  "Hidden network": "Sieć ukryta",
+  "Import saved Wi-Fi": "Importuj zapisane sieci Wi-Fi",
+  "Join on this PC": "Połącz na tym komputerze",
+  "Network": "Sieć",
+  "Network name": "Nazwa sieci",
+  "Open (no password)": "Otwarta (bez hasła)",
+  "Point a phone's camera at this code to join.": "Skieruj aparat telefonu na ten kod, aby się połączyć.",
+  "Security": "Zabezpieczenia",
+  "{} · hidden network": "{} · sieć ukryta"
 }
