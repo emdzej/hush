@@ -131,5 +131,7 @@
   "Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.": "Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje.",
   "Approve": "Zatwierdź",
   "Approve “{name}”?": "Zatwierdzić „{name}”?",
-  "Approve only if “{name}” shows exactly {code}. Approving gives it every password and clip.": "Zatwierdź tylko, jeśli „{name}” pokazuje dokładnie {code}. Zatwierdzenie daje mu dostęp do wszystkich haseł i schowka."
+  "Approve only if “{name}” shows exactly {code}. Approving gives it every password and clip.": "Zatwierdź tylko, jeśli „{name}” pokazuje dokładnie {code}. Zatwierdzenie daje mu dostęp do wszystkich haseł i schowka.",
+  "Another window came to the front, so nothing was typed.": "Na pierwszy plan wyszło inne okno, więc nic nie zostało wpisane.",
+  "Matched by the window title, which a web page can choose. Check the site, then press again to type.": "Dopasowano po tytule okna, który strona internetowa może sama ustawić. Sprawdź stronę i naciśnij ponownie, by wpisać."
 }
