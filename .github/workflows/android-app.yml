@@ -17,6 +17,9 @@ jobs:
         with:
           targets: aarch64-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
+      # The host-side bindings generator builds the engine for the runner, and hushd's Bluetooth central needs D-Bus.
+      - name: system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
       - name: cargo-ndk
         run: cargo install cargo-ndk --locked
       - name: build engine and bindings
