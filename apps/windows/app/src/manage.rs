@@ -505,7 +505,7 @@ impl Manage {
             Screen::Phrase { words, .. } => phrase::file_text(words),
             _ => return self.error(tr("The recovery words are not on screen.")),
         };
-        match std::fs::write(&path, text.as_bytes()) {
+        match hush_client::winsec::write_private(&path, text.as_bytes()) {
             Ok(()) => self.info(trf!("Saved to {path}. Anyone with this file can rebuild your identity: keep it offline.", path = path.display())),
             Err(e) => self.error(trf!("Could not save the file: {error}", error = e)),
         }
@@ -1186,7 +1186,8 @@ impl Manage {
         self.spawn(
             async move {
                 let bytes = client.export_backup(&passphrase).await.map_err(|e| e.to_string())?;
-                tokio::fs::write(&path, bytes).await.map_err(|e| e.to_string())
+                // Owner-only, like the recovery phrase (L16).
+                tokio::task::spawn_blocking(move || hush_client::winsec::write_private(&path, &bytes)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
             },
             move |m, r| match r {
                 Ok(()) => {
