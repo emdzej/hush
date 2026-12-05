@@ -32,7 +32,7 @@ Hush zaczyna od ekranu powitalnego. Nadaj tożsamości nazwę (zwykle własne im
 <figure><img src="/screens/mac-phrase.png" alt="24 słowa odzyskiwania z przyciskiem Save to file" /><figcaption>24 słowa odzyskiwania, pokazywane tylko raz.</figcaption></figure>
 </div>
 
-Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je albo użyj **Zapisz do pliku…** i trzymaj plik poza siecią. To jedyna droga powrotu, jeśli stracisz wszystkie urządzenia; nikt ich za Ciebie nie odzyska. Zaznacz pole, by przejść dalej.
+Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze; Hush nie proponuje zapisu do pliku, bo plik można skopiować lub zsynchronizować bez Twojej wiedzy. To jedyna droga powrotu, jeśli stracisz wszystkie urządzenia; nikt ich za Ciebie nie odzyska. Zaznacz pole, by przejść dalej.
 
 ::: details Z wiersza poleceń
 ```sh

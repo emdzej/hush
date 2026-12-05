@@ -6,7 +6,7 @@ This is a walk through using Hush day to day, from the first device to recoverin
 
 Open Hush. The first time, its window shows the welcome screen: give the identity a name (yours, usually; your other devices see it when they join) and choose **Create identity**.
 
-Hush then shows **24 recovery words, once**. Write them on paper, or use **Save to file…** and keep the file offline. They rebuild your identity if you ever lose every device; nobody else can recover it for you.
+Hush then shows **24 recovery words, once**. Write them on paper; Hush does not save them to a file. They rebuild your identity if you ever lose every device; nobody else can recover it for you.
 
 <div class="shots">
 <figure><img src="/screens/mac-welcome.png" alt="Hush welcome screen on macOS" /><figcaption>The welcome screen on a Mac.</figcaption></figure>

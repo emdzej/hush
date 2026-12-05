@@ -6,7 +6,7 @@ To przewodnik po codziennym używaniu Hush, od pierwszego urządzenia po odzyski
 
 Otwórz Hush. Za pierwszym razem okno pokazuje ekran powitalny: nadaj tożsamości nazwę (zwykle własne imię; pozostałe urządzenia zobaczą ją przy dołączaniu) i wybierz **Utwórz tożsamość**.
 
-Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze albo użyj **Zapisz do pliku…** i trzymaj plik poza siecią. Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska.
+Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze; Hush nie zapisuje ich do pliku. Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska.
 
 <div class="shots">
 <figure><img src="/screens/mac-welcome.png" alt="Ekran powitalny Hush w macOS" /><figcaption>Ekran powitalny na Macu.</figcaption></figure>

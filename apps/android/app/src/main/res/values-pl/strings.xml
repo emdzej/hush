@@ -140,13 +140,8 @@
     <string name="set_pass_note">Będzie potrzebne do importu kopii. Nie da się go odzyskać.</string>
     <string name="ob_phrase">Fraza odzyskiwania</string>
     <string name="ob_phrase_note">Zapisz te 24 słowa po kolei i trzymaj je w bezpiecznym miejscu. To jedyna droga powrotu, jeśli stracisz wszystkie urządzenia. Są pokazywane tylko raz.</string>
-    <string name="ob_save_file">Zapisz do pliku…</string>
+    <string name="ob_no_file">Zapisz je na papierze. Hush nie zapisuje ich do pliku: plik można skopiować lub zsynchronizować bez Twojej wiedzy.</string>
     <string name="ob_wrote">Słowa są zapisane</string>
-    <string name="ob_saved">Zapisano. Trzymaj ten plik poza siecią.</string>
-    <string name="ob_save_failed">Nie udało się zapisać pliku</string>
-    <string name="ob_file_name">Fraza odzyskiwania Hush.txt</string>
-    <string name="ob_file_title">Fraza odzyskiwania Hush</string>
-    <string name="ob_file_note">Każdy, kto zna te słowa, może odtworzyć Twoją tożsamość. Trzymaj ten plik poza siecią.</string>
     <string name="ob_waiting">Czekam na zatwierdzenie</string>
     <string name="ob_join_ask">Czy Twoje drugie urządzenie pokazuje ten kod?</string>
     <string name="ob_join_same">Tak, ten sam kod</string>

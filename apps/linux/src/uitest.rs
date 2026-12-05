@@ -191,23 +191,6 @@ async fn create(r: &Run) {
     r.ok("Continue is disabled until \"I wrote it down\" is ticked");
     r.shot(&format!("{tag}02-phrase")).await;
 
-    // "Save to file…": the file dialog itself is not driven, but the code behind it is.
-    let file = r.dir.join("Hush recovery phrase.txt");
-    if let Err(e) = r.m.write_phrase_file(&file) {
-        r.fail(&format!("saving the phrase failed: {e}"));
-    }
-    let text = std::fs::read_to_string(&file).unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
-    if mode != 0o600 {
-        r.fail(&format!("phrase file mode is {mode:o}, expected 600"));
-    }
-    let head = format!("{}\n{}\n\n1. ", crate::i18n::tr("Hush recovery phrase"), crate::i18n::tr("Anyone with these words can rebuild your identity. Keep this file offline."));
-    if !text.starts_with(&head) || text.lines().count() != 3 + 24 {
-        r.fail("phrase file content is not in the agreed format");
-    }
-    r.ok("phrase file has the agreed format and mode 0600");
-
     find_any("wrote-it-down").unwrap().downcast::<gtk::CheckButton>().unwrap().set_active(true);
     r.until("Continue enabled after ticking", 5, || find_any("phrase-continue").map(|w| w.is_sensitive()).unwrap_or(false)).await;
     r.click("phrase-continue");

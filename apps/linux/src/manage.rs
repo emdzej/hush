@@ -592,12 +592,7 @@ impl Manager {
             c.append(&self.phrase_grid);
             c
         }));
-        let save = gtk::Button::with_label(tr("Save to file…"));
-        save.set_halign(gtk::Align::Start);
-        save.set_widget_name("save-phrase");
-        let this = self.clone();
-        save.connect_clicked(move |_| this.save_phrase());
-        b.append(&save);
+        b.append(&label(tr("Write them on paper. Hush does not save them to a file: a file can be copied or synced without you noticing.")));
         let check = gtk::CheckButton::with_label(tr("I wrote it down"));
         check.set_widget_name("wrote-it-down");
         b.append(&check);
@@ -624,35 +619,12 @@ impl Manager {
         scrolled(&b).upcast()
     }
 
-    /// Write the recovery phrase to `path` (owner-only). Used by the Save dialog and by the CI test.
-    pub fn write_phrase_file(&self, path: &std::path::Path) -> Result<(), String> {
-        let text = self.phrase.borrow().as_ref().map(|p| model::recovery_file_text(p)).ok_or(tr("no phrase is showing"))?;
-        write_private(path, text.as_bytes()).map_err(|e| e.to_string())
-    }
-
     pub fn page(&self) -> String {
         self.root.visible_child_name().map(|s| s.to_string()).unwrap_or_default()
     }
 
     pub fn show_tab(&self, name: &str) {
         self.tabs.set_visible_child_name(name);
-    }
-
-    fn save_phrase(self: &Rc<Self>) {
-        let Some(text) = self.phrase.borrow().as_ref().map(|p| model::recovery_file_text(p)) else { return };
-        let this = self.clone();
-        glib::spawn_future_local(async move {
-            let dlg = gtk::FileDialog::builder().title(tr("Save recovery phrase")).initial_name(tr("Hush recovery phrase.txt")).build();
-            if let Ok(file) = dlg.save_future(Some(&this.window)).await {
-                match file.path() {
-                    Some(p) => match write_private(&p, text.as_bytes()) {
-                        Ok(()) => this.say(tr("Saved (readable only by you). Keep that file offline.")),
-                        Err(e) => this.fail(&fmt(tr("Could not save the file: %@"), &[&e])),
-                    },
-                    None => this.fail(tr("That location cannot be written to.")),
-                }
-            }
-        });
     }
 
     // ------------------------------------------------------------------------------------------

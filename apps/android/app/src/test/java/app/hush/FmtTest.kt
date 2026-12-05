@@ -32,7 +32,4 @@ class FmtTest {
         assertFalse(Fmt.matches("https://example.com", "android://com.example.app"))
         assertFalse(Fmt.matches("android://com.example.app", "android://com.example.evil"))
     }
-    @Test fun recoveryFile() {
-        assertEquals("Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. hour\n2. fatal\n", Fmt.recoveryFile("hour fatal"))
-    }
 }

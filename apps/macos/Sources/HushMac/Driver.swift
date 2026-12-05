@@ -265,25 +265,7 @@ final class Driver {
         check("there is no copy-to-clipboard control on that screen", find { self.text($0).lowercased().contains("copy") && self.role($0) == "AXButton" } == nil)
         check("Continue is disabled until the box is ticked", enabled("phrase-continue") == false)
         await snap("02-recovery-phrase")
-        // Save to file…: plain text, numbered words, a warning line, owner-only permissions.
-        let phraseFile = (env["HUSHMAC_TEST_BACKUP"] ?? "/tmp/hushmac-backup.hush") + ".phrase.txt"
-        try? FileManager.default.removeItem(atPath: phraseFile)
-        setenv("HUSHMAC_TEST_SAVE_PATH", phraseFile, 1)
-        check("the phrase screen offers Save to file…", has("phrase-save"))
-        await press("phrase-save")
-        check("Save to file wrote the file", await waitFor({ FileManager.default.fileExists(atPath: phraseFile) }))
-        let pf = (try? String(contentsOfFile: phraseFile, encoding: .utf8)) ?? ""
-        let pl = pf.components(separatedBy: "\n")
-        check("…a title line, then the one-line warning", pl.count > 2 && pl[0] == "Hush recovery phrase" && pl[1] == "Anyone with these words can rebuild your identity. Keep this file offline.", pl.prefix(2).joined(separator: " | "))
-        let fileWords = pl.compactMap { l -> String? in
-            guard let r = l.range(of: #"^\s*\d+\. (\S+)$"#, options: .regularExpression) else { return nil }
-            return String(l[r]).split(separator: " ").last.map(String.init)
-        }
-        check("…then the 24 numbered words, the same ones as on screen", fileWords == words, "\(fileWords.count) words")
-        let pmode = ((try? FileManager.default.attributesOfItem(atPath: phraseFile))?[.posixPermissions] as? Int) ?? 0
-        check("…readable only by you (0600)", pmode == 0o600, String(pmode, radix: 8))
-        try? FileManager.default.removeItem(atPath: phraseFile)
-        unsetenv("HUSHMAC_TEST_SAVE_PATH")
+        check("the phrase screen offers no Save to file (L11)", !has("phrase-save"))
         await press("phrase-confirm")
         await sleep(300)
         check("…and enabled after ticking “I wrote it down”", enabled("phrase-continue") == true)

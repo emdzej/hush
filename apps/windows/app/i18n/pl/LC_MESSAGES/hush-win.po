@@ -9,9 +9,6 @@ msgstr "Skopiowane hasło znika ze schowka po 30 sekundach."
 msgid "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are."
 msgstr "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
 
-msgid "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick."
-msgstr "Kopia tekstowa z 24 ponumerowanymi słowami. Trzymaj ją poza siecią, np. na pendrivie."
-
 msgid "Add Wi-Fi network"
 msgstr "Dodaj sieć Wi-Fi"
 
@@ -129,8 +126,8 @@ msgstr "Używam już Hush na innym urządzeniu"
 msgid "I lost all my devices"
 msgstr "Nie mam już żadnego urządzenia"
 
-msgid "I wrote all 24 words down, or saved them somewhere safe"
-msgstr "Wszystkie 24 słowa są zapisane w bezpiecznym miejscu"
+msgid "I wrote all 24 words down"
+msgstr "Wszystkie 24 słowa są zapisane"
 
 msgid "Identity name"
 msgstr "Nazwa tożsamości"
@@ -264,9 +261,6 @@ msgstr "Pokaż"
 msgid "Save"
 msgstr "Zapisz"
 
-msgid "Save to file…"
-msgstr "Zapisz do pliku…"
-
 msgid "Search clips"
 msgstr "Szukaj w schowku"
 
@@ -356,6 +350,9 @@ msgstr "Po wstrzymaniu nic, co skopiujesz na tym urządzeniu, nie jest zapisywan
 
 msgid "Write down your recovery words"
 msgstr "Zapisz swoje słowa odzyskiwania"
+
+msgid "Write them on paper and keep it somewhere safe. Hush does not save them to a file: a file can be copied or synced without you noticing."
+msgstr "Zapisz je na papierze i trzymaj w bezpiecznym miejscu. Hush nie zapisuje ich do pliku: plik można skopiować lub zsynchronizować bez Twojej wiedzy."
 
 msgid "Yes, the same code"
 msgstr "Tak, ten sam kod"
