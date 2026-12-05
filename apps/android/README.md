@@ -10,7 +10,7 @@ Strings: English is the source. `l10n/gen.py` writes `res/values/strings.xml` an
 
 ## What was verified, and what was not
 
-"Verified" means it ran in GitHub Actions on an API 34 x86_64 emulator (`google_apis`) against a real `hushd` on the runner (the emulator reaches the host at 10.0.2.2), and I read the screenshots. Latest green run: 47413732915 (branch `android`). Everything else is only compiled.
+"Verified" means it ran in GitHub Actions on an API 34 x86_64 emulator (`google_apis`) against a real `hushd` on the runner (the emulator reaches the host at 10.0.2.2), and I read the screenshots. Latest green run: 47479338266 (branch `android`). Everything else is only compiled.
 
 | Area | Status | How |
 |---|---|---|
@@ -22,6 +22,11 @@ Strings: English is the source. `l10n/gen.py` writes `res/values/strings.xml` an
 | Passwords: synced list, masked detail, reveal, copy marked sensitive and cleared after 30 s | Verified | test waits 32 s and reads the clipboard |
 | Add a login on the phone, it reaches the host vault | Verified | `hush vault list` on the host |
 | One-time codes: add with a setup key, list badge, live code "123 456" with countdown; the host computes a code from the synced secret | Verified | `EndToEndTest` and `hush vault code` in `ci-emulator.sh`; screenshot `07b-otp.png` |
+| Wi-Fi networks: add on the phone (a short WPA password is refused on the form), list icon, QR code shown on request; the host shows the network and password and draws its code | Verified | `EndToEndTest` and `hush vault get` / `hush wifi qr` in `ci-emulator.sh`; screenshots `07c`, `07d` |
+| Join: the system's "Save this network?" sheet opens with the network | Verified (up to the sheet) | screenshot `07e-wifi-join.png`; the sheet's Save is not pressed, so a real join is not verified |
+| Wi-Fi code drawn as a picture and read back with the image reader, non-ASCII name included | Verified | `WifiTest` (2 tests) |
+| Wi-Fi: paste a `WIFI:` code, read a QR from a picked image, camera scan | Not verified | the paste and picker buttons are not driven; the camera scan is not built |
+| Bluetooth LE: this phone as a GATT peripheral (advertise, presence, frames both ways), opt-in in Settings | Compiled only | the emulator has no Bluetooth LE; the frame arithmetic and the outbox are unit-tested (`BleFramesTest`); never run against a radio |
 | Copy of a one-time code, the clipboard clear | Not verified | same path as the password copy, not exercised separately |
 | QR scanning of a setup code | Not built | paste the link or key |
 | Devices and Settings screens, rename of the identity (name from the host arrives, rename works) | Verified | `EndToEndTest` |
