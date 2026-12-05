@@ -81,6 +81,11 @@
     <string name="set_about">Informacje</string>
     <string name="set_privacy">Nic nie opuszcza Twoich urządzeń. Bez telemetrii.</string>
     <string name="pw_empty">Nie ma jeszcze haseł. Dodaj hasło albo zaimportuj eksport z Haseł Apple w Ustawieniach.</string>
+    <string name="af_save">Zapisz w Hush</string>
+    <string name="af_saved">Zapisano w Hush</string>
+    <string name="af_updated">Zaktualizowano hasło w Hush</string>
+    <string name="af_save_failed">Nie udało się zapisać w Hush</string>
+    <string name="set_license">Wolne oprogramowanie na licencji GNU GPL w wersji 3 lub nowszej.</string>
     <string name="ble_switch">Synchronizacja przez Bluetooth</string>
     <string name="ble_note">Pozwala Twojemu Makowi lub komputerowi połączyć się z tym telefonem przez Bluetooth, gdy nie macie wspólnej sieci. Tylko gdy Hush jest otwarty.</string>
     <string name="ble_unavailable">Bluetooth jest wyłączony albo Hush nie ma do niego zgody.</string>
