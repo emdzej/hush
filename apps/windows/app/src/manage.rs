@@ -108,7 +108,9 @@ fn s(x: &str) -> SharedString {
 
 /// How long a copied password stays on the clipboard (30 s; the self-test shortens it).
 fn copy_clear_after() -> Duration {
-    Duration::from_secs(std::env::var("HUSH_COPY_CLEAR_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(30))
+    // Only test builds let the environment shorten (or turn off) clearing (L16).
+    let secs = if cfg!(feature = "test-hooks") { std::env::var("HUSH_COPY_CLEAR_SECS").ok().and_then(|v| v.parse().ok()) } else { None };
+    Duration::from_secs(secs.unwrap_or(30))
 }
 
 impl Manage {

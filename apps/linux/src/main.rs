@@ -1,5 +1,8 @@
 //! Hush for Linux: tray, global shortcuts, pickers. A thin client of `hushd`.
 
+// Helpers only the test drivers call are unused without them.
+#![cfg_attr(not(feature = "test-hooks"), allow(dead_code, unused_imports))]
+
 mod caret;
 mod inject;
 mod i18n;
@@ -8,10 +11,12 @@ use i18n::{fmt, plural, tr};
 mod ipc;
 mod manage;
 mod model;
+#[cfg(feature = "test-hooks")]
 mod selftest;
 mod shortcuts;
 mod tray;
 mod ui;
+#[cfg(feature = "test-hooks")]
 mod uitest;
 
 use gtk4 as gtk;
@@ -368,8 +373,15 @@ fn start_hushd_if_needed(client: &ipc::Client) {
         return;
     }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
-    let candidates = exe_dir.into_iter().map(|d| d.join("hushd")).chain(std::iter::once("hushd".into()));
-    let extra: Vec<String> = std::env::var("HUSHGTK_HUSHD_ARGS").map(|s| s.split_whitespace().map(String::from).collect()).unwrap_or_default();
+    // The hushd installed beside this program. Only debug builds also try PATH: a release never starts some other
+    // hushd it happens to find (L13). Test arguments likewise are read in debug builds only (L12).
+    let on_path = cfg!(debug_assertions).then(|| std::path::PathBuf::from("hushd"));
+    let candidates = exe_dir.into_iter().map(|d| d.join("hushd")).filter(|p| p.is_file()).chain(on_path);
+    let extra: Vec<String> = if cfg!(debug_assertions) {
+        std::env::var("HUSHGTK_HUSHD_ARGS").map(|s| s.split_whitespace().map(String::from).collect()).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     for c in candidates {
         if std::process::Command::new(&c).args(&extra).stdin(std::process::Stdio::null()).spawn().is_ok() {
             eprintln!("hush-gtk: started {}", c.display());
@@ -377,7 +389,7 @@ fn start_hushd_if_needed(client: &ipc::Client) {
             return;
         }
     }
-    eprintln!("hush-gtk: hushd is not running and was not found next to this program or on PATH");
+    eprintln!("hush-gtk: hushd is not running and was not found next to this program");
 }
 
 fn run_app(args: Vec<String>) -> glib::ExitCode {
@@ -437,6 +449,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
             }
 
             let app2 = app.clone();
+            #[cfg(feature = "test-hooks")]
             if args.iter().any(|a| a == "--selftest") {
                 selftest::run(app.clone(), flag(&args, "--snapshot-dir"));
             }
@@ -453,6 +466,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
         let args = args.clone();
         move |gapp| {
             let app = state.borrow().clone().expect("started");
+            #[cfg(feature = "test-hooks")]
             if let Some(mode) = flag(&args, "--uitest") {
                 uitest::run(app.clone(), mode, flag(&args, "--snapshot-dir").unwrap_or_else(|| ".".into()));
                 return;
@@ -506,6 +520,11 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
 
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // The self-test and UI test drivers exist only in builds with the test-hooks feature (CI), never in releases (L12).
+    if !cfg!(feature = "test-hooks") && args.iter().any(|a| a == "--selftest" || a == "--uitest") {
+        eprintln!("hush-gtk: this build has no test drivers");
+        return glib::ExitCode::FAILURE;
+    }
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!("hush-gtk [--background] [--cmd paste|clips|passwords|manage|quit]\n  Runs in the tray. Without --cmd it starts (or just keeps) the app; with --cmd it asks the running\n  instance to do that, so you can bind it to a key in your desktop's keyboard settings.\n  Debug: --show clips|passwords [--anchor X,Y] [--context TEXT] [--snapshot FILE] [--hold SECONDS]");
         return glib::ExitCode::SUCCESS;
