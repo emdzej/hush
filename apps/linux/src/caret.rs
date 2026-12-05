@@ -175,7 +175,8 @@ pub fn x11_active_window() -> Option<u32> {
     let root = c.setup().roots.get(screen)?.root;
     let atom = c.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?.reply().ok()?.atom;
     let r = c.get_property(false, root, atom, AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
-    r.value32()?.next().filter(|w| *w != 0)
+    let w = r.value32()?.next()?;
+    (w != 0).then_some(w)
 }
 
 /// The window the picker opened over, so a password is typed only while it is back in front (M17, M22).
