@@ -534,7 +534,7 @@ impl Manager {
         for (btn, yes) in [(same, true), (differ, false)] {
             let this = self.clone();
             btn.connect_clicked(move |_| {
-                this.run(move |c| c.join_confirm(yes), |this, r| match r {
+                this.run(move |c| c.join_confirm(yes), move |this, r| match r {
                     Ok(()) if !yes => this.welcome_note.set_text(tr("Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.")),
                     Ok(()) => this.join_note.set_text(tr("Confirmed. Waiting for approval on the other device.")),
                     Err(e) => this.fail(&e),
