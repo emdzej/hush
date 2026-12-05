@@ -470,6 +470,24 @@ fn passwords(r: &mut Report, env: &Env, out: &Path) {
     let _ = ui_call(|m| m.t_cancel_sheet());
     let _ = std::fs::copy(&backup, out.join("backup-for-test.hush")); // not uploaded as an artifact by the workflow
     let _ = std::fs::remove_file(out.join("backup-for-test.hush"));
+
+    // A Wi-Fi network (demo values): the form checks it, the detail shows its name and a QR code.
+    let _ = ui_call(|m| m.t_login_add_wifi());
+    wait_ui(3_000, |s| s.sheet == 5);
+    let _ = ui_call(|m| m.t_wifi_form("Demo Wi-Fi", 0, "short", false));
+    let _ = ui_call(|m| m.t_wifi_form_save());
+    let s = wait_ui(5_000, |s| !s.sheet_error.is_empty()).unwrap_or_else(|| state().unwrap());
+    r.check("a WPA password under 8 characters is refused with a reason", s.sheet == 5 && !s.sheet_error.is_empty(), format!("{:?}", s.sheet_error));
+    let _ = ui_call(|m| m.t_wifi_form("Demo Wi-Fi", 0, "demo-wifi-pass", true));
+    let _ = ui_call(|m| m.t_wifi_form_save());
+    let s = wait_ui(8_000, |s| s.sheet == 0 && contains_any(&s.logins, "Demo Wi-Fi"));
+    r.check("a Wi-Fi network added in its form appears in the list", s.is_some(), "");
+    let _ = ui_call(|m| m.t_select_login_titled("Demo Wi-Fi"));
+    let s = wait_ui(6_000, |s| s.detail_ssid == "Demo Wi-Fi" && s.detail_qr_px > 0).unwrap_or_else(|| state().unwrap());
+    r.check("its detail shows the network and a QR code", s.detail_wifi && s.detail_ssid == "Demo Wi-Fi" && s.detail_qr_px > 0, format!("wifi {} ssid {:?} qr {}px", s.detail_wifi, s.detail_ssid, s.detail_qr_px));
+    shot(r, "05b-wifi");
+    let share = env.rt.block_on(env.client(C).vault_wifi("Demo Wi-Fi"));
+    r.check("the daemon holds it as a hidden WPA network", share.as_ref().map(|w| w.qr == "WIFI:T:WPA;S:Demo Wi-Fi;P:demo-wifi-pass;H:true;;").unwrap_or(false), format!("{:?}", share.map(|w| w.qr)));
 }
 
 // ---- 3. a device joins; the app approves it --------------------------------------------------------------

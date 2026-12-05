@@ -4,7 +4,7 @@
 //
 // Colours follow the Windows light/dark setting through Slint's Palette; the picker window has its own file.
 
-import { Button, LineEdit, TextEdit, CheckBox, Switch, ListView, Palette } from "std-widgets.slint";
+import { Button, LineEdit, TextEdit, CheckBox, Switch, ListView, Palette, ComboBox } from "std-widgets.slint";
 import { Picker, RowData } from "picker.slint";
 export { Picker, RowData }
 
@@ -22,6 +22,7 @@ export struct LoginRowData {
     id: string,
     title: string,
     subtitle: string,
+    wifi: bool,
 }
 
 export struct DeviceRowData {
@@ -231,6 +232,8 @@ export component MainWindow inherits Window {
     callback login-search-edited(string);
     callback login-select(int);
     callback login-add();
+    callback login-add-wifi();
+    callback wifi-import();
     callback import-csv();
     callback export-backup();
     callback import-backup();
@@ -250,6 +253,15 @@ export component MainWindow inherits Window {
     callback detail-copy-user();
     callback detail-edit();
     callback detail-delete();
+    // A Wi-Fi network instead of a login.
+    in property <bool> detail-wifi;
+    in property <string> detail-ssid;
+    in property <string> detail-wifi-security;
+    in property <bool> detail-wifi-open;
+    in property <bool> detail-wifi-hidden;
+    in property <image> detail-qr;
+    callback detail-copy-ssid();
+    callback detail-wifi-join();
 
     // ---- sheets
     in property <string> sheet-error;
@@ -263,6 +275,10 @@ export component MainWindow inherits Window {
     in-out property <string> form-otp;
     in-out property <bool> form-show-pass;
     callback form-save();
+    in-out property <string> form-ssid;
+    in-out property <int> form-wifi-security;
+    in-out property <bool> form-wifi-hidden;
+    callback wifi-form-save();
     in property <string> confirm-title;
     in property <string> confirm-text;
     in property <string> confirm-button;
@@ -748,6 +764,8 @@ export component MainWindow inherits Window {
                     spacing: 8px;
                     Heading { text: @tr("Passwords"); horizontal-stretch: 1; }
                     Button { text: @tr("Add login"); primary: true; clicked => { root.login-add(); } }
+                    Button { text: @tr("Add Wi-Fi network"); clicked => { root.login-add-wifi(); } }
+                    Button { text: @tr("Import saved Wi-Fi"); clicked => { root.wifi-import(); } }
                     Button { text: @tr("Import CSV…"); clicked => { root.import-csv(); } }
                     Button { text: @tr("Import backup…"); clicked => { root.import-backup(); } }
                     Button { text: @tr("Export backup…"); clicked => { root.export-backup(); } }
@@ -784,7 +802,11 @@ export component MainWindow inherits Window {
                                         padding-left: 16px;
                                         padding-right: 12px;
                                         alignment: center;
-                                        Text { text: l.title; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            if l.wifi: Text { text: "\u{E701}"; font-family: "Segoe MDL2 Assets"; color: Theme.sub; font-size: 14px; vertical-alignment: center; }
+                                            Text { text: l.title; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; horizontal-stretch: 1; }
+                                        }
                                         Text { text: l.subtitle; color: Theme.sub; font-size: 12px; overflow: elide; }
                                     }
                                     la := TouchArea { clicked => { root.login-select(i); } }
@@ -807,7 +829,22 @@ export component MainWindow inherits Window {
                             spacing: 12px;
                             alignment: start;
                             Text { text: root.detail-title; color: Theme.text; font-size: 22px; font-weight: 700; overflow: elide; }
-                            Field {
+                            if root.detail-wifi: Field {
+                                label: @tr("Network");
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: root.detail-ssid; color: Theme.text; font-size: 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                    Button { text: @tr("Copy"); clicked => { root.detail-copy-ssid(); } }
+                                }
+                            }
+                            if root.detail-wifi: Field {
+                                label: @tr("Security");
+                                Text {
+                                    text: root.detail-wifi-hidden ? @tr("{} · hidden network", root.detail-wifi-security) : root.detail-wifi-security;
+                                    color: Theme.text; font-size: 15px;
+                                }
+                            }
+                            if !root.detail-wifi: Field {
                                 label: @tr("Username");
                                 HorizontalLayout {
                                     spacing: 8px;
@@ -815,7 +852,7 @@ export component MainWindow inherits Window {
                                     Button { text: @tr("Copy"); clicked => { root.detail-copy-user(); } }
                                 }
                             }
-                            Field {
+                            if !root.detail-wifi || !root.detail-wifi-open: Field {
                                 label: @tr("Password");
                                 HorizontalLayout {
                                     spacing: 8px;
@@ -824,9 +861,25 @@ export component MainWindow inherits Window {
                                     Button { text: @tr("Copy"); clicked => { root.detail-copy-pass(); } }
                                 }
                             }
-                            Field {
+                            if !root.detail-wifi: Field {
                                 label: @tr("Website");
                                 Text { text: root.detail-url; color: Theme.text; font-size: 15px; overflow: elide; }
+                            }
+                            if root.detail-wifi: HorizontalLayout {
+                                spacing: 16px;
+                                alignment: start;
+                                Image {
+                                    source: root.detail-qr;
+                                    width: 180px;
+                                    height: 180px;
+                                    image-rendering: pixelated;
+                                }
+                                VerticalLayout {
+                                    spacing: 8px;
+                                    alignment: center;
+                                    Text { text: @tr("Point a phone's camera at this code to join."); color: Theme.sub; font-size: 13px; wrap: word-wrap; width: 200px; }
+                                    Button { text: @tr("Join on this PC"); clicked => { root.detail-wifi-join(); } }
+                                }
                             }
                             if root.detail-has-otp: Field {
                                 label: @tr("One-time code");
@@ -1013,7 +1066,7 @@ export component MainWindow inherits Window {
         TouchArea { }
         Rectangle {
             width: min(520px, root.width - 48px);
-            height: root.sheet == 1 ? 560px : (root.sheet == 2 ? 300px : (root.sheet == 3 ? 360px : 330px));
+            height: root.sheet == 1 ? 560px : (root.sheet == 2 ? 300px : (root.sheet == 3 ? 360px : (root.sheet == 5 ? 470px : 330px)));
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             background: Palette.alternate-background;
@@ -1057,6 +1110,43 @@ export component MainWindow inherits Window {
                     alignment: end;
                     Button { text: @tr("Cancel"); clicked => { root.cancel-sheet(); } }
                     Button { text: @tr("Save"); primary: true; clicked => { root.form-save(); } }
+                }
+            }
+
+            // Wi-Fi network form
+            if root.sheet == 5: VerticalLayout {
+                padding: 20px;
+                spacing: 8px;
+                Text { text: root.form-heading; color: Theme.text; font-size: 20px; font-weight: 700; }
+                Field { label: @tr("Network name"); LineEdit { text <=> root.form-ssid; } }
+                Field {
+                    label: @tr("Security");
+                    ComboBox {
+                        model: ["WPA/WPA2/WPA3", "WEP", @tr("Open (no password)")];
+                        current-index <=> root.form-wifi-security;
+                    }
+                }
+                if root.form-wifi-security != 2: Field {
+                    label: @tr("Password");
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit {
+                            text <=> root.form-pass;
+                            input-type: root.form-show-pass ? InputType.text : InputType.password;
+                            horizontal-stretch: 1;
+                        }
+                        Button { text: root.form-show-pass ? @tr("Hide") : @tr("Show"); clicked => { root.form-show-pass = !root.form-show-pass; } }
+                    }
+                }
+                CheckBox { text: @tr("Hidden network"); checked <=> root.form-wifi-hidden; }
+                Field { label: @tr("Notes"); TextEdit { text <=> root.form-notes; height: 60px; } }
+                if root.sheet-error != "": Text { text: root.sheet-error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: @tr("Cancel"); clicked => { root.cancel-sheet(); } }
+                    Button { text: @tr("Save"); primary: true; clicked => { root.wifi-form-save(); } }
                 }
             }
 
