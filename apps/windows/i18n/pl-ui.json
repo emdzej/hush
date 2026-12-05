@@ -117,5 +117,6 @@
   "otpauth:// link or setup key": "link otpauth:// lub klucz konfiguracji",
   "{} s": "{} s",
   "{} wants to join": "{} chce dołączyć",
-  "{} · hidden network": "{} · sieć ukryta"
+  "{} · hidden network": "{} · sieć ukryta",
+  "Show QR code": "Pokaż kod QR"
 }

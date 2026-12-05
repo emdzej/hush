@@ -229,7 +229,13 @@ impl Manage {
     /// The recovery words are on screen: keep the window out of screen capture and recordings meanwhile.
     fn apply_capture(&self) {
         if let Some(h) = self.hwnd() {
-            let secret = self.onboarding.is_secret_on_screen() && !self.capturable;
+            // Kept out of screen capture and recordings while any secret is up: the recovery words, a revealed
+            // password, a one-time code or a Wi-Fi QR (M18, L22).
+            let shown = self.onboarding.is_secret_on_screen()
+                || self.revealed_login.is_some()
+                || self.win.get_detail_qr_shown()
+                || self.win.get_detail_has_otp();
+            let secret = shown && !self.capturable;
             unsafe { SetWindowDisplayAffinity(h, if secret { WDA_EXCLUDEFROMCAPTURE } else { 0 }) };
         }
     }
@@ -726,7 +732,9 @@ impl Manage {
         self.win.set_detail_wifi(row.wifi);
         self.win.set_detail_ssid(s(""));
         self.win.set_detail_qr(slint::Image::default());
+        self.win.set_detail_qr_shown(false);
         self.otp_ticket += 1;
+        self.apply_capture();
         // The password comes along but is dropped at once: only what is not secret is kept for display.
         let client = self.client.clone();
         let id = row.id;
@@ -744,24 +752,38 @@ impl Manage {
                         m.win.set_detail_wifi_security(s(logic::wifi_security_label(&w.security)));
                         m.win.set_detail_wifi_open(w.security == "none");
                         m.win.set_detail_wifi_hidden(w.hidden);
-                        m.show_wifi_qr(cred.id.clone());
                     }
                 }
             }
         });
     }
 
-    /// The network's join QR code, drawn from the modules hushd computes.
-    fn show_wifi_qr(&mut self, id: String) {
+    /// The network's join QR code, drawn from the modules hushd computes, on request only (it encodes the password),
+    /// and taken down again after a minute (M18).
+    fn show_wifi_qr(&mut self) {
+        let Some(id) = self.selected_login.clone() else { return };
         let client = self.client.clone();
-        self.spawn(async move { client.vault_wifi(&id).await.map_err(|e| e.to_string()) }, |m, r| {
-            if let Ok(share) = r {
-                if m.selected_login.as_deref() == Some(share.id.as_str()) {
-                    let (side, px) = logic::qr_rgba(share.qr_size, &share.qr_modules, 6);
-                    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px, side as u32, side as u32);
-                    m.win.set_detail_qr(slint::Image::from_rgba8(buf));
-                }
+        self.spawn(async move { client.vault_wifi(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
+            Ok(share) if m.selected_login.as_deref() == Some(share.id.as_str()) => {
+                let (side, px) = logic::qr_rgba(share.qr_size, &share.qr_modules, 6);
+                let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px, side as u32, side as u32);
+                m.win.set_detail_qr(slint::Image::from_rgba8(buf));
+                m.win.set_detail_qr_shown(true);
+                m.apply_capture();
+                let id = share.id.clone();
+                m.rt.spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    on_ui(move |m| {
+                        if m.selected_login.as_deref() == Some(id.as_str()) && m.win.get_detail_qr_shown() {
+                            m.win.set_detail_qr(slint::Image::default());
+                            m.win.set_detail_qr_shown(false);
+                            m.apply_capture();
+                        }
+                    });
+                });
             }
+            Ok(_) => {}
+            Err(e) => m.error(e),
         });
     }
 
@@ -888,7 +910,10 @@ impl Manage {
                     let a = alive.clone();
                     on_ui(move |m| {
                         if m.otp_ticket != ticket { a.store(false, std::sync::atomic::Ordering::Relaxed); return; }
-                        m.win.set_detail_has_otp(true);
+                        if !m.win.get_detail_has_otp() {
+                            m.win.set_detail_has_otp(true);
+                            m.apply_capture();
+                        }
                         m.win.set_detail_otp_code(s(&code));
                         m.win.set_detail_otp_left(left as i32);
                         m.win.set_detail_otp_period(period as i32);
@@ -933,12 +958,14 @@ impl Manage {
             self.revealed_login = None;
             self.win.set_detail_revealed(false);
             self.win.set_detail_pass(s(&display::mask(10)));
+            self.apply_capture();
             return;
         }
         let client = self.client.clone();
         self.spawn(async move { client.credential(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
             Ok(cred) if m.selected_login.as_deref() == Some(cred.id.as_str()) => {
                 m.revealed_login = Some(cred.id.clone());
+                m.apply_capture(); // before the password is drawn
                 m.win.set_detail_pass(s(&cred.password));
                 m.win.set_detail_revealed(true);
                 // Hide it again after 10 s, like the picker does.
@@ -950,6 +977,7 @@ impl Manage {
                             m.revealed_login = None;
                             m.win.set_detail_revealed(false);
                             m.win.set_detail_pass(s(&display::mask(10)));
+                            m.apply_capture();
                         }
                     });
                 });
@@ -1383,6 +1411,7 @@ impl Manage {
         w.on_export_backup(|| on_ui(|m| m.export_backup()));
         w.on_import_backup(|| on_ui(|m| m.import_backup()));
         w.on_detail_reveal(|| on_ui(|m| m.detail_reveal()));
+        w.on_detail_show_qr(|| on_ui(|m| m.show_wifi_qr()));
         w.on_detail_copy_pass(|| on_ui(|m| m.detail_copy_pass()));
         w.on_detail_copy_user(|| on_ui(|m| m.detail_copy_user()));
         w.on_detail_copy_code(|| on_ui(|m| m.detail_copy_code()));
@@ -1470,6 +1499,9 @@ impl Manage {
             }
             None => false,
         }
+    }
+    pub fn t_show_qr(&mut self) {
+        self.show_wifi_qr()
     }
     pub fn t_reveal(&mut self) {
         self.detail_reveal()

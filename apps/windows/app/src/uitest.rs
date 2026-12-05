@@ -402,6 +402,7 @@ fn passwords(r: &mut Report, env: &Env, out: &Path) {
     let _ = ui_call(|m| m.t_reveal());
     let s = wait_ui(5_000, |s| s.detail_pass_revealed);
     r.check("Reveal shows the password", s.as_ref().map(|s| s.detail_pass == "Gh-demo-1").unwrap_or(false), "");
+    r.check("...with the window kept out of screen capture (M18)", s.as_ref().map(|s| s.display_affinity == Some(0x11)).unwrap_or(false), format!("{:?}", s.as_ref().map(|s| s.display_affinity)));
     let _ = ui_call(|m| m.t_reveal());
     let s = wait_ui(3_000, |s| !s.detail_pass_revealed);
     r.check("Hide masks it again", s.map(|s| !s.detail_pass.contains("Gh-demo-1")).unwrap_or(false), "");
@@ -483,7 +484,10 @@ fn passwords(r: &mut Report, env: &Env, out: &Path) {
     let s = wait_ui(8_000, |s| s.sheet == 0 && contains_any(&s.logins, "Demo Wi-Fi"));
     r.check("a Wi-Fi network added in its form appears in the list", s.is_some(), "");
     let _ = ui_call(|m| m.t_select_login_titled("Demo Wi-Fi"));
-    let s = wait_ui(6_000, |s| s.detail_ssid == "Demo Wi-Fi" && s.detail_qr_px > 0).unwrap_or_else(|| state().unwrap());
+    let s = wait_ui(6_000, |s| s.detail_ssid == "Demo Wi-Fi").unwrap_or_else(|| state().unwrap());
+    r.check("the QR (which holds the password) is not drawn until asked for", s.detail_qr_px == 0, format!("qr {}px", s.detail_qr_px));
+    let _ = ui_call(|m| m.t_show_qr());
+    let s = wait_ui(6_000, |s| s.detail_qr_px > 0).unwrap_or_else(|| state().unwrap());
     r.check("its detail shows the network and a QR code", s.detail_wifi && s.detail_ssid == "Demo Wi-Fi" && s.detail_qr_px > 0, format!("wifi {} ssid {:?} qr {}px", s.detail_wifi, s.detail_ssid, s.detail_qr_px));
     shot(r, "05b-wifi");
     let share = env.rt.block_on(env.client(C).vault_wifi("Demo Wi-Fi"));

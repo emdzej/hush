@@ -270,6 +270,9 @@ msgstr "Skróty"
 msgid "Show"
 msgstr "Pokaż"
 
+msgid "Show QR code"
+msgstr "Pokaż kod QR"
+
 msgid "Show my recovery words"
 msgstr "Pokaż moje słowa odzyskiwania"
 

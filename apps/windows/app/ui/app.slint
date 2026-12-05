@@ -264,6 +264,9 @@ export component MainWindow inherits Window {
     in property <bool> detail-wifi-open;
     in property <bool> detail-wifi-hidden;
     in property <image> detail-qr;
+    // The QR encodes the password: drawn only when asked for (M18).
+    in property <bool> detail-qr-shown;
+    callback detail-show-qr();
     callback detail-copy-ssid();
     callback detail-wifi-join();
 
@@ -881,11 +884,15 @@ export component MainWindow inherits Window {
                             if root.detail-wifi: HorizontalLayout {
                                 spacing: 16px;
                                 alignment: start;
-                                Image {
+                                if root.detail-qr-shown: Image {
                                     source: root.detail-qr;
                                     width: 180px;
                                     height: 180px;
                                     image-rendering: pixelated;
+                                }
+                                if !root.detail-qr-shown: VerticalLayout {
+                                    alignment: center;
+                                    Button { text: @tr("Show QR code"); clicked => { root.detail-show-qr(); } }
                                 }
                                 VerticalLayout {
                                     spacing: 8px;
