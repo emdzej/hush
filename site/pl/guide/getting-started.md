@@ -90,7 +90,7 @@ Strona **Schowek** w oknie pokazuje wszystko z ostatnich 24 godzin, pozwala przy
 hush send "https://example.com"     # albo potokiem: echo hej | hush send
 hush clips                          # ostatnie elementy ze wszystkich urządzeń
 hush paste --remote --copy          # najnowszy z innego urządzenia, do schowka
-hush secret "tok_abc123"            # bez podglądu, znika po 60 sekundach
+hush secret                         # wpisz go po znaku zachęty (albo przekaż potokiem): bez podglądu, znika po 60 sekundach
 hush send --file raport.pdf         # obrazy i inne pliki też (do 100 MB)
 hush pause                          # przestań zapisywać lokalne kopie
 ```

@@ -21,11 +21,11 @@ The new device gets its own copy of each vault key, sealed to a key only it hold
 
 ## Removing a device
 
-`hush remove <device>` makes your other devices stop trusting it and starts a new vault key that the removed device never receives. Devices that were offline catch up the next time they connect. From then on the removed device cannot approve, remove or write anything your devices accept.
+**Remove** on the Devices page (or `hush remove <device>`) asks first, then makes your other devices stop trusting it and starts a new vault key that the removed device never receives. Devices that were offline catch up the next time they connect. From then on the removed device cannot approve, remove or write anything your devices accept.
 
 When the removed device next comes online, it erases its passwords and clips. A device in someone else's hands may never come online, so after losing one also change the passwords that mattered.
 
-If two devices remove each other (say, a stolen laptop removes the phone that removed it), both are out until you settle it with the recovery phrase: `hush remove <device> --with-phrase` removes the one you no longer trust and brings the other back. `hush status` tells you when this has happened.
+If two devices remove each other (say, a stolen laptop removes the phone that removed it), both are out until you settle it with the recovery phrase. Every app says when this has happened: remove the device you no longer trust there and type the 24 words when asked, or run `hush remove <device> --with-phrase`. The other device comes back.
 
 ## Rebuilding a device from the recovery phrase
 
@@ -33,7 +33,7 @@ If two devices remove each other (say, a stolen laptop removes the phone that re
 
 ## Backups
 
-The engine on your computers writes a backup of your passwords every day and keeps the last seven. Every device can write one, but only the recovery phrase opens it: the key it is sealed to comes from the 24 words, and no device holds the private half. So a backup is safe to keep on a shared drive or a USB stick.
+Hush writes a backup of your passwords every day on every device, computers and phones, and keeps the last seven. Every device can write one, but only the recovery phrase opens it: the key it is sealed to comes from the 24 words, and no device holds the private half. So a backup is safe to keep on a shared drive or a USB stick.
 
 By default backups go to the `backups` folder in Hush's data folder, where Time Machine and similar tools pick them up. To keep copies off the computer, point them at a folder a sync service copies, or at an external drive:
 
@@ -44,3 +44,5 @@ hush restore-backup "Hush backup 2026-12-05 1430.hushbackup"   # asks for the 24
 ```
 
 `hush restore-backup` also works on a device that is not set up yet: it rebuilds the identity from the phrase first.
+
+The apps do the same in Settings, under **Backups**: the last backup, **Back Up Now**, and **Restore from Backup…**, which asks for a backup file and then the 24 words. Passwords that are missing come back; those you still have, or deleted since, are left as they are. On a phone the daily backups stay in the app's own storage, which the phone's own backup includes; **Save a backup** puts a copy somewhere else.

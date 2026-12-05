@@ -84,8 +84,8 @@ Warto wiedzieć:
 
 - Historia trwa domyślnie **24 godziny**. Przypnij element, by go zachować.
 - Działają tekst, obrazy i pliki, do 100 MB każdy. Zapiszesz plik przez `hush paste --remote -o plik`.
-- `hush secret "tok_abc"` wysyła coś bez podglądu, co znika po 60 sekundach.
-- W macOS to, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane. Gdzie indziej włącz **Wstrzymaj zapisywanie tego, co kopiuję** w Ustawieniach (albo `hush pause`) przed pracą z wrażliwymi danymi.
+- `hush secret` wysyła coś bez podglądu, co znika po 60 sekundach. Wpisz to po znaku zachęty albo przekaż potokiem; nigdy nie jest brane z wiersza poleceń, gdzie zobaczyłyby to inne programy i historia powłoki.
+- To, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane (w macOS, Windowsie i KDE). Przy innych wrażliwych danych najpierw włącz **Wstrzymaj zapisywanie tego, co kopiuję** w Ustawieniach (albo `hush pause`).
 - Element z innego urządzenia nigdy nie trafia do Twojego schowka, dopóki go nie wybierzesz.
 
 <div class="shots phones">
@@ -108,7 +108,9 @@ Potem używaj ich bez kopiowania:
 
 - **Enter** wpisuje hasło w pole. Jest wysyłane jako naciśnięcia klawiszy, więc nigdy nie dotyka schowka.
 - **Tab** wpisuje nazwę użytkownika, Tab, a potem hasło.
-- Lista zawęża się do witryny lub aplikacji, w której jesteś; wyczyść ten filtr, by zobaczyć wszystko.
+- Lista zawęża się do witryny lub aplikacji, w której jesteś; wyczyść ten filtr, by zobaczyć wszystko. Gdy dopasowanie pochodzi tylko z tytułu okna, który może ustawić każda strona, pierwszy Enter tylko o tym mówi, a drugi wpisuje.
+- Hush wpisuje tylko do okna, nad którym otworzył się wybór. Jeśli w trakcie wpisywania na wierzch wyjdzie inne okno, przerywa.
+- Klawisze cyfr wybierają schowki; hasło nigdy nie jest wpisywane jednym klawiszem.
 - Aby pokazać lub skopiować, użyj klawiszy pokazania i kopiowania. Skopiowane hasło znika ze schowka po 30 sekundach.
 - Na iPhonie włącz Hush w Ustawienia > Ogólne > Autouzupełnianie i hasła: pola logowania zaproponują dane z Hush po Face ID.
 

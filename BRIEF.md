@@ -22,7 +22,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - An **identity** is a root keypair derived from the recovery phrase. It signs the first device's certificate and the charter (the public backup key), then is dropped: no device stores it. Each device has its own device key and a certificate signed by the device that approved it; membership is computed from all certificates and removals (`hush_core::membership`).
 - The identity has a human name, signed by it and renameable from any trusted device; joining devices list identities by that name. Each device is named after its OS computer name and re-certifies itself when that changes.
 - Joining: the new device requests to join; any already-trusted device approves after both sides confirm a short code. The bootstrap device need not be online afterwards.
-- Approving, removing devices, exporting, and revealing the recovery key always require re-authentication. On macOS hushd enforces this itself (`Config::lock_after`, `presence.rs`): sensitive IPC requests (`IpcReq::needs_unlock`) fail with `locked:` until an `Unlock` that hushd confirms with LocalAuthentication; 5 minutes idle locks again. Linux (polkit) and Windows (Windows Hello) are still to do, as are iOS and the desktop apps' own prompts.
+- Approving, removing devices, exporting, and revealing the recovery key always require re-authentication. On macOS hushd enforces this itself (`Config::lock_after`, `presence.rs`): sensitive IPC requests (`IpcReq::needs_unlock`) fail with `locked:` until an `Unlock` that hushd confirms with LocalAuthentication; 5 minutes idle locks again. On Windows hushd asks with Windows Hello, on Linux through polkit (`pl.emdzej.hush.unlock`); the phones ask for Face ID, the passcode or the screen lock before reveal, copy, export, approve and remove.
 - Removing a device starts a new vault key sealed to each remaining device's encryption key. A removed device's later records are refused; it erases its vault and clips when it learns of its removal. Two devices that removed each other are both out until a removal signed with the recovery phrase settles it.
 - **Recovery:** a 24-word recovery key shown once at identity creation. A device restored from it presents its certificate and the other devices seal it the vault keys. Daily backups are sealed to the phrase-derived backup key. No server-side recovery.
 
@@ -83,12 +83,12 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - A removed device that never comes online again keeps what it had synced; one that does wipes its keys, entries and clips. Removal refuses its later records and rotates the vault key; it does not rotate the identity (the recovery phrase stays valid).
 - A stolen device that reaches a device which has not heard of its removal can remove its remover too (both end up out): a denial of service, never access, settled with the recovery phrase.
 - Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
-- Clip announcements rely on the authenticated connection and are not individually signed or relayed.
+- Clip announcements are signed by the device they came from and are not relayed.
 - The global shortcuts are fixed; content moves through memory (100 MB cap), not streamed to disk.
-- The engine lock (Touch ID or the password before reveal, copy, export, approve and remove) exists on macOS only; elsewhere only Android asks for the screen lock, and only before showing or copying a password.
+- The unlock prompts (Touch ID, Face ID, Windows Hello, polkit) have been tried in CI and the Simulator only, not on real devices. On Linux the lock needs the polkit policy (`install.sh --lock`); without it hushd warns and runs unlocked.
 
 ## Next
-- **Security review follow-ups** (`SECURITY-REVIEW.md`): the lock on Linux, Windows and iOS; app UI for restoring a backup and for the phrase removal; automatic backups on mobile; verifiable releases (H4); the remaining medium and low findings.
+- **Security review follow-ups** (`SECURITY-REVIEW.md`, "Left open"): the Android release key in the repository secrets, Developer ID notarisation, the iOS export-compliance answer, and the device checks.
 - **Try on devices:** the iOS Share extension, the Credential Exchange import (iOS/macOS 26), and the macOS AutoFill provider and Share extension. All are built, signed and installed; none has been exercised by hand yet.
 - **More languages** (every app is in English and Polish; translations in `apps/l10n`, `apps/windows/i18n` and the Android `values-pl`).
 

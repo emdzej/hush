@@ -90,7 +90,7 @@ The **Clips** page in the window lists everything from the last 24 hours, lets y
 hush send "https://example.com"     # or pipe: echo hi | hush send
 hush clips                          # recent clips from every device
 hush paste --remote --copy          # newest clip from another device, onto this clipboard
-hush secret "tok_abc123"            # no preview, gone after 60 seconds
+hush secret                         # type it at the prompt (or pipe it in): no preview, gone after 60 seconds
 hush send --file report.pdf         # images and other files too (up to 100 MB)
 hush pause                          # stop recording local copies
 ```

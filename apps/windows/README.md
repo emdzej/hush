@@ -83,7 +83,10 @@ already taken by another program the app says so on stderr and carries on withou
 
 ## Permissions and limits
 
-No special permission is needed on Windows. Limits that come from the platform:
+No special permission is needed on Windows. hushd keeps the keys encrypted with DPAPI under your account, and after
+5 minutes idle asks for Windows Hello (face, fingerprint or PIN) before a password is typed, shown or exported, or a
+device is approved or removed. Without Windows Hello set up it warns and stays unlocked. Limits that come from the
+platform:
 
 - **UIPI**: input cannot be injected into windows of programs running as administrator unless Hush does too.
 - Apps that draw their own text (some games, remote desktops, some Electron/Chromium builds) do not report a caret,
