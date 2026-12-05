@@ -16,7 +16,6 @@ pub enum TrayAction {
     /// Open it on the Devices page (join requests).
     OpenDevices,
     CopyClip(String),
-    Approve(String),
     Deny(String),
     TogglePause,
     Quit,
@@ -116,8 +115,9 @@ impl Tray {
 
         if !s.pending.is_empty() {
             add(&menu, tr("Review join requests…"), "devices", true);
+            // Approving happens in the window, which repeats the name and code and asks first (M14); the menu only
+            // denies.
             for p in &s.pending {
-                add(&menu, &trf!("Approve {name} (code {code})", name = p.name, code = p.code), &format!("approve:{}", p.code), true);
                 add(&menu, &trf!("Deny {name}", name = p.name), &format!("deny:{}", p.code), true);
             }
             let _ = menu.append(&PredefinedMenuItem::separator());
@@ -172,8 +172,6 @@ pub fn poll_actions() -> Vec<TrayAction> {
             out.push(TrayAction::OpenDevices);
         } else if let Some(c) = id.strip_prefix("clip:") {
             out.push(TrayAction::CopyClip(c.to_owned()));
-        } else if let Some(c) = id.strip_prefix("approve:") {
-            out.push(TrayAction::Approve(c.to_owned()));
         } else if let Some(c) = id.strip_prefix("deny:") {
             out.push(TrayAction::Deny(c.to_owned()));
         } else if id == "pause" {

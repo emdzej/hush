@@ -111,9 +111,8 @@ impl IpcReq {
     pub fn needs_unlock(&self) -> bool {
         use IpcReq::*;
         match self {
-            VaultGet { .. } | VaultCode { .. } | VaultWifi { .. } | VaultExport { .. } | VaultRm { .. } | Approve { .. } => true,
-            // The recovery phrase is the stronger confirmation.
-            DeviceRemove { phrase, .. } => phrase.is_none(),
+            // Approving, removing a device and exporting are confirmed by hushd each time instead (it asks itself).
+            VaultGet { .. } | VaultCode { .. } | VaultWifi { .. } | VaultRm { .. } => true,
             _ => false,
         }
     }

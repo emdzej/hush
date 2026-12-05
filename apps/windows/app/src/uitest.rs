@@ -537,6 +537,13 @@ fn join_approved_in_the_app(r: &mut Report, env: &Env) {
         r.skip("a real click on Approve", "the button did not report its position");
         let _ = ui_call(|m| m.t_approve_first());
     }
+    // Approve asks first, naming the code (M14).
+    let c2 = code.clone();
+    let s = wait_ui(5_000, move |s| s.sheet == 2 && s.confirm_text.contains(&c2));
+    r.check("Approve asks first, repeating the code", s.is_some(), format!("{:?}", state().map(|s| s.confirm_text)));
+    pause(400);
+    shot(r, "06b-approve-confirm");
+    let _ = ui_call(|m| m.t_confirm());
     let joined = wait_until(15_000, || env.status(D).map(|s| s.initialized).unwrap_or(false));
     r.check("approving in the app makes the second daemon a member", joined, "");
     let same = env.status(C).and_then(|c| c.net_id) == env.status(D).and_then(|d| d.net_id);

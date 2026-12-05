@@ -25,6 +25,8 @@ const MAIN_SCREEN: i32 = 0;
 enum Confirm {
     DeleteLogin { id: String },
     RemoveDevice { key: String, name: String },
+    /// Approving a join, held by its code (not its row, which can move while the sheet is open: M19).
+    Approve { code: String, name: String },
 }
 
 /// Everything one refresh of the window needs from the daemon.
@@ -1109,6 +1111,16 @@ impl Manage {
                     m.poll();
                 });
             }
+            Confirm::Approve { code, name } => {
+                self.spawn(async move { client.approve(&code).await.map_err(|e| e.to_string()) }, move |m, r| {
+                    m.close_sheet();
+                    match r {
+                        Ok(()) => m.info(trf!("{name} was added to your network.", name = name)),
+                        Err(e) => m.error(e),
+                    }
+                    m.poll();
+                });
+            }
             Confirm::RemoveDevice { key, name } => {
                 self.spawn(async move { client.remove_device(&key).await.map_err(|e| e.to_string()) }, move |m, r| {
                     m.close_sheet();
@@ -1238,16 +1250,18 @@ impl Manage {
 
     // ---- devices ---------------------------------------------------------------------------------
 
+    /// Approve asks first, repeating the name and the code, and then acts on that code (M14, M19).
     fn approve(&mut self, i: usize) {
         let Some(p) = self.pending.get(i).cloned() else { return };
-        let client = self.client.clone();
-        self.spawn(async move { client.approve(&p.code).await.map_err(|e| e.to_string()).map(|_| p.name) }, |m, r| {
-            match r {
-                Ok(name) => m.info(trf!("{name} was added to your network.", name = name)),
-                Err(e) => m.error(e),
-            }
-            m.poll();
-        });
+        self.win.set_confirm_title(s(&trf!("Approve “{name}”?", name = p.name)));
+        self.win.set_confirm_text(s(&trf!(
+            "Approve only if “{name}” shows exactly {code}. Approving gives it every password and clip.",
+            name = p.name,
+            code = p.code
+        )));
+        self.win.set_confirm_button(s(tr("Approve")));
+        self.confirm = Some(Confirm::Approve { code: p.code, name: p.name });
+        self.win.set_sheet(2);
     }
 
     /// On this (joining) device: the other device shows the same code, or not.

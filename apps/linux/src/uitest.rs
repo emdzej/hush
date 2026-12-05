@@ -326,6 +326,13 @@ async fn join(r: &Run) {
     r.ok("the pending code matches the joining device's code");
     r.shot("14-devices-pending").await;
     r.click("approve");
+    // Approve asks first, repeating the code (M14).
+    r.until("approve asks first", 10, || find_any("approve-confirm").is_some()).await;
+    if crate::model::digits(&r.text_of("approve-confirm-code")) != crate::model::digits(&theirs) {
+        r.fail("the approval question does not repeat the joining device's code");
+    }
+    r.ok("the approval question repeats the code");
+    r.click("approve-confirm");
     r.until("approval removes the request and lists the new device", 60, || find_any("pending-code").is_none() && any_label_contains("Device C")).await;
     r.shot("15-devices").await;
 

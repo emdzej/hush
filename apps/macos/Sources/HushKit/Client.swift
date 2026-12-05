@@ -138,7 +138,8 @@ public struct HushClient {
     public func pending() async throws -> [PendingJoin] { try await call("pending") }
     /// On the joining device: whether the other device shows the same code. The join finishes only after true.
     public func joinConfirm(sameCode: Bool) async throws { _ = try await call("join_confirm", ["same_code": sameCode], as: Empty.self) }
-    public func approve(code: String) async throws { _ = try await call("approve", ["code": code], as: Empty.self) }
+    /// hushd asks for Touch ID or the password itself before approving, so allow for the person to answer.
+    public func approve(code: String) async throws { _ = try await call("approve", ["code": code], as: Empty.self, timeout: 150) }
     public func deny(code: String) async throws { _ = try await call("deny", ["code": code], as: Empty.self) }
     public func clipList(limit: Int = 50) async throws -> [ClipSummary] { try await call("clip_list", ["limit": limit]) }
     public func clipGet(id: String) async throws -> ClipContent {
@@ -182,7 +183,7 @@ public struct HushClient {
     /// Ask a device (address, or name/key prefix from `discovered`) to let this one join. Returns the code to compare.
     public func join(target: String) async throws -> String { try await call("join", ["target": target], as: JoinResult.self, timeout: 40).code }
     public func devices() async throws -> [DeviceInfo] { try await call("devices") }
-    public func removeDevice(target: String) async throws { _ = try await call("device_remove", ["target": target], as: Empty.self, timeout: 30) }
+    public func removeDevice(target: String) async throws { _ = try await call("device_remove", ["target": target], as: Empty.self, timeout: 150) }
     public func addPeer(address: String) async throws { _ = try await call("peer_add", ["addr": address], as: Empty.self) }
 
     // MARK: clips
@@ -209,7 +210,7 @@ public struct HushClient {
     }
     /// Passphrase-encrypted backup of every login.
     public func exportEncrypted(passphrase: String) async throws -> Data {
-        let r = try await call("vault_export", ["passphrase": passphrase], as: ExportResult.self, timeout: 120)
+        let r = try await call("vault_export", ["passphrase": passphrase], as: ExportResult.self, timeout: 180)
         guard let d = Data(base64Encoded: r.data) else { throw HushError.decode("export was not base64") }
         return d
     }

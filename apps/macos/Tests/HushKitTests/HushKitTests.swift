@@ -367,6 +367,9 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(t.newRequests([a]).map(\.code), ["111 111"])
         XCTAssertEqual(t.newRequests([a]).count, 0, "already announced")
         XCTAssertEqual(t.newRequests([a, b]).map(\.code), ["222 222"])
+        // Only waiting codes are remembered: one that left and came back is a new request.
+        XCTAssertEqual(t.newRequests([]).count, 0)
+        XCTAssertEqual(t.newRequests([a]).map(\.code), ["111 111"])
     }
 
     func testEntryInputBuildsTheRequestAndNeverPrintsThePassword() throws {

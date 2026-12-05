@@ -500,6 +500,23 @@ impl Daemon {
         Ok(())
     }
 
+    /// Ask the person to confirm one action (Touch ID or the login password), every time, unlocked or not: approving
+    /// a device, removing one and exporting every password (M14, H2). Without a lock (or a way to ask) there is
+    /// nothing to ask, and the action goes ahead as before.
+    pub async fn confirm(&self, reason: &str) -> Result<()> {
+        if self.inner.cfg.lock_after.is_none() {
+            return Ok(());
+        }
+        let Some(p) = self.inner.cfg.presence.clone() else { return Ok(()) };
+        let _one = self.inner.unlocking.lock().await;
+        let reason = reason.to_owned();
+        if tokio::task::spawn_blocking(move || p(&reason)).await.unwrap_or(false) {
+            Ok(())
+        } else {
+            Err(Error::msg("not confirmed: the confirmation was cancelled or failed"))
+        }
+    }
+
     /// Lock now.
     pub fn lock(&self) {
         *self.inner.unlocked_until.lock().unwrap() = 0;

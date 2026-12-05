@@ -106,7 +106,10 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
                 0 => return Err(Error::msg(format!("no device matches '{target}'"))),
                 1 => match &phrase {
                     Some(p) => d.remove_device_with_phrase(p, &m[0].device).await?,
-                    None => d.remove_device(&m[0].device).await?,
+                    None => {
+                        d.confirm(&format!("remove “{}” from your Hush network", m[0].name)).await?;
+                        d.remove_device(&m[0].device).await?
+                    }
                 },
                 _ => return Err(Error::msg("several devices match; use the key prefix from `hush devices`")),
             }
@@ -138,6 +141,10 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
         }
         Pending => json!(d.pending().into_iter().map(|(code, name, key)| json!({"code": code, "name": name, "key": key})).collect::<Vec<_>>()),
         Approve { code } => {
+            // The person confirms this approval itself, named and with its code (M14).
+            let digits = |s: &str| s.chars().filter(|c| c.is_ascii_digit()).collect::<String>();
+            let name = d.pending().into_iter().find(|(c, _, _)| digits(c) == digits(&code)).map(|(_, n, _)| n).ok_or_else(|| Error::msg("no pending join with that code"))?;
+            d.confirm(&format!("approve “{name}” ({code}) joining your Hush network")).await?;
             d.resolve_join(&code, true)?;
             json!({})
         }
@@ -230,7 +237,11 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             }
             json!({ "imported": n })
         }
-        VaultExport { passphrase } => json!({ "data": B64.encode(hush_vault::export_encrypted(&d.vault_all()?, &passphrase)?) }),
+        VaultExport { passphrase } => {
+            hush_vault::check_passphrase(&passphrase)?;
+            d.confirm("export every password to a file").await?;
+            json!({ "data": B64.encode(hush_vault::export_encrypted(&d.vault_all()?, &passphrase)?) })
+        }
         VaultImportEncrypted { data, passphrase } => {
             let entries = hush_vault::import_encrypted(&B64.decode(data).map_err(|_| Error::msg("bad base64"))?, &passphrase)?;
             let n = entries.len();

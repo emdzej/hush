@@ -4,7 +4,6 @@
   "Add login": "Dodaj hasło",
   "All 24 words are valid, but not together. A word is wrong or two are swapped.": "Wszystkie 24 słowa są poprawne, ale nie razem. Któreś słowo jest błędne albo dwa są zamienione.",
   "Another device wants to join. Open Devices to approve it.": "Inne urządzenie chce dołączyć. Otwórz Urządzenia, aby je zatwierdzić.",
-  "Approve {name} (code {code})": "Zatwierdź {name} (kod {code})",
   "Backup saved to {path}. Keep it, and your 24 recovery words, somewhere safe.": "Kopię zapisano w {path}. Trzymaj ją, razem z 24 słowami odzyskiwania, w bezpiecznym miejscu.",
   "CSV files": "Pliki CSV",
   "Cannot reach the Hush background service ({error}). Is hushd running?": "Brak połączenia z usługą Hush w tle ({error}). Czy hushd działa?",
@@ -129,5 +128,8 @@
   "No new Wi-Fi networks to import.": "Brak nowych sieci Wi-Fi do zaimportowania.",
   "Open (no password)": "Otwarta (bez hasła)",
   "Wi-Fi network": "Sieć Wi-Fi",
-  "Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.": "Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje."
+  "Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.": "Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje.",
+  "Approve": "Zatwierdź",
+  "Approve “{name}”?": "Zatwierdzić „{name}”?",
+  "Approve only if “{name}” shows exactly {code}. Approving gives it every password and clip.": "Zatwierdź tylko, jeśli „{name}” pokazuje dokładnie {code}. Zatwierdzenie daje mu dostęp do wszystkich haseł i schowka."
 }

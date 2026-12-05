@@ -1460,6 +1460,41 @@ impl Manager {
         });
     }
 
+    /// Approve asks first in its own window, repeating the name and the code, and acts on that code: the list
+    /// behind it is rebuilt every few seconds and rows can move (M14, M19).
+    fn confirm_approve(self: &Rc<Self>, name: String, code: String) {
+        let win = gtk::Window::builder().title(tr("Approve")).transient_for(&self.window).modal(true).default_width(420).build();
+        let b = page(10);
+        b.append(&heading(&fmt(tr("Approve “%@”?"), &[&name]), "title-3"));
+        let c = heading(&code, "title-1");
+        c.add_css_class("monospace");
+        c.set_widget_name("approve-confirm-code");
+        b.append(&c);
+        b.append(&label(tr("Approve only if that device shows exactly this code. Approving gives it every password and clip.")));
+        let row = hbox(8);
+        row.set_halign(gtk::Align::End);
+        let cancel = gtk::Button::with_label(tr("Cancel"));
+        let ok = gtk::Button::with_label(tr("Approve"));
+        ok.add_css_class("suggested-action");
+        ok.set_widget_name("approve-confirm");
+        row.append(&cancel);
+        row.append(&ok);
+        b.append(&row);
+        win.set_child(Some(&b));
+        let w = win.clone();
+        cancel.connect_clicked(move |_| w.close());
+        let (w, this) = (win.clone(), self.clone());
+        ok.connect_clicked(move |_| {
+            w.close();
+            let code = code.clone();
+            this.run(move |c| c.approve(&code), |this, r| match r {
+                Ok(()) => this.say(tr("Approved")),
+                Err(e) => this.fail(&e),
+            });
+        });
+        win.present();
+    }
+
     /// A small modal asking for a passphrase (twice when `confirm`). None if cancelled.
     async fn ask_passphrase(self: &Rc<Self>, title: &str, confirm: bool) -> Option<String> {
         let win = gtk::Window::builder().title(title).transient_for(&self.window).modal(true).default_width(380).build();
@@ -1547,14 +1582,8 @@ impl Manager {
             ok.set_widget_name("approve");
             let no = gtk::Button::with_label(tr("Deny"));
             no.add_css_class("destructive-action");
-            let (code, this) = (p.code.clone(), self.clone());
-            ok.connect_clicked(move |_| {
-                let code = code.clone();
-                this.run(move |c| c.approve(&code), |this, r| match r {
-                    Ok(()) => this.say(tr("Approved")),
-                    Err(e) => this.fail(&e),
-                });
-            });
+            let (code, name, this) = (p.code.clone(), p.name.clone(), self.clone());
+            ok.connect_clicked(move |_| this.confirm_approve(name.clone(), code.clone()));
             let (code, this) = (p.code.clone(), self.clone());
             no.connect_clicked(move |_| {
                 let code = code.clone();
