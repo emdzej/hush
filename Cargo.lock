@@ -1320,6 +1320,8 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "hex",
+ "objc2-core-wlan",
+ "objc2-foundation",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -1864,6 +1866,16 @@ dependencies = [
  "objc2",
  "objc2-core-foundation",
  "objc2-io-surface",
+]
+
+[[package]]
+name = "objc2-core-wlan"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c71e34919aba0d701380d911702455038a8a3587467fe0141d6a71501e7ffe48"
+dependencies = [
+ "objc2",
+ "objc2-foundation",
 ]
 
 [[package]]
