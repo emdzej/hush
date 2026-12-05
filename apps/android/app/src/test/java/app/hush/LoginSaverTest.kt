@@ -6,6 +6,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LoginSaverTest {
+    // The real site rule is the engine's (Public Suffix List, tested in hush-vault); the JVM has no engine library.
+    @org.junit.Before fun plainSiteRule() {
+        Fmt.siteRule = { a, b -> val (x, y) = Fmt.host(a) to Fmt.host(b); x == y || x.endsWith(".$y") || y.endsWith(".$x") }
+    }
+
     private val logins = listOf(
         Ref("1", "https://github.com", "ann"),
         Ref("2", "https://mail.example.org/login", "bob@example.org"),

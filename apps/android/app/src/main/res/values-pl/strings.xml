@@ -159,6 +159,10 @@
     <string name="af_unlocking">Odblokowywanie…</string>
     <string name="af_none">Brak zapisanych haseł.</string>
     <string name="af_matches">Pasuje do tej strony</string>
+    <string name="af_none_for_site">Dla %1$s nie zapisano żadnego hasła.</string>
+    <string name="af_check_address">Zanim cokolwiek tu wpiszesz, sprawdź adres. Strona, która tylko wygląda jak twoja, to sposób na kradzież haseł.</string>
+    <string name="af_show_all">Pokaż wszystkie hasła</string>
+    <string name="af_not_saved_here">Żadne z nich nie jest zapisane dla %1$s.</string>
     <string name="af_not_set_up">Hush nie jest jeszcze skonfigurowany. Najpierw otwórz Hush.</string>
     <string name="af_read_failed">Nie udało się odczytać tego hasła.</string>
     <string name="ime_switch">Zmień klawiaturę</string>

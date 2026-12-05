@@ -162,6 +162,11 @@ public struct HushClient {
     public struct PauseState: Codable, Equatable { public var paused: Bool }
 
     /// Announce text clips with a preview of their first characters (off by default).
+    /// For each URL, whether a login saved for it belongs to `service` (the engine applies the Public Suffix List).
+    public func sameSite(urls: [String], service: String) async throws -> [Bool] {
+        try await call("same_site", ["urls": urls, "service": service], as: [Bool].self)
+    }
+
     public func setPreviews(_ on: Bool) async throws { _ = try await call("previews", ["on": on], as: PreviewState.self) }
 
     public struct PreviewState: Codable, Equatable { public var previews: Bool }

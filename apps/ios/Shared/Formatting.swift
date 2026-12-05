@@ -45,18 +45,14 @@ enum Fmt {
         return String(localized: "File, \(bytes(size))")
     }
 
-    /// Host of a URL or bare domain, for matching AutoFill service identifiers.
+    /// Host of a URL or bare domain as a browser reads it (no `www.`, user info or port). The engine's parser.
     static func host(_ urlOrDomain: String) -> String {
-        let s = urlOrDomain.trimmingCharacters(in: .whitespaces).lowercased()
-        if let h = URL(string: s)?.host { return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h }
-        let bare = s.split(separator: "/").first.map(String.init) ?? s
-        return bare.hasPrefix("www.") ? String(bare.dropFirst(4)) : bare
+        siteHost(url: urlOrDomain)
     }
 
-    /// Whether a vault entry's URL belongs to the site AutoFill asked about (same host or a subdomain of it).
+    /// Whether a vault entry's URL belongs to the site AutoFill asked about: the same registrable domain by the
+    /// Public Suffix List, decided by the engine (so `alice.github.io` never fills on `mallory.github.io`).
     static func matches(entryURL: String, service: String) -> Bool {
-        let a = host(entryURL), b = host(service)
-        guard !a.isEmpty, !b.isEmpty else { return false }
-        return a == b || a.hasSuffix("." + b) || b.hasSuffix("." + a)
+        siteMatches(entryUrl: entryURL, service: service)
     }
 }
