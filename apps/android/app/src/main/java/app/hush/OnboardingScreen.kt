@@ -112,7 +112,10 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
             TextButton(onClick = { restoring = !restoring }) { Text(if (restoring) stringResource(R.string.cancel) else stringResource(R.string.ob_lost)) }
             if (restoring) Card {
                 Text(stringResource(R.string.ob_enter_phrase))
-                OutlinedTextField(phraseInput, { phraseInput = it }, modifier = Modifier.fillMaxWidth().height(110.dp))
+                // A password-type keyboard: no suggestions, and nothing learned or synced from the words (L21). The
+                // words stay visible, so they can be checked.
+                OutlinedTextField(phraseInput, { phraseInput = it }, modifier = Modifier.fillMaxWidth().height(110.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
                 OutlinedTextField(restoreName, { restoreName = it }, label = { Text(stringResource(R.string.ob_name_optional)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = { model.restore(phraseInput, restoreName); phraseInput = "" }, enabled = phraseInput.trim().split(Regex("\\s+")).size >= 24) { Text(stringResource(R.string.ob_restore)) }

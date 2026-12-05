@@ -69,6 +69,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun start() {
         if (holding) return
         holding = true
+        viewModelScope.launch(io) { pruneClipFiles(File(getApplication<Application>().cacheDir, "clips")) }
         viewModelScope.launch {
             try {
                 hush = withContext(io) { hushApp.acquire(deviceName()) }
@@ -176,6 +177,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 message.value = s(R.string.clip_copied)
             } else {
                 val dir = File(getApplication<Application>().cacheDir, "clips").apply { mkdirs() }
+                pruneClipFiles(dir)
                 val f = File(dir, (c.name?.takeIf { it.isNotBlank() } ?: "clip-${c.id.take(6)}").replace('/', '_'))
                 f.writeBytes(data)
                 message.value = s(R.string.clip_fetched)
@@ -274,4 +276,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private fun clipboard() = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     override fun onCleared() { stop() }
+}
+
+/**
+ * Fetched file and image clips are written to the cache only so they can be shared, and kept just long enough for
+ * the receiving app to read them (L20). Called before each new one and whenever the app starts.
+ */
+internal fun pruneClipFiles(dir: File, maxAgeMs: Long = 10 * 60_000L, now: Long = System.currentTimeMillis()) {
+    dir.listFiles()?.forEach { if (now - it.lastModified() > maxAgeMs) it.delete() }
 }

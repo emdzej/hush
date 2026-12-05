@@ -46,8 +46,8 @@ class AutofillAuthActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The list names accounts: keep it out of screenshots and the recents thumbnail (not in debug builds, so CI can screenshot).
-        if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // The list names accounts: keep it out of screenshots and the recents thumbnail, in every build (M26).
+        if (!Capture.allowedForTests) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val domain = intent.getStringExtra(EXTRA_DOMAIN)
         val pkg = intent.getStringExtra(EXTRA_PACKAGE)
         setContent {

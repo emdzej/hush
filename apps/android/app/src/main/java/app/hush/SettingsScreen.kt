@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(model: AppModel, snap: Snapshot) {
+fun SettingsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
     val ctx: Context = LocalContext.current
     val scope = rememberCoroutineScope()
     val st = snap.status
@@ -47,6 +47,10 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
 
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings)) }) }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Without a screen lock the gate has nothing to ask for: say so rather than skip it silently (L27).
+            if (!activity.deviceSecure) Card {
+                Text(stringResource(R.string.set_no_lock), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("noScreenLock"))
+            }
             Card {
                 Text(stringResource(R.string.set_identity), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Text(st?.identityName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.set_unnamed), modifier = Modifier.testTag("identityNameShown"))
@@ -121,7 +125,9 @@ fun SettingsScreen(model: AppModel, snap: Snapshot) {
         confirmButton = {
             TextButton(enabled = pass.length >= 8, onClick = {
                 val p = pass; pass = ""; askExport = false
-                scope.launch { model.exportEncrypted(p)?.let { pendingExport = it; exporter.launch("hush-backup.hushbak") } }
+                activity.authenticate(R.string.confirm_export) {
+                    scope.launch { model.exportEncrypted(p)?.let { pendingExport = it; exporter.launch("hush-backup.hushbak") } }
+                }
             }) { Text(stringResource(R.string.export)) }
         },
         dismissButton = { TextButton(onClick = { askExport = false; pass = "" }) { Text(stringResource(R.string.cancel)) } },

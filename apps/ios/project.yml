@@ -44,7 +44,7 @@ targets:
       path: Hush/Hush.entitlements
       properties:
         com.apple.security.application-groups: [group.pl.emdzej.hush]
-        keychain-access-groups: ["$(AppIdentifierPrefix)pl.emdzej.hush.shared"]
+        keychain-access-groups: ["$(AppIdentifierPrefix)pl.emdzej.hush.shared", "$(AppIdentifierPrefix)pl.emdzej.hush.clips"]
         # iOS checks the CONTAINING APP for this entitlement before it lists the extension as an AutoFill provider
         # (log: "Skipping extension ... because its containing app is missing the ... entitlement"). Keep it on the
         # extension too.
@@ -61,6 +61,7 @@ targets:
         NSCameraUsageDescription: Hush uses the camera only to scan QR codes, such as a site's two-factor setup or a Wi-Fi network.
         NSLocalNetworkUsageDescription: Hush finds your other devices on the local network and syncs with them. Nothing leaves your network.
         NSBluetoothAlwaysUsageDescription: Hush connects to your own devices over Bluetooth when they are not on the same network, to sync your clipboard and passwords.
+        NSFaceIDUsageDescription: Hush asks for Face ID before it shows or copies a password, exports, or adds or removes a device.
         NSBonjourServices: ["_hush._udp"]
         ITSAppUsesNonExemptEncryption: false
         # Apple Passwords' "Export Data to Another App" hands off with this activity (Credential Exchange).
@@ -89,7 +90,7 @@ targets:
       path: KeyboardExtension/Keyboard.entitlements
       properties:
         com.apple.security.application-groups: [group.pl.emdzej.hush]
-        keychain-access-groups: ["$(AppIdentifierPrefix)pl.emdzej.hush.shared"]
+        keychain-access-groups: ["$(AppIdentifierPrefix)pl.emdzej.hush.clips"]
     info:
       path: KeyboardExtension/Info.plist
       properties:

@@ -32,22 +32,26 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The gate in front of revealing or copying a password: the device lock screen credential. If the device
-     * has no lock screen set there is nothing to ask for, and the action goes ahead.
+     * The gate in front of revealing or copying a password, exporting, approving a device or removing one: the device
+     * lock screen credential (M20). If the device has no lock screen set there is nothing to ask for and the action
+     * goes ahead; the app says so (L27, [deviceSecure]).
      */
-    fun authenticate(then: () -> Unit) {
+    fun authenticate(reason: Int = R.string.confirm_show, then: () -> Unit) {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (!km.isDeviceSecure) return then()
         @Suppress("DEPRECATION")
-        val i = km.createConfirmDeviceCredentialIntent("Hush", getString(R.string.confirm_show))
+        val i = km.createConfirmDeviceCredentialIntent("Hush", getString(reason))
         if (i == null) return then()
         afterAuth = then
         authLauncher.launch(i)
     }
 
-    /** Passwords stay out of screenshots, screen recording and the recents thumbnail (not in debug builds, so CI can screenshot). */
+    /** Whether the phone has a screen lock, without which [authenticate] has nothing to ask for. */
+    val deviceSecure: Boolean get() = (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
+
+    /** Passwords stay out of screenshots, screen recording and the recents thumbnail, in every build (M26). */
     fun setSecure(on: Boolean) {
-        if (BuildConfig.DEBUG) return
+        if (Capture.allowedForTests) return
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
@@ -103,8 +107,8 @@ private fun Root(model: AppModel, activity: MainActivity) {
                 else -> when (tab) {
                     Tab.Clips -> ClipsScreen(model, snap)
                     Tab.Passwords -> PasswordsScreen(model, snap, activity)
-                    Tab.Devices -> DevicesScreen(model, snap)
-                    Tab.Settings -> SettingsScreen(model, snap)
+                    Tab.Devices -> DevicesScreen(model, snap, activity)
+                    Tab.Settings -> SettingsScreen(model, snap, activity)
                 }
             }
         }
@@ -116,4 +120,12 @@ private fun Root(model: AppModel, activity: MainActivity) {
             title = { Text(stringResource(R.string.something_wrong)) }, text = { Text(it) },
         )
     }
+}
+
+/** Screenshot protection can be lifted only by the instrumentation tests of a debug build, never in a release. */
+object Capture {
+    @Volatile private var tests = false
+    var allowedForTests: Boolean
+        get() = BuildConfig.DEBUG && tests
+        set(v) { tests = v }
 }

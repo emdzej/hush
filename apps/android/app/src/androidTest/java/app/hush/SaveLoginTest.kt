@@ -19,6 +19,7 @@ import java.io.File
  * emulator's autofill UI and is reported separately.
  */
 class SaveLoginTest {
+    init { Capture.allowedForTests = true } // screenshots of the debug build (never possible in a release)
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(inst)
     private val app = inst.targetContext.applicationContext as HushApplication

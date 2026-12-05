@@ -18,6 +18,10 @@ S = [
  ("approve", "Approve", None), ("deny", "Deny", None),
  ("confirm_show", "Confirm it is you to show passwords", "Potwierdź, że to Ty, aby pokazać hasła"),
  ("confirm_fill", "Confirm it is you to fill a password", "Potwierdź, że to Ty, aby wypełnić hasło"),
+ ("confirm_approve", "Confirm it is you to add a device", "Potwierdź, że to Ty, aby dodać urządzenie"),
+ ("confirm_remove", "Confirm it is you to remove a device", "Potwierdź, że to Ty, aby usunąć urządzenie"),
+ ("confirm_export", "Confirm it is you to export every password", "Potwierdź, że to Ty, aby wyeksportować wszystkie hasła"),
+ ("set_no_lock", "This phone has no screen lock, so Hush cannot ask it is you before showing a password, exporting or adding a device. Set one in the phone's Settings, under Security.", "Ten telefon nie ma blokady ekranu, więc Hush nie może sprawdzić, że to Ty, zanim pokaże hasło, wyeksportuje je lub doda urządzenie. Ustaw ją w Ustawieniach telefonu, w sekcji Zabezpieczenia."),
  ("something_wrong", "Something went wrong", "Coś poszło nie tak"),
  ("engine_not_running", "The engine is not running", None),
  # devices
@@ -134,6 +138,8 @@ S = [
  ("ime_none", "No clips on this device yet.", "Na tym urządzeniu nie ma jeszcze elementów."),
  ("ime_tap", "Tap a clip to type it.", "Dotknij elementu, aby go wpisać."),
  ("ime_setup", "Open Hush first to set it up.", "Najpierw otwórz Hush, aby go skonfigurować."),
+ ("ime_secret", "Secret", None),
+ ("ime_locked", "Unlock the phone to see your clips.", "Odblokuj telefon, aby zobaczyć swoje elementy."),
 ]
 P = [  # plurals: key, English one/other, Polish one/few/many/other (CLDR)
  ("otp_left",

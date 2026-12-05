@@ -50,6 +50,8 @@ class HushInputMethod : InputMethodService() {
         val isPassword = cls == android.text.InputType.TYPE_CLASS_TEXT && (v == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD || v == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || v == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
         strip.removeAllViews()
         if (isPassword) { status.text = getString(R.string.ime_password); return }
+        // Nothing from the clip history while the phone is locked, such as a reply field on the lock screen (L21).
+        if ((getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked) { status.text = getString(R.string.ime_locked); return }
         try {
             reader?.close()
             val r = HushReader.openWrapped((application as HushApplication).engineDir.path, AndroidKeyWrapper())
@@ -59,7 +61,8 @@ class HushInputMethod : InputMethodService() {
             for (c in clips) {
                 val text = try { r.clipText(c.id) } catch (_: Exception) { null } ?: continue
                 val chip = Button(this).apply {
-                    this.text = (c.snippet ?: text).replace('\n', ' ').take(28)
+                    // A secret is labelled, never shown (L28).
+                    this.text = if (c.secret) getString(R.string.ime_secret) else (c.snippet ?: text).replace('\n', ' ').take(28)
                     isAllCaps = false
                     setOnClickListener { currentInputConnection?.commitText(text, 1) }
                 }

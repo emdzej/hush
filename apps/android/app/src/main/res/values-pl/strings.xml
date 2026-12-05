@@ -19,6 +19,10 @@
     <string name="deny">Odrzuć</string>
     <string name="confirm_show">Potwierdź, że to Ty, aby pokazać hasła</string>
     <string name="confirm_fill">Potwierdź, że to Ty, aby wypełnić hasło</string>
+    <string name="confirm_approve">Potwierdź, że to Ty, aby dodać urządzenie</string>
+    <string name="confirm_remove">Potwierdź, że to Ty, aby usunąć urządzenie</string>
+    <string name="confirm_export">Potwierdź, że to Ty, aby wyeksportować wszystkie hasła</string>
+    <string name="set_no_lock">Ten telefon nie ma blokady ekranu, więc Hush nie może sprawdzić, że to Ty, zanim pokaże hasło, wyeksportuje je lub doda urządzenie. Ustaw ją w Ustawieniach telefonu, w sekcji Zabezpieczenia.</string>
     <string name="something_wrong">Coś poszło nie tak</string>
     <string name="engine_not_running">Silnik nie działa</string>
     <string name="dev_waiting">Czeka na Twoje zatwierdzenie</string>
@@ -170,6 +174,8 @@
     <string name="ime_none">Na tym urządzeniu nie ma jeszcze elementów.</string>
     <string name="ime_tap">Dotknij elementu, aby go wpisać.</string>
     <string name="ime_setup">Najpierw otwórz Hush, aby go skonfigurować.</string>
+    <string name="ime_secret">Sekret</string>
+    <string name="ime_locked">Odblokuj telefon, aby zobaczyć swoje elementy.</string>
     <plurals name="otp_left">
         <item quantity="one">Została %1$d sekunda</item>
         <item quantity="few">Zostały %1$d sekundy</item>

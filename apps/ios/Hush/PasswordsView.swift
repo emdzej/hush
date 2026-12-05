@@ -8,6 +8,7 @@ struct PasswordsView: View {
     @State private var addingWifi = false
     @State private var importing = false
     @State private var path: [EntrySummary] = []
+    @State private var deleting: EntrySummary?
 
     private var shown: [EntrySummary] {
         query.isEmpty ? model.entries : model.entries.filter {
@@ -32,10 +33,15 @@ struct PasswordsView: View {
                             }
                         }
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { Task { await model.delete(e) } } }
+                    // Deleting removes it from every device, so it asks first (L29).
+                    .swipeActions { Button("Delete", role: .destructive) { deleting = e } }
                 }
             }
             .searchable(text: $query, prompt: "Search passwords")
+            .confirmationDialog(deleting.map { String(localized: "Delete “\($0.title.isEmpty ? Fmt.host($0.url) : $0.title)”?") } ?? "",
+                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+                Button("Delete from all devices", role: .destructive) { if let e = deleting { Task { await model.delete(e) } }; deleting = nil }
+            } message: { Text("It is removed from every device. It cannot be undone, unless you have a backup.") }
             #if DEBUG
             .task(id: model.entries.count) {   // debug builds: -demoOpenFirst YES
                 if UserDefaults.standard.bool(forKey: "demoOpenFirst"), path.isEmpty, let f = model.entries.first { path = [f] }
@@ -86,8 +92,8 @@ struct EntryDetailView: View {
                                 .font(.system(.body, design: .monospaced))
                         }
                         Spacer()
-                        Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }.buttonStyle(.borderless)
-                        Button { model.copySecret(d.password) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
+                        Button { if reveal { reveal = false } else { Task { reveal = await model.authenticate(String(localized: "Show a password")) } } } label: { Image(systemName: reveal ? "eye.slash" : "eye") }.buttonStyle(.borderless)
+                        Button { Task { await model.copyGated(d.password) } } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
                     }
                     if !d.url.isEmpty { row(String(localized: "Website"), d.url) { model.copySecret(d.url) } }
                 }
@@ -134,7 +140,7 @@ struct OneTimeCodeRow: View {
                 Gauge(value: Double(left), in: 0...Double(max(c.period, 1))) { EmptyView() }
                     .gaugeStyle(.accessoryCircularCapacity).tint(left <= 5 ? .orange : Brand.accent).scaleEffect(0.55).frame(width: 26, height: 26)
                     .accessibilityLabel(String(localized: "\(left) seconds left"))
-                Button { model.copySecret(c.code) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
+                Button { Task { await model.copyGated(c.code) } } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
                     .accessibilityLabel("Copy code")
             }
         }

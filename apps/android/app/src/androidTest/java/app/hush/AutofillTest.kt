@@ -16,6 +16,7 @@ import java.io.File
  * end-to-end test synced, and checks the form gets filled. Runs after EndToEndTest (same install, same vault).
  */
 class AutofillTest {
+    init { Capture.allowedForTests = true } // screenshots of the debug build (never possible in a release)
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(inst)
     private val shots = File(inst.targetContext.getExternalFilesDir(null), "screens").apply { mkdirs() }

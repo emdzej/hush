@@ -30,6 +30,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Hush uses the camera only to scan QR codes, such as a site's two-factor setup or a Wi-Fi network.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Hush asks for Face ID before it shows or copies a password, exports, or adds or removes a device.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hush finds your other devices on the local network and syncs with them. Nothing leaves your network.</string>
 	<key>NSUserActivityTypes</key>
