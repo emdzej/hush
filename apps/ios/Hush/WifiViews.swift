@@ -32,8 +32,8 @@ struct WifiDetailView: View {
                             .font(.system(.body, design: .monospaced))
                     }
                     Spacer()
-                    Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }.buttonStyle(.borderless)
-                    Button { model.copySecret(detail.password) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
+                    Button { if reveal { reveal = false } else { Task { reveal = await model.authenticate(String(localized: "Show a password")) } } } label: { Image(systemName: reveal ? "eye.slash" : "eye") }.buttonStyle(.borderless)
+                    Button { Task { await model.copyGated(detail.password) } } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
                 }
             }
             LabeledContent("Security", value: WifiSecurity.label(wifi.security))
@@ -53,7 +53,7 @@ struct WifiDetailView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 6)
                     .task { try? await Task.sleep(for: .seconds(60)); showQR = false }
                 } else {
-                    Button { showQR = true } label: { Label("Show QR code", systemImage: "qrcode") }
+                    Button { Task { showQR = await model.authenticate(String(localized: "Show the network's QR code")) } } label: { Label("Show QR code", systemImage: "qrcode") }
                 }
             }
         }

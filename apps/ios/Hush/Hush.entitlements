@@ -13,6 +13,7 @@
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)pl.emdzej.hush.shared</string>
+		<string>$(AppIdentifierPrefix)pl.emdzej.hush.clips</string>
 	</array>
 </dict>
 </plist>

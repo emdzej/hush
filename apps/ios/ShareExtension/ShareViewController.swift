@@ -10,6 +10,7 @@ final class ShareViewController: UIViewController {
         super.viewDidLoad()
         model.finish = { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
         model.cancel = { [weak self] in
+            self?.model.discardFiles()
             self?.extensionContext?.cancelRequest(withError: NSError(domain: "pl.emdzej.hush.share", code: NSUserCancelledError))
         }
         let host = UIHostingController(rootView: ShareView(model: model))
@@ -80,6 +81,11 @@ final class ShareModel: ObservableObject {
         } catch {
             self.error = String(localized: "Could not queue it: \(error.localizedDescription)")
         }
+    }
+
+    /// Deletes the temporary copies of shared files when nothing is sent (L15).
+    func discardFiles() {
+        for t in things { if case .file(let u) = t.payload { try? FileManager.default.removeItem(at: u) } }
     }
 
     /// Prefer a URL or plain text; otherwise copy the file representation (never loading it into memory).

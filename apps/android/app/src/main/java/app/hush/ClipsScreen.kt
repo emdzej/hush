@@ -68,7 +68,7 @@ private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () 
     var image by remember(c.id, c.cached) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(c.id, c.cached) {
         if (c.mime.startsWith("image/")) {
-            model.imageBytes(c)?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.let { image = it.asImageBitmap() } }
+            model.imageBytes(c)?.let { b -> thumbnail(b)?.let { image = it.asImageBitmap() } }
         }
     }
     Row(modifier.fillMaxWidth().alpha(if (c.cached || c.online) 1f else 0.55f).padding(16.dp, 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -91,4 +91,18 @@ private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () 
             if (!c.cached) Badge(if (c.online) stringResource(R.string.clip_on_demand) else stringResource(R.string.clip_offline), c.online)
         }
     }
+}
+
+/**
+ * A small preview of an image clip. The size is read first and the picture decoded at a fraction of it, so a huge
+ * image (clips go up to 100 MB) cannot exhaust memory (L27).
+ */
+internal fun thumbnail(b: ByteArray, target: Int = 256): android.graphics.Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+    val (w, h) = bounds.outWidth to bounds.outHeight
+    if (w <= 0 || h <= 0 || w.toLong() * h > 400_000_000L) return null
+    var sample = 1
+    while (w / (sample * 2) >= target && h / (sample * 2) >= target) sample *= 2
+    return BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }

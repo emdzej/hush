@@ -33,6 +33,23 @@ enum Fmt {
             + numberedWords(phrase).map { "\($0.0). \($0.1)\n" }.joined()
     }
 
+    /// A file name from a clip's name as its sender gave it: the last path component only, without separators or
+    /// a leading dot, so it cannot point outside the folder it is written to (L29).
+    static func safeFileName(_ name: String?, fallback: String) -> String {
+        let last = (name ?? "").split(whereSeparator: { $0 == "/" || $0 == "\\" || $0 == ":" }).last.map(String.init) ?? ""
+        let clean = String(last.drop(while: { $0 == "." }).filter { !$0.isNewline && $0 != "\0" }.prefix(120))
+        return clean.isEmpty ? fallback : clean
+    }
+
+    /// Removes files in `dir` older than `maxAge` seconds (fetched clips kept only long enough to share).
+    static func pruneOldFiles(in dir: URL, maxAge: TimeInterval = 600, now: Date = Date()) {
+        let fm = FileManager.default
+        for u in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+            let m = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if now.timeIntervalSince(m) > maxAge { try? fm.removeItem(at: u) }
+        }
+    }
+
     /// Normalise a typed or pasted join code: digits only, so "109 991" and "109991" compare equal.
     static func digits(_ s: String) -> String { s.filter(\.isNumber) }
 

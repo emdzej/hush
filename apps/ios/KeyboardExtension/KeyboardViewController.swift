@@ -81,7 +81,8 @@ final class KeyboardViewController: UIInputViewController {
         chips.arrangedSubviews.forEach { $0.removeFromSuperview() }
         do {
             if reader == nil {
-                reader = try HushReader.open(dataDir: HushShared.dataDir.path, keychainGroup: HushShared.keychainGroup, useFileKeystore: false)
+                // Its own Keychain group holds the database key alone (L33).
+                reader = try HushReader.open(dataDir: HushShared.dataDir.path, keychainGroup: HushShared.clipsGroup, useFileKeystore: false)
             }
             try reader?.refresh()
             let clips = try reader?.clipList(limit: 12) ?? []
@@ -104,7 +105,8 @@ final class KeyboardViewController: UIInputViewController {
         cfg.titleLineBreakMode = .byTruncatingTail
         cfg.titleAlignment = .leading
         let title: String
-        if let text { title = String(text.prefix(60)).replacingOccurrences(of: "\n", with: " ") }
+        if c.secret { title = String(localized: "Secret") } // labelled, never shown (L28)
+        else if let text { title = String(text.prefix(60)).replacingOccurrences(of: "\n", with: " ") }
         else if c.mime.hasPrefix("text/") { title = c.snippet ?? String(localized: "Open Hush to fetch") }
         else { title = c.name ?? c.mime }
         cfg.title = title

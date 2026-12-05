@@ -22,6 +22,7 @@ import java.io.File
  * Steps that need the host are marked; everything else runs entirely on the device.
  */
 class EndToEndTest {
+    init { Capture.allowedForTests = true } // screenshots of the debug build (never possible in a release)
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val inst = InstrumentationRegistry.getInstrumentation()

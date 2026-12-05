@@ -21,6 +21,10 @@
     <string name="deny">Deny</string>
     <string name="confirm_show">Confirm it is you to show passwords</string>
     <string name="confirm_fill">Confirm it is you to fill a password</string>
+    <string name="confirm_approve">Confirm it is you to add a device</string>
+    <string name="confirm_remove">Confirm it is you to remove a device</string>
+    <string name="confirm_export">Confirm it is you to export every password</string>
+    <string name="set_no_lock">This phone has no screen lock, so Hush cannot ask it is you before showing a password, exporting or adding a device. Set one in the phone\'s Settings, under Security.</string>
     <string name="something_wrong">Something went wrong</string>
     <string name="engine_not_running">The engine is not running</string>
     <string name="dev_waiting">Waiting for your approval</string>
@@ -172,6 +176,8 @@
     <string name="ime_none">No clips on this device yet.</string>
     <string name="ime_tap">Tap a clip to type it.</string>
     <string name="ime_setup">Open Hush first to set it up.</string>
+    <string name="ime_secret">Secret</string>
+    <string name="ime_locked">Unlock the phone to see your clips.</string>
     <plurals name="otp_left">
         <item quantity="one">%1$d second left</item>
         <item quantity="other">%1$d seconds left</item>

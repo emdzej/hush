@@ -1,6 +1,14 @@
 import XCTest
 
 final class FormattingTests: XCTestCase {
+    func testSafeFileNameStaysInItsFolder() {
+        XCTAssertEqual(Fmt.safeFileName("../../Library/evil.txt", fallback: "x"), "evil.txt")
+        XCTAssertEqual(Fmt.safeFileName("..", fallback: "clip-1"), "clip-1")
+        XCTAssertEqual(Fmt.safeFileName(".hidden", fallback: "x"), "hidden")
+        XCTAssertEqual(Fmt.safeFileName(nil, fallback: "clip-2"), "clip-2")
+        XCTAssertEqual(Fmt.safeFileName("Report.pdf", fallback: "x"), "Report.pdf")
+    }
+
     func testBytes() {
         XCTAssertEqual(Fmt.bytes(0), "0 B")
         XCTAssertEqual(Fmt.bytes(1023), "1023 B")

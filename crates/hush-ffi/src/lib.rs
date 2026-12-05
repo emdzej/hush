@@ -105,6 +105,8 @@ pub struct ClipInfo {
     pub cached: bool,
     pub pinned: bool,
     pub online: bool,
+    /// Sent as a secret: the apps label it "Secret" rather than show its text, keyboards included (L28).
+    pub secret: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -285,6 +287,27 @@ fn keystore(data_dir: &std::path::Path, keychain_group: Option<String>, use_file
     Ok(Arc::new(hush_keystore::FileKeyStore::new(data_dir.join("keys")).map_err(fail)?))
 }
 
+/// iOS: copy the database key, and nothing else, from the app's Keychain group into `to_group`, the one the clips
+/// keyboard is given (L33). The keyboard then opens a [`HushReader`] on `to_group`: it can read clips, but never
+/// sees the identity seed or the vault keys. Call after the engine has started; it does nothing elsewhere.
+#[uniffi::export]
+pub fn publish_clip_key(from_group: String, to_group: String) -> Res<()> {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    {
+        use hush_keystore::macos::KeychainStore;
+        let name = format!("{PROFILE}/db-key");
+        let from = KeychainStore::with_access_group(SERVICE, from_group);
+        let key = from.get(&name).map_err(fail)?.ok_or_else(|| fail("Hush has not been set up yet"))?;
+        let to = KeychainStore::with_access_group(SERVICE, to_group);
+        if to.get(&name).map_err(fail)?.as_deref().map(|v| v[..] != key[..]).unwrap_or(true) {
+            to.put(&name, &key).map_err(fail)?;
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    let _ = (from_group, to_group);
+    Ok(())
+}
+
 /// Implemented by the Android app over the Android Keystore: encrypts a small secret under a
 /// non-exportable key that never leaves the Keystore. `name` must be bound as associated data.
 #[uniffi::export(with_foreign)]
@@ -344,6 +367,7 @@ fn clip_info(c: hush_daemon::daemon::ClipSummary) -> ClipInfo {
         cached: c.cached,
         pinned: c.pinned,
         online: c.online,
+        secret: c.secret,
     }
 }
 
@@ -833,6 +857,7 @@ impl HushReader {
                     cached: r.cached,
                     pinned: r.pinned,
                     online: false,
+                    secret: r.meta.secret,
                 }
             })
             .collect())

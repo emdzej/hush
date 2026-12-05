@@ -13,6 +13,7 @@ struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @State private var askExport = false
     @State private var passphrase = ""
+    @State private var passphrase2 = ""
     @State private var exportDoc: BackupFile?
     @State private var exporting = false
     @State private var newName = ""
@@ -65,14 +66,19 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            // Two fields and at least 8 characters, as on the other apps; the engine refuses shorter ones too (M27).
             .alert("Passphrase for the backup", isPresented: $askExport) {
                 SecureField("Passphrase", text: $passphrase)
+                SecureField("Repeat it", text: $passphrase2)
                 Button("Export") {
-                    let p = passphrase; passphrase = ""
+                    let p = passphrase; passphrase = ""; passphrase2 = ""
                     Task { if let d = await model.exportEncrypted(passphrase: p) { exportDoc = BackupFile(data: d); exporting = true } }
                 }
-                Button("Cancel", role: .cancel) { passphrase = "" }
-            } message: { Text("You will need it to import the backup. It cannot be recovered.") }
+                .disabled(passphrase.count < 8 || passphrase != passphrase2)
+                Button("Cancel", role: .cancel) { passphrase = ""; passphrase2 = "" }
+            } message: {
+                Text("At least 8 characters, typed twice. You will need it to import the backup. It cannot be recovered.")
+            }
             .fileExporter(isPresented: $exporting, document: exportDoc, contentType: .data, defaultFilename: "hush-backup.hush") { _ in exportDoc = nil }
         }
     }
