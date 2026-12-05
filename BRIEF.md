@@ -71,23 +71,24 @@ A decentralised clipboard manager and password manager with equal standing, for 
 1. Core: crypto, identity and device certs, key hierarchy, storage, signed op log with sync simulation tests. **Done.**
 2. Transport and discovery: QUIC mutual auth, mDNS, join/approval flow, CLI `peers|join|approve`. **Done.**
 3. Clips: capture, announce/fetch, retention, CLI `send|paste|clips|secret`. **Done (text only).**
-4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
+4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done** (logins, one-time codes, Wi-Fi networks). The recovery phrase restores the identity on a fresh device, which then rejoins; daily backups sealed to the phrase.
 5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit), Linux (X11, in CI) and Windows (in CI).**
 6. Desktop UIs: macOS **done** (`apps/macos`); Linux (`apps/linux`, GTK4) **done and verified in CI on X11**, Wayland parts compile-only; Windows (`apps/windows`, Slint) **done and verified on a Windows runner in CI** (56 checks).
-7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); keyboard extension verified inside Safari (Simulator); AutoFill extension built but never run (needs a real device); no device run. Android not started.
+7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); keyboard extension verified inside Safari (Simulator); AutoFill extension built but never run (needs a real device); no device run. Android (`apps/android`, Compose) **done and verified on an emulator in CI**.
 
 ### Known gaps
-- No Android app yet. Native key stores exist for macOS, iOS and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the owner-only file store.
+- Native key stores exist for macOS, iOS, Android (Keystore) and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the owner-only file store.
 - The Linux app is verified in CI on X11 only (Xvfb + openbox). The Wayland portal input and shortcuts, caret placement on Wayland, and GNOME are compile-only; see apps/linux/README.md.
-- "Concealed" clipboard flags are honoured on macOS only; elsewhere use `hush pause`. Copied files are read on macOS only.
-- A removed device that never comes online again keeps what it had synced. Removal refuses its later records and rotates the vault key; it does not rotate the identity (the recovery phrase stays valid).
+- hushd places the passwords the apps copy, marked so clipboard managers skip them, and honours those markers from other apps. Concealed copies that carry no marker are still recorded; use `hush pause`. Copied files are read on macOS only.
+- A removed device that never comes online again keeps what it had synced; one that does wipes its keys, entries and clips. Removal refuses its later records and rotates the vault key; it does not rotate the identity (the recovery phrase stays valid).
 - A stolen device that reaches a device which has not heard of its removal can remove its remover too (both end up out): a denial of service, never access, settled with the recovery phrase.
 - Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
 - Clip announcements rely on the authenticated connection and are not individually signed or relayed.
-- No settings UI or configurable hotkeys; content moves through memory (100 MB cap), not streamed to disk.
+- The global shortcuts are fixed; content moves through memory (100 MB cap), not streamed to disk.
+- The engine lock (Touch ID or the password before reveal, copy, export, approve and remove) exists on macOS only; elsewhere only Android asks for the screen lock, and only before showing or copying a password.
 
 ## Next
-- **One-time codes (TOTP):** done in the engine, CLI, macOS and iOS (detail view, picker ⌘O, AutoFill on code fields, QR from a screenshot or the camera, Apple Passwords import). Windows, Linux and Android UIs next.
+- **Security review follow-ups** (`SECURITY-REVIEW.md`): the lock on Linux, Windows and iOS; app UI for restoring a backup and for the phrase removal; automatic backups on mobile; verifiable releases (H4); the remaining medium and low findings.
 - **Try on devices:** the iOS Share extension, the Credential Exchange import (iOS/macOS 26), and the macOS AutoFill provider and Share extension. All are built, signed and installed; none has been exercised by hand yet.
 - **More languages** (every app is in English and Polish; translations in `apps/l10n`, `apps/windows/i18n` and the Android `values-pl`).
 
