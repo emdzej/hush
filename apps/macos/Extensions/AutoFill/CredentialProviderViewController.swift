@@ -25,7 +25,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         guard let client else { return show(Message(text: String(localized: "Open Hush once to set it up."), cancel: cancel)) }
         Task { @MainActor in
             do {
-                let all = try await client.vaultList().filter { !codes || $0.hasOtp }
+                let all = try await client.vaultList().filter { !$0.wifi && (!codes || $0.hasOtp) }
                 let matching = all.filter { e in services.contains { Self.matches(entryURL: e.url, service: $0) } }
                 show(CredentialList(entries: matching.isEmpty ? all : matching, site: matching.isEmpty ? "" : (services.first.map(ContextFilter.host) ?? ""),
                                     codes: codes,

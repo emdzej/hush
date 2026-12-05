@@ -50,6 +50,16 @@
     "%@, %@": {
       "shouldTranslate": false
     },
+    "%@, Wi-Fi network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, sieć Wi-Fi"
+          }
+        }
+      }
+    },
     "%lld": {
       "shouldTranslate": false
     },
@@ -239,6 +249,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dostępność"
+          }
+        }
+      }
+    },
+    "Add Wi-Fi network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj sieć Wi-Fi"
+          }
+        }
+      }
+    },
+    "Add a Wi-Fi network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj sieć Wi-Fi"
           }
         }
       }
@@ -623,6 +653,16 @@
         }
       }
     },
+    "Copy network name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj nazwę sieci"
+          }
+        }
+      }
+    },
     "Copy password": {
       "localizations": {
         "pl": {
@@ -875,6 +915,16 @@
         }
       }
     },
+    "Edit Wi-Fi network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edytuj sieć Wi-Fi"
+          }
+        }
+      }
+    },
     "Edit login": {
       "localizations": {
         "pl": {
@@ -965,6 +1015,16 @@
         }
       }
     },
+    "From this Mac…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z tego Maca…"
+          }
+        }
+      }
+    },
     "Generate": {
       "localizations": {
         "pl": {
@@ -991,6 +1051,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ma kod jednorazowy: ⌘O go wpisuje"
+          }
+        }
+      }
+    },
+    "Hidden network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieć ukryta"
           }
         }
       }
@@ -1459,6 +1529,36 @@
         }
       }
     },
+    "Join on this Mac": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połącz na tym Macu"
+          }
+        }
+      }
+    },
+    "Joining %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Łączenie z %@"
+          }
+        }
+      }
+    },
+    "Joining…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Łączenie…"
+          }
+        }
+      }
+    },
     "Keep it": {
       "localizations": {
         "pl": {
@@ -1599,6 +1699,46 @@
         }
       }
     },
+    "Network added": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodano sieć"
+          }
+        }
+      }
+    },
+    "Network name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa sieci"
+          }
+        }
+      }
+    },
+    "Network read from the QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odczytano sieć z kodu QR"
+          }
+        }
+      }
+    },
+    "Network saved": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisano sieć"
+          }
+        }
+      }
+    },
     "Never photograph it or store it on a device or in the cloud. Anyone with these words can take your identity.": {
       "localizations": {
         "pl": {
@@ -1625,6 +1765,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nowe hasła są chronione nowym kluczem, którego ono nigdy nie dostanie."
+          }
+        }
+      }
+    },
+    "No Wi-Fi QR code on the clipboard. Copy an image of it, then try again.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W schowku nie ma kodu QR sieci Wi-Fi. Skopiuj jego obraz i spróbuj ponownie."
           }
         }
       }
@@ -1795,6 +1945,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kody jednorazowe dla %@"
+          }
+        }
+      }
+    },
+    "Open (no password)": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwarta (bez hasła)"
           }
         }
       }
@@ -2039,6 +2199,26 @@
         }
       }
     },
+    "Point a phone's camera at this code to join.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skieruj aparat telefonu na ten kod, aby się połączyć."
+          }
+        }
+      }
+    },
+    "QR code to join %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kod QR do połączenia z %@"
+          }
+        }
+      }
+    },
     "Quit Hush": {
       "localizations": {
         "pl": {
@@ -2065,6 +2245,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odczytuje kod QR z obrazu w schowku, np. zrzutu ekranu strony konfiguracji"
+          }
+        }
+      }
+    },
+    "Reads a Wi-Fi QR code from an image on the clipboard, such as a photo or a screenshot of it": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odczytuje kod QR sieci Wi-Fi z obrazu w schowku, np. ze zdjęcia lub zrzutu ekranu"
+          }
+        }
+      }
+    },
+    "Reads the password of a network this Mac has joined; macOS asks for your password first": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odczytuje hasło sieci, z którą łączył się ten Mac; macOS najpierw zapyta o Twoje hasło"
           }
         }
       }
@@ -2315,6 +2515,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Szukaj haseł"
+          }
+        }
+      }
+    },
+    "Security": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zabezpieczenia"
           }
         }
       }
@@ -2641,6 +2851,16 @@
         }
       }
     },
+    "The hush command is missing from Hush.app": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W Hush.app brakuje polecenia hush"
+          }
+        }
+      }
+    },
     "The other device did not approve this device, or the request timed out. Check the address and try again.": {
       "localizations": {
         "pl": {
@@ -2757,6 +2977,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spróbuj ponownie"
+          }
+        }
+      }
+    },
+    "Type the network's name first, then read its password from this Mac.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najpierw wpisz nazwę sieci, potem odczytaj jej hasło z tego Maca."
           }
         }
       }
@@ -2891,6 +3121,16 @@
         }
       }
     },
+    "Wi-Fi network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieć Wi-Fi"
+          }
+        }
+      }
+    },
     "Will connect to %@ when it is reachable": {
       "localizations": {
         "pl": {
@@ -2927,6 +3167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zapisz te 24 słowa na papierze i trzymaj je w bezpiecznym miejscu. To jedyny sposób na odzyskanie tożsamości, jeśli stracisz wszystkie urządzenia, i nikt nie odzyska ich za Ciebie. Są pokazywane tylko raz, więc zapisz je teraz do pliku albo na kartce."
+          }
+        }
+      }
+    },
+    "Yes": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak"
           }
         }
       }

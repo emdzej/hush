@@ -25,13 +25,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hush uses the camera only to scan the QR code of a site's two-factor setup."
+            "value": "Hush uses the camera only to scan QR codes, such as a site's two-factor setup or a Wi-Fi network."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hush używa aparatu tylko do zeskanowania kodu QR z konfiguracji uwierzytelniania dwuskładnikowego na stronie."
+            "value": "Hush używa aparatu tylko do skanowania kodów QR, np. z konfiguracji uwierzytelniania dwuskładnikowego na stronie albo sieci Wi-Fi."
           }
         }
       }

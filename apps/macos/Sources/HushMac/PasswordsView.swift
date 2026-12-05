@@ -30,12 +30,15 @@ struct PasswordsView: View {
                     .multilineTextAlignment(.center).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(shown, selection: $selected) { e in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.title).lineLimit(1)
-                            Text(e.username).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        HStack(spacing: 8) {
+                            if e.wifi { Image(systemName: "wifi").foregroundStyle(.secondary).frame(width: 18) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(e.title).lineLimit(1)
+                                Text(e.wifi ? String(localized: "Wi-Fi network") : e.username).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                         }
                         .padding(.vertical, 2)
-                        .accessibilityLabel("\(e.title), \(e.username)")
+                        .accessibilityLabel(e.wifi ? String(localized: "\(e.title), Wi-Fi network") : "\(e.title), \(e.username)")
                         .testID("login-\(e.title)")
                     }
                     .listStyle(.inset)
@@ -44,7 +47,8 @@ struct PasswordsView: View {
             .frame(minWidth: 260, idealWidth: 320, maxWidth: 480)
             Group {
                 if let id = selected, model.logins.contains(where: { $0.id == id }) {
-                    LoginDetail(id: id, model: model, edit: { form = .edit(id: id) }, deleted: { selected = nil })
+                    LoginDetail(id: id, model: model, edit: { form = model.logins.first { $0.id == id }?.wifi == true ? .editWifi(id: id) : .edit(id: id) },
+                                deleted: { selected = nil })
                         .id(id)
                 } else {
                     Text("Select a login").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,7 +59,11 @@ struct PasswordsView: View {
         .searchable(text: $query, prompt: "Search logins")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { form = .add } label: { Label("Add login", systemImage: "plus") }.testID("login-add")
+                Menu {
+                    Button("Add login") { form = .add }.testID("login-add-login")
+                    Button("Add Wi-Fi network") { form = .addWifi }.testID("wifi-add")
+                } label: { Label("Add login", systemImage: "plus") } primaryAction: { form = .add }
+                .testID("login-add")
                 Menu {
                     Button("Import from Apple Passwords (CSV)…") { Task { await importCSV() } }.testID("import-csv")
                     Button("Import a Hush backup…") { importBackup() }.testID("import-backup")
@@ -65,7 +73,11 @@ struct PasswordsView: View {
             }
         }
         .sheet(item: $form) { mode in
-            LoginFormView(model: model, mode: mode) { id in if let id { selected = id } }
+            switch mode {
+            case .addWifi: WifiFormView(model: model, editing: nil) { id in if let id { selected = id } }
+            case .editWifi(let id): WifiFormView(model: model, editing: id) { _ in }
+            default: LoginFormView(model: model, mode: mode) { id in if let id { selected = id } }
+            }
         }
         .sheet(item: $transfer) { t in
             switch t {
@@ -111,7 +123,16 @@ struct LoginDetail: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let e = entry {
+            if let e = entry, let w = e.wifi {
+                WifiDetail(id: id, entry: e, network: w, model: model)
+                    .navigationSubtitle(e.title)
+                HStack {
+                    Button("Edit") { edit() }.testID("login-edit")
+                    Button("Delete…", role: .destructive) { confirmDelete = true }.testID("login-delete")
+                    Spacer()
+                }
+                .padding(14)
+            } else if let e = entry {
                 Form {
                     Section {
                         LabeledContent("Website") {
@@ -260,8 +281,8 @@ struct LoginFormView: View {
         defer { saving = false }
         let id: String?
         switch mode {
-        case .add: id = await model.attempt { try await model.client.vaultAdd(input) }
-        case .edit(let existing): id = await model.attempt { try await model.client.vaultUpdate(query: existing, input) }
+        case .add, .addWifi: id = await model.attempt { try await model.client.vaultAdd(input) }
+        case .edit(let existing), .editWifi(let existing): id = await model.attempt { try await model.client.vaultUpdate(query: existing, input) }
         }
         guard let id else { return }
         await model.refresh()
@@ -273,8 +294,10 @@ struct LoginFormView: View {
 
 enum LoginForm {
     enum Mode: Identifiable {
-        case add, edit(id: String)
-        var id: String { switch self { case .add: "add"; case .edit(let i): "edit-\(i)" } }
+        case add, edit(id: String), addWifi, editWifi(id: String)
+        var id: String {
+            switch self { case .add: "add"; case .edit(let i): "edit-\(i)"; case .addWifi: "add-wifi"; case .editWifi(let i): "edit-wifi-\(i)" }
+        }
         var isAdd: Bool { if case .add = self { true } else { false } }
     }
 }

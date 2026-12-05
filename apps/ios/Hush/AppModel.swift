@@ -1,4 +1,5 @@
 import SwiftUI
+import NetworkExtension
 import AuthenticationServices
 import UIKit
 
@@ -312,6 +313,36 @@ final class AppModel: ObservableObject {
         await attempt { _ = try await engine { try $0.vaultPut(id: id, title: title, url: url, username: username, password: password, notes: notes, otp: otp) } }
         await refresh()
         return failure == nil
+    }
+
+    /// Saves a Wi-Fi network and returns true, or shows why not (a WPA password under 8 characters, for one).
+    @discardableResult
+    func saveWifi(id: String?, title: String, wifi: WifiInfo, password: String, notes: String) async -> Bool {
+        if let problem = wifiCheck(wifi: wifi, password: password) { failure = problem; return false }
+        await attempt { _ = try await engine { try $0.vaultPutWifi(id: id, title: title, wifi: wifi, password: password, notes: notes) } }
+        await refresh()
+        return failure == nil
+    }
+
+    /// Ask iOS to join the network; it shows its own confirmation first.
+    func join(_ wifi: WifiInfo, password: String) async {
+        let c: NEHotspotConfiguration
+        switch wifi.security {
+        case "none": c = NEHotspotConfiguration(ssid: wifi.ssid)
+        case "wep": c = NEHotspotConfiguration(ssid: wifi.ssid, passphrase: password, isWEP: true)
+        default: c = NEHotspotConfiguration(ssid: wifi.ssid, passphrase: password, isWEP: false)
+        }
+        c.hidden = wifi.hidden
+        do {
+            try await NEHotspotConfigurationManager.shared.apply(c)
+            message = String(localized: "Joining \(wifi.ssid)")
+        } catch let e as NSError where e.domain == NEHotspotConfigurationErrorDomain && e.code == NEHotspotConfigurationError.alreadyAssociated.rawValue {
+            message = String(localized: "Already on \(wifi.ssid)")
+        } catch let e as NSError where e.domain == NEHotspotConfigurationErrorDomain && e.code == NEHotspotConfigurationError.userDenied.rawValue {
+            // The user said no in the system prompt: nothing to report.
+        } catch {
+            failure = describe(error)
+        }
     }
 
     func delete(_ e: EntrySummary) async {

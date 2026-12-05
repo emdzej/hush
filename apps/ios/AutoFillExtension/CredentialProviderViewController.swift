@@ -28,7 +28,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     private func list(for serviceIdentifiers: [ASCredentialServiceIdentifier], codes: Bool) {
         let services = serviceIdentifiers.map(\.identifier)
         do {
-            let all = try openReader().vaultList().filter { !codes || $0.hasOtp }
+            let all = try openReader().vaultList().filter { !$0.wifi && (!codes || $0.hasOtp) }
             let matching = all.filter { e in services.contains { Fmt.matches(entryURL: e.url, service: $0) } }
             show(CredentialList(entries: matching.isEmpty ? all : matching, filtered: !matching.isEmpty, site: services.first.map(Fmt.host) ?? "",
                                 codes: codes,

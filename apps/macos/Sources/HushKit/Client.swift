@@ -112,6 +112,10 @@ public struct HushClient {
     public func vaultGet(query: String) async throws -> VaultEntry { try await call("vault_get", ["query": query]) }
     /// The login's current one-time code.
     public func vaultCode(query: String) async throws -> OtpCode { try await call("vault_code", ["query": query]) }
+    /// A Wi-Fi entry's network, password and join QR code.
+    public func vaultWifi(query: String) async throws -> WifiShare { try await call("vault_wifi", ["query": query]) }
+    /// Read a scanned `WIFI:` code; throws when the text is not one.
+    public func wifiParse(_ text: String) async throws -> WifiScan { try await call("wifi_parse", ["text": text]) }
     public func pause(_ paused: Bool) async throws { _ = try await call("pause", ["paused": paused], as: PauseState.self) }
 
     public struct PauseState: Codable, Equatable { public var paused: Bool }
