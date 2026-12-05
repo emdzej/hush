@@ -780,12 +780,14 @@ impl Manager {
         self.entries_search.set_placeholder_text(Some(tr("Search passwords")));
         let add = gtk::Button::with_label(tr("Add"));
         add.set_widget_name("add-password");
+        let add_wifi = gtk::Button::with_label(tr("Wi-Fi network"));
+        add_wifi.set_widget_name("add-wifi");
         let menu = gtk::MenuButton::new();
         menu.set_label(tr("More"));
         let pop = gtk::Popover::new();
         let items = vbox(2);
         let mut buttons = vec![];
-        for (name, text) in [("import-csv", tr("Import Apple Passwords CSV…")), ("import-enc", tr("Import encrypted backup…")), ("export-enc", tr("Export encrypted backup…"))] {
+        for (name, text) in [("import-wifi", tr("Import saved networks")), ("import-csv", tr("Import Apple Passwords CSV…")), ("import-enc", tr("Import encrypted backup…")), ("export-enc", tr("Export encrypted backup…"))] {
             let btn = gtk::Button::with_label(text);
             btn.add_css_class("flat");
             btn.set_widget_name(name);
@@ -796,6 +798,7 @@ impl Manager {
         menu.set_popover(Some(&pop));
         bar.append(&self.entries_search);
         bar.append(&add);
+        bar.append(&add_wifi);
         bar.append(&menu);
         b.append(&bar);
         self.entries_list.set_selection_mode(gtk::SelectionMode::None);
@@ -809,18 +812,25 @@ impl Manager {
         });
         let this = self.clone();
         add.connect_clicked(move |_| this.entry_dialog(None));
+        let this = self.clone();
+        add_wifi.connect_clicked(move |_| this.wifi_dialog(None));
         let (this, p) = (self.clone(), pop.clone());
         buttons[0].connect_clicked(move |_| {
             p.popdown();
-            this.import_csv();
+            this.import_wifi();
         });
         let (this, p) = (self.clone(), pop.clone());
         buttons[1].connect_clicked(move |_| {
             p.popdown();
+            this.import_csv();
+        });
+        let (this, p) = (self.clone(), pop.clone());
+        buttons[2].connect_clicked(move |_| {
+            p.popdown();
             this.import_encrypted();
         });
         let (this, p) = (self.clone(), pop);
-        buttons[2].connect_clicked(move |_| {
+        buttons[3].connect_clicked(move |_| {
             p.popdown();
             this.export_encrypted();
         });
@@ -846,13 +856,18 @@ impl Manager {
             let text = vbox(2);
             text.set_hexpand(true);
             let t = if e.title.is_empty() { model::host_of(&e.url) } else { e.title.clone() };
+            if e.wifi {
+                let icon = gtk::Image::from_icon_name("network-wireless-symbolic");
+                icon.set_widget_name("wifi-icon");
+                row.append(&icon);
+            }
             text.append(&label(&t));
-            text.append(&dim(&e.username));
+            text.append(&dim(if e.wifi { tr("Wi-Fi network") } else { &e.username }));
             row.append(&text);
             let open = gtk::Button::with_label(tr("Open"));
             open.set_widget_name("open-entry");
-            let (id, this) = (e.id.clone(), self.clone());
-            open.connect_clicked(move |_| this.entry_dialog(Some(id.clone())));
+            let (id, this, is_wifi) = (e.id.clone(), self.clone(), e.wifi);
+            open.connect_clicked(move |_| if is_wifi { this.wifi_dialog(Some(id.clone())) } else { this.entry_dialog(Some(id.clone())) });
             row.append(&open);
             self.entries_list.append(&row);
         }
@@ -1041,6 +1056,7 @@ impl Manager {
                 password: p.text().to_string(),
                 notes: nb.text(&nb.start_iter(), &nb.end_iter(), false).to_string(),
                 otp: o.text().trim().to_string(),
+                wifi: None,
             };
             if entry.password.is_empty() || (entry.title.is_empty() && entry.url.is_empty()) {
                 this.fail(tr("An entry needs a title or website, and a password."));
@@ -1082,6 +1098,303 @@ impl Manager {
             });
         }
         win.present();
+    }
+
+    /// Add (`id` None) or view/edit a Wi-Fi network: name, password, security, QR code and Join.
+    pub(crate) fn wifi_dialog(self: &Rc<Self>, id: Option<String>) {
+        let win = gtk::Window::builder().title(if id.is_some() { tr("Wi-Fi network") } else { tr("New Wi-Fi network") }).transient_for(&self.window).modal(true).default_width(460).build();
+        let b = page(10);
+        let ssid = gtk::Entry::new();
+        ssid.set_placeholder_text(Some(tr("Network name")));
+        ssid.set_widget_name("wifi-ssid");
+        let pw = gtk::PasswordEntry::new();
+        pw.set_show_peek_icon(true);
+        pw.set_widget_name("wifi-password");
+        let security = gtk::DropDown::from_strings(&[tr("WPA"), tr("WEP"), tr("Open (no password)")]);
+        security.set_widget_name("wifi-security");
+        let hidden = gtk::CheckButton::with_label(tr("Hidden network"));
+        hidden.set_widget_name("wifi-hidden");
+        let notes = gtk::TextView::new();
+        notes.set_wrap_mode(gtk::WrapMode::Word);
+        notes.set_height_request(60);
+        let nf = gtk::Frame::new(None);
+        nf.set_child(Some(&notes));
+        for (cap, w) in [(tr("Network name"), ssid.clone().upcast::<gtk::Widget>()), (tr("Password"), pw.clone().upcast()), (tr("Security"), security.clone().upcast()), ("", hidden.clone().upcast()), (tr("Notes"), nf.upcast())] {
+            if !cap.is_empty() {
+                b.append(&dim(cap));
+            }
+            b.append(&w);
+        }
+
+        // The QR code: dark on white, with a quiet zone of 4 modules, in any theme. Only drawn on request,
+        // since it shows the password.
+        let modules: Rc<RefCell<(usize, Vec<bool>)>> = Rc::new(RefCell::new((0, vec![])));
+        let qr_box = vbox(6);
+        qr_box.set_visible(false);
+        let area = gtk::DrawingArea::new();
+        area.set_widget_name("wifi-qr");
+        area.set_content_width(220);
+        area.set_content_height(220);
+        area.set_halign(gtk::Align::Center);
+        {
+            let m = modules.clone();
+            area.set_draw_func(move |_, cr, w, h| {
+                let (n, bits) = &*m.borrow();
+                if *n == 0 {
+                    return;
+                }
+                let side = f64::from(w.min(h));
+                let cell = (side / (*n as f64 + 8.0)).floor().max(1.0);
+                let total = cell * (*n as f64 + 8.0);
+                let (ox, oy) = ((f64::from(w) - total) / 2.0, (f64::from(h) - total) / 2.0);
+                cr.set_source_rgb(1.0, 1.0, 1.0);
+                cr.rectangle(ox, oy, total, total);
+                let _ = cr.fill();
+                cr.set_source_rgb(0.0, 0.0, 0.0);
+                for (i, dark) in bits.iter().enumerate() {
+                    if *dark {
+                        cr.rectangle(ox + cell * (4.0 + (i % n) as f64), oy + cell * (4.0 + (i / n) as f64), cell, cell);
+                    }
+                }
+                let _ = cr.fill();
+            });
+        }
+        qr_box.append(&area);
+        let qr_note = dim(tr("Point a phone's camera at this code to join."));
+        qr_note.set_halign(gtk::Align::Center);
+        qr_box.append(&qr_note);
+        let show_qr = gtk::Button::with_label(tr("Show QR code"));
+        show_qr.set_widget_name("wifi-show-qr");
+        show_qr.set_halign(gtk::Align::Start);
+        show_qr.set_visible(id.is_some());
+        b.append(&show_qr);
+        b.append(&qr_box);
+
+        let status = dim("");
+        status.set_widget_name("wifi-status");
+        status.set_wrap(true);
+        status.set_xalign(0.0);
+        b.append(&status);
+
+        let row = hbox(8);
+        let del = gtk::Button::with_label(tr("Delete"));
+        del.add_css_class("destructive-action");
+        del.set_visible(id.is_some());
+        let join = gtk::Button::with_label(tr("Join"));
+        join.set_widget_name("wifi-join");
+        let copy = gtk::Button::with_label(tr("Copy password"));
+        let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        spacer.set_hexpand(true);
+        let cancel = gtk::Button::with_label(tr("Cancel"));
+        let save = gtk::Button::with_label(tr("Save"));
+        save.add_css_class("suggested-action");
+        save.set_widget_name("wifi-save");
+        for w in [del.clone().upcast::<gtk::Widget>(), join.clone().upcast(), copy.clone().upcast(), spacer.upcast(), cancel.clone().upcast(), save.clone().upcast()] {
+            row.append(&w);
+        }
+        b.append(&row);
+        win.set_child(Some(&b));
+
+        const SEC: [&str; 3] = ["wpa", "wep", "none"];
+        let current = {
+            let (ssid, security, hidden) = (ssid.clone(), security.clone(), hidden.clone());
+            move || ipc::Wifi { ssid: ssid.text().trim().to_string(), security: SEC[(security.selected() as usize).min(2)].to_string(), hidden: hidden.is_active() }
+        };
+        // An open network has no password.
+        {
+            let p = pw.clone();
+            let upd = move |d: &gtk::DropDown| {
+                let open = d.selected() == 2;
+                p.set_sensitive(!open);
+                if open {
+                    p.set_text("");
+                }
+            };
+            upd(&security);
+            security.connect_selected_notify(upd);
+        }
+
+        if let Some(id) = id.clone() {
+            let (s, p, d, h, n) = (ssid.clone(), pw.clone(), security.clone(), hidden.clone(), notes.clone());
+            self.run(move |c| c.vault_get(&id), move |this, r| match r {
+                Ok(mut e) => {
+                    if let Some(w) = &e.wifi {
+                        s.set_text(&w.ssid);
+                        d.set_selected(SEC.iter().position(|x| *x == w.security.to_ascii_lowercase()).unwrap_or(0) as u32);
+                        h.set_active(w.hidden);
+                    }
+                    p.set_text(&e.password);
+                    n.buffer().set_text(&e.notes);
+                    crate::wipe(&mut e.password);
+                }
+                Err(err) => this.fail(&err),
+            });
+        }
+
+        let w = win.clone();
+        cancel.connect_clicked(move |_| w.close());
+        {
+            let (p2, n2, m2) = (pw.clone(), notes.clone(), modules.clone());
+            win.connect_close_request(move |_| {
+                p2.set_text("");
+                n2.buffer().set_text("");
+                *m2.borrow_mut() = (0, vec![]);
+                glib::Propagation::Proceed
+            });
+        }
+
+        {
+            let (id, m, a, qb, btn) = (id.clone(), modules.clone(), area.clone(), qr_box.clone(), show_qr.clone());
+            show_qr.connect_clicked(move |_| {
+                let Some(id) = id.clone() else { return };
+                let (m, a, qb, btn) = (m.clone(), a.clone(), qb.clone(), btn.clone());
+                // A one-off worker: the code is computed by hushd from what is saved.
+                let (tx, rx) = async_channel::bounded(1);
+                let c = ipc::Client::new();
+                std::thread::spawn(move || { let _ = tx.send_blocking(c.vault_wifi(&id)); });
+                glib::spawn_future_local(async move {
+                    if let Ok(Ok(w)) = rx.recv().await {
+                        *m.borrow_mut() = (w.qr_size, w.qr_modules);
+                        qb.set_visible(true);
+                        btn.set_visible(false);
+                        a.queue_draw();
+                    }
+                });
+            });
+        }
+
+        let (this, p) = (self.clone(), pw.clone());
+        copy.connect_clicked(move |_| {
+            let mut secret = p.text().to_string();
+            crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: secret.clone().into_bytes() }, true);
+            let expect = secret.clone();
+            crate::wipe(&mut secret);
+            this.say(tr("Copied. Clears in 30 seconds."));
+            glib::spawn_future_local(async move {
+                glib::timeout_future(std::time::Duration::from_secs(30)).await;
+                let cb = crate::App::clipboard();
+                if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
+                    let _ = cb.set_content(None::<&gtk4::gdk::ContentProvider>);
+                }
+            });
+        });
+
+        // Join: NetworkManager does it; whatever it says, good or bad, shows here.
+        {
+            let (cur, p, st, btn) = (current.clone(), pw.clone(), status.clone(), join.clone());
+            join.connect_clicked(move |_| {
+                let w = cur();
+                if w.ssid.is_empty() {
+                    st.set_label(tr("Enter the network name first."));
+                    return;
+                }
+                let mut password = p.text().to_string();
+                st.set_label(&fmt(tr("Joining %@…"), &[&w.ssid]));
+                btn.set_sensitive(false);
+                let (tx, rx) = async_channel::bounded(1);
+                std::thread::spawn(move || {
+                    let r = crate::wifi::join(&w, &password);
+                    crate::wipe(&mut password);
+                    let _ = tx.send_blocking((w.ssid, r));
+                });
+                let (st, btn) = (st.clone(), btn.clone());
+                glib::spawn_future_local(async move {
+                    if let Ok((name, r)) = rx.recv().await {
+                        st.set_label(&match r {
+                            Ok(()) => fmt(tr("Joined %@."), &[&name]),
+                            Err(e) => fmt(tr("Could not join: %@"), &[&e]),
+                        });
+                        btn.set_sensitive(true);
+                    }
+                });
+            });
+        }
+
+        let (this, w, idc) = (self.clone(), win.clone(), id.clone());
+        let (cur, p, n, st) = (current.clone(), pw.clone(), notes.clone(), status.clone());
+        save.connect_clicked(move |_| {
+            let wifi = cur();
+            if wifi.ssid.is_empty() {
+                st.set_label(tr("Enter the network name first."));
+                return;
+            }
+            let nb = n.buffer();
+            let mut entry = ipc::NewEntry {
+                title: wifi.ssid.clone(),
+                url: String::new(),
+                username: String::new(),
+                password: p.text().to_string(),
+                notes: nb.text(&nb.start_iter(), &nb.end_iter(), false).to_string(),
+                otp: String::new(),
+                wifi: Some(wifi),
+            };
+            let (idc, w, st) = (idc.clone(), w.clone(), st.clone());
+            this.run(
+                move |c| {
+                    let r = match &idc {
+                        Some(id) => c.vault_update(id, &entry),
+                        None => c.vault_add(&entry),
+                    };
+                    crate::wipe(&mut entry.password);
+                    r
+                },
+                // The dialog stays open if hushd refuses it (a WPA password must be 8 to 63 characters).
+                move |this, r| match r {
+                    Ok(()) => { w.close(); this.say(tr("Saved")) }
+                    Err(e) => st.set_label(&e),
+                },
+            );
+        });
+
+        if let Some(id) = id {
+            let (this, w) = (self.clone(), win.clone());
+            del.connect_clicked(move |_| {
+                let (this, w, id) = (this.clone(), w.clone(), id.clone());
+                glib::spawn_future_local(async move {
+                    let d = gtk::AlertDialog::builder().message(tr("Delete this network?")).detail(tr("It is removed from all your devices.")).buttons([tr("Cancel"), tr("Delete")]).cancel_button(0).default_button(0).build();
+                    if d.choose_future(Some(&w)).await == Ok(1) {
+                        w.close();
+                        this.run(move |c| c.vault_rm(&id), |this, r| match r {
+                            Ok(()) => this.say(tr("Deleted")),
+                            Err(e) => this.fail(&e),
+                        });
+                    }
+                });
+            });
+        }
+        win.present();
+    }
+
+    /// Copy the networks NetworkManager has saved into the vault, skipping the ones already there (by name).
+    fn import_wifi(self: &Rc<Self>) {
+        self.run(
+            |c| -> Result<(usize, usize), String> {
+                let known = crate::wifi::saved()?;
+                let mut have = std::collections::HashSet::new();
+                for e in c.vault_list()?.into_iter().filter(|e| e.wifi) {
+                    if let Ok(w) = c.vault_wifi(&e.id) {
+                        have.insert(w.ssid);
+                    }
+                }
+                let (mut added, mut skipped) = (0, 0);
+                for mut s in known {
+                    if have.contains(&s.wifi.ssid) {
+                        skipped += 1;
+                        continue;
+                    }
+                    let mut entry = ipc::NewEntry { title: s.wifi.ssid.clone(), url: String::new(), username: String::new(), password: std::mem::take(&mut s.password), notes: String::new(), otp: String::new(), wifi: Some(s.wifi.clone()) };
+                    let r = c.vault_add(&entry);
+                    crate::wipe(&mut entry.password);
+                    // One network the vault refuses (say, a password of the wrong length) must not stop the rest.
+                    if r.is_ok() { added += 1 } else { skipped += 1 }
+                }
+                Ok((added, skipped))
+            },
+            |this, r| match r {
+                Ok((a, k)) => this.say(&fmt(tr("Wi-Fi networks imported: %lld, skipped: %lld"), &[&a, &k])),
+                Err(e) => this.fail(&e),
+            },
+        );
     }
 
     fn import_csv(self: &Rc<Self>) {

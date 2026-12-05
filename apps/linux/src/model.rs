@@ -124,7 +124,7 @@ mod tests {
         Clip { id: "a".into(), origin_name: "mac".into(), created_ms: 0, mime: "text/plain".into(), size: 2048, name: None, secret, snippet: snippet.map(Into::into), cached: true, pinned: false, online: true, origin: String::new() }
     }
     fn entry(t: &str, u: &str, n: &str) -> EntrySummary {
-        EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into(), has_otp: false }
+        EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into(), has_otp: false, wifi: false }
     }
 
     #[test]

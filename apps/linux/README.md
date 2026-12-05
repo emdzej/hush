@@ -151,3 +151,17 @@ picker for development. **`--selftest` injects real key events; run it only in a
 
 Environment: `HUSHGTK_HUSHD_ARGS` (extra arguments when the app launches hushd), `HUSH_SHORTCUTS=x11grab`
 (skip the portal), `HUSH_TRUST_ATSPI_COORDS=1`.
+
+## Wi-Fi networks
+
+Passwords has an **Add > Wi-Fi network** form (name, password, WPA/WEP/open, hidden) and rows with a Wi-Fi icon. A network
+opens with its password (masked, peek, copy), a **Show QR code** button that draws the code from the modules `hushd`
+computes (dark on white with a 4-module quiet zone, also in dark mode) and a **Join** button that runs
+`nmcli device wifi connect` and shows its answer under the form. **More > Import saved networks** reads NetworkManager's
+saved Wi-Fi connections (with their passwords) and skips the ones whose name is already in the vault. The credential pickers and
+typing never offer Wi-Fi entries. `nmcli` takes the password as an argument, so other local users can see it in the process
+list while it runs.
+
+CI (Xvfb) checks adding a network through the window (a too-short WPA password is refused inline), the list icon, the QR
+code, the result of Join (a runner has no Wi-Fi device, so it reports an error) and that the network is visible on another device with
+`hush vault get` and `hush wifi qr`. Not verified: a real join, the NetworkManager import, and scanning the code with a phone.

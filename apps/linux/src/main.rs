@@ -3,6 +3,7 @@
 mod caret;
 mod inject;
 mod i18n;
+mod wifi;
 use i18n::{fmt, plural, tr};
 mod ipc;
 mod manage;
@@ -50,7 +51,8 @@ impl ui::Backend for IpcBackend {
         self.0.clips(200)
     }
     fn entries(&self) -> Result<Vec<ipc::EntrySummary>, String> {
-        self.0.vault_list()
+        // Wi-Fi networks are not logins: the credential picker never offers them.
+        self.0.vault_list().map(|v| v.into_iter().filter(|e| !e.wifi).collect())
     }
     fn pin(&self, id: &str, pinned: bool) -> Result<(), String> {
         self.0.pin(id, pinned)

@@ -88,6 +88,9 @@ wait $APPPID; RC=$?
 # What the window did must be visible on the other devices.
 for i in $(seq 1 30); do H A vault list 2>/dev/null | grep -q "Added in GTK" && break; sleep 1; done
 H A vault code "Added in GTK" | grep -Eq '[0-9]{3} ?[0-9]{3}' && echo "ok   the one-time code of the entry added in the window works on device A" || bad "the entry added in the window has no working one-time code on device A"
+for i in $(seq 1 30); do H A vault list 2>/dev/null | grep -q "Demo Net" && break; sleep 1; done
+H A vault get "Demo Net" 2>/dev/null | grep -q "Wi-Fi:    Demo Net" && H A vault get "Demo Net" | grep -q "password: demo-wifi-pass" && echo "ok   the Wi-Fi network added in the window reached device A" || bad "the Wi-Fi network added in the window did not reach device A"
+H A wifi qr "Demo Net" 2>/dev/null | grep -q "Demo Net  (WPA)" && echo "ok   device A produces the join QR for it" || bad "device A cannot produce the QR for the Wi-Fi network"
 H A vault list | grep -q "Added in GTK" && echo "ok   the password added in the window reached device A" || bad "the password added in the window did not reach device A"
 H B2 devices | tee "$OUT/devices-b2.txt" | grep -q "Device C" && echo "ok   device C is a member as seen from B2" || bad "device C is not a member"
 
