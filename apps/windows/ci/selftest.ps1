@@ -40,7 +40,9 @@ try {
   Write-Host "daemons are up"
 
   Hush $A init | Out-Null
-  Hush $B join 127.0.0.1:44341 | Out-Null
+  # --json returns at once instead of asking about the code; the joining side confirms it separately.
+  Hush $B --json join 127.0.0.1:44341 | Out-Null
+  Hush $B confirm yes | Out-Null
   Start-Sleep -Seconds 1
   $pending = @(Hush $A --json pending | ConvertFrom-Json)
   $code = $pending[0].code
