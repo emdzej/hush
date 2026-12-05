@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSBluetoothAlwaysUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hush connects to your own devices over Bluetooth when they are not on the same network, to sync your clipboard and passwords."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hush łączy się z Twoimi urządzeniami przez Bluetooth, gdy nie są w tej samej sieci, aby synchronizować schowek i hasła."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
