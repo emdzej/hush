@@ -20,7 +20,7 @@ Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze;
 ::: details Z wiersza poleceń
 ```sh
 hushd &
-hush init --name "Alex"            # --save slowa.txt zapisze też słowa do nowego pliku tylko dla Ciebie
+hush init --name "Alex"            # zapisz 24 słowa na papierze
 ```
 :::
 
