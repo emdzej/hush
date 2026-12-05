@@ -19,6 +19,12 @@ class HushApplication : Application() {
     private var multicast: WifiManager.MulticastLock? = null
     private var ble: BleLink? = null
 
+    /** The name this device goes by in the network: the phone's model, with the maker when the model lacks it. */
+    fun defaultDeviceName(): String {
+        val m = android.os.Build.MODEL ?: "Android"
+        return if (m.startsWith(android.os.Build.MANUFACTURER ?: "", ignoreCase = true)) m else "${android.os.Build.MANUFACTURER} $m"
+    }
+
     val engineDir: File get() = File(filesDir, "hush").apply { mkdirs() }
 
     /** Blocking (opens SQLCipher, binds a socket): call off the main thread. */
