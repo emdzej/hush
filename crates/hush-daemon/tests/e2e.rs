@@ -741,8 +741,10 @@ async fn the_lock_guards_secrets_until_the_person_confirms() {
     let answer = Arc::new(AtomicBool::new(false));
     let asked = Arc::new(AtomicUsize::new(0));
     let (a2, q2) = (answer.clone(), asked.clone());
+    let reasons = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let r2 = reasons.clone();
     cfg.presence = Some(Arc::new(move |reason: &str| {
-        assert!(reason.contains("github"));
+        r2.lock().unwrap().push(reason.to_owned());
         q2.fetch_add(1, Ordering::SeqCst);
         a2.load(Ordering::SeqCst)
     }));
@@ -755,7 +757,9 @@ async fn the_lock_guards_secrets_until_the_person_confirms() {
     assert!(ipc(IpcReq::VaultList).await.is_ok(), "listing does not need an unlock");
     let err = ipc(IpcReq::VaultGet { query: "github".into() }).await.unwrap_err();
     assert!(err.to_string().starts_with(hush_client::LOCKED_ERROR), "{err}");
+    // Exporting asks the person itself (and here the answer is no).
     assert!(ipc(IpcReq::VaultExport { passphrase: "a long passphrase".into() }).await.is_err());
+    assert_eq!(asked.swap(0, Ordering::SeqCst), 1);
 
     // Cancelled: still locked.
     assert!(ipc(IpcReq::Unlock { reason: Some("reveal github".into()) }).await.is_err());
@@ -773,6 +777,13 @@ async fn the_lock_guards_secrets_until_the_person_confirms() {
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(d.status().locked);
     ipc(IpcReq::Unlock { reason: Some("reveal github".into()) }).await.unwrap();
+    // Exporting asks again, unlocked or not: it is confirmed one at a time, never by the idle grace (M14).
+    let before = asked.load(Ordering::SeqCst);
+    ipc(IpcReq::VaultExport { passphrase: "a long passphrase".into() }).await.unwrap();
+    ipc(IpcReq::VaultExport { passphrase: "a long passphrase".into() }).await.unwrap();
+    assert_eq!(asked.load(Ordering::SeqCst), before + 2);
+    assert!(reasons.lock().unwrap().iter().any(|r| r.contains("export")));
+    assert!(ipc(IpcReq::VaultExport { passphrase: "short".into() }).await.is_err(), "the engine refuses short passphrases");
     ipc(IpcReq::Lock).await.unwrap();
     assert!(ipc(IpcReq::VaultCode { query: "github".into() }).await.unwrap_err().to_string().starts_with("locked"));
 }

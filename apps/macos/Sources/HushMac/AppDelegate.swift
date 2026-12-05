@@ -179,8 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !pending.isEmpty {
             m.addItem(.separator())
             header(String(localized: "Waiting for your approval"))
+            // Approving happens in the window, where the code is shown large and the person confirms it; the menu
+            // only offers to look, or to deny (M14).
             for p in pending {
-                add(String(localized: "Approve \(p.name)  \(p.code)"), #selector(approve(_:)), obj: p.code)
+                add(String(localized: "Review “\(p.name)”  \(p.code)…"), #selector(openDevicesAction))
                 add(String(localized: "Deny \(p.name)"), #selector(deny(_:)), obj: p.code)
             }
             add(String(localized: "Review in Hush…"), #selector(openDevicesAction))
@@ -226,7 +228,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func startDaemon() { Task { reachable = await DaemonLauncher.ensureRunning(client); await refresh() } }
-    @objc func approve(_ s: NSMenuItem) { if let c = s.representedObject as? String { Task { try? await client.approve(code: c); await refresh() } } }
     @objc func deny(_ s: NSMenuItem) { if let c = s.representedObject as? String { Task { try? await client.deny(code: c); await refresh() } } }
     @objc func copyRecent(_ s: NSMenuItem) {
         guard let id = s.representedObject as? String else { return }

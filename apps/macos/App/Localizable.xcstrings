@@ -2599,6 +2599,16 @@
         }
       }
     },
+    "Review “%@”  %@…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź „%@”  %@…"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "pl": {

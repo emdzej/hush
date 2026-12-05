@@ -109,7 +109,8 @@ public struct PendingTracker {
 
     public mutating func newRequests(_ pending: [PendingJoin]) -> [PendingJoin] {
         let fresh = pending.filter { !seen.contains($0.code) }
-        seen.formUnion(fresh.map(\.code))
+        // Only the codes still waiting are remembered, so the set does not grow with every request ever seen (M14).
+        seen = Set(pending.map(\.code))
         return fresh
     }
 }

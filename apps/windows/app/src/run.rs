@@ -281,11 +281,6 @@ fn handle_tray_action(a: TrayAction, client: &Client, rt: &tokio::runtime::Handl
                 }
             });
         }
-        TrayAction::Approve(code) => {
-            rt.spawn(async move {
-                let _ = client.approve(&code).await;
-            });
-        }
         TrayAction::Deny(code) => {
             rt.spawn(async move {
                 let _ = client.deny(&code).await;

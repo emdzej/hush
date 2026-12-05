@@ -635,5 +635,7 @@
   "No, a different code": "Nie, inny kod",
   "Confirmed. Waiting for approval on the other device.": "Potwierdzone. Czekam na zatwierdzenie na drugim urządzeniu.",
   "The other device approved. Confirm the code here to finish.": "Drugie urządzenie zatwierdziło. Potwierdź kod tutaj, by dokończyć.",
-  "Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.": "Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje."
+  "Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.": "Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje.",
+  "Approve “%@”?": "Zatwierdzić „%@”?",
+  "Approve only if that device shows exactly this code. Approving gives it every password and clip.": "Zatwierdź tylko wtedy, gdy tamto urządzenie pokazuje dokładnie ten kod. Zatwierdzenie daje mu dostęp do wszystkich haseł i schowka."
 }
