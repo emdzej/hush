@@ -116,6 +116,16 @@
         }
       }
     },
+    "Already on %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Już połączono z %@"
+          }
+        }
+      }
+    },
     "Anyone with these words can rebuild your identity. Keep this file offline.": {
       "localizations": {
         "pl": {
@@ -272,6 +282,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopiuj tu. Wklejaj tam. Nikomu nie mów."
+          }
+        }
+      }
+    },
+    "Copy network name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj nazwę sieci"
           }
         }
       }
@@ -452,6 +472,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ze strony konfiguracji uwierzytelniania dwuskładnikowego. Hush pokaże wtedy kod obok tego hasła."
+          }
+        }
+      }
+    },
+    "Hidden network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieć ukryta"
           }
         }
       }
@@ -693,6 +723,26 @@
         }
       }
     },
+    "Join this network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połącz z tą siecią"
+          }
+        }
+      }
+    },
+    "Joining %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Łączenie z %@"
+          }
+        }
+      }
+    },
     "Key epoch": {
       "localizations": {
         "pl": {
@@ -763,6 +813,26 @@
         }
       }
     },
+    "Network name": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa sieci"
+          }
+        }
+      }
+    },
+    "New Wi-Fi network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowa sieć Wi-Fi"
+          }
+        }
+      }
+    },
     "New name": {
       "localizations": {
         "pl": {
@@ -779,6 +849,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nowe hasło"
+          }
+        }
+      }
+    },
+    "No Wi-Fi QR code to paste. Copy a screenshot of it, then try again.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak kodu QR sieci Wi-Fi do wklejenia. Skopiuj jego zrzut ekranu i spróbuj ponownie."
           }
         }
       }
@@ -906,6 +986,16 @@
         }
       }
     },
+    "Open (no password)": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwarta (bez hasła)"
+          }
+        }
+      }
+    },
     "Open Hush once to set it up.": {
       "localizations": {
         "pl": {
@@ -986,6 +1076,16 @@
         }
       }
     },
+    "Paste QR screenshot": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wklej zrzut kodu QR"
+          }
+        }
+      }
+    },
     "Paste link or QR screenshot": {
       "localizations": {
         "pl": {
@@ -1012,6 +1112,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Przypnij"
+          }
+        }
+      }
+    },
+    "Point a phone's camera at this code to join.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skieruj aparat telefonu na ten kod, aby się połączyć."
+          }
+        }
+      }
+    },
+    "QR code to join %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kod QR do połączenia z %@"
           }
         }
       }
@@ -1086,6 +1206,16 @@
         }
       }
     },
+    "Routers and other phones show a QR code for their Wi-Fi.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routery i inne telefony pokazują kod QR swojej sieci Wi-Fi."
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "pl": {
@@ -1122,6 +1252,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Szukaj haseł"
+          }
+        }
+      }
+    },
+    "Security": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zabezpieczenia"
           }
         }
       }
@@ -1460,12 +1600,32 @@
         }
       }
     },
+    "Wi-Fi network": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieć Wi-Fi"
+          }
+        }
+      }
+    },
     "Write these 24 words down or save them to a file, and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Zapisz te 24 słowa na kartce albo do pliku i trzymaj je w bezpiecznym miejscu. Są pokazywane tylko raz i bez nich nikt nie odzyska Twoich danych."
+          }
+        }
+      }
+    },
+    "Yes": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak"
           }
         }
       }

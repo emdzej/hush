@@ -52,18 +52,73 @@ public struct EntrySummary: Codable, Equatable, Identifiable {
     public var username: String
     /// The login has a one-time code (TOTP).
     public var hasOtp: Bool
+    /// A Wi-Fi network rather than a login.
+    public var wifi: Bool
 
-    public init(id: String, title: String, url: String, username: String, hasOtp: Bool = false) {
-        self.id = id; self.title = title; self.url = url; self.username = username; self.hasOtp = hasOtp
+    public init(id: String, title: String, url: String, username: String, hasOtp: Bool = false, wifi: Bool = false) {
+        self.id = id; self.title = title; self.url = url; self.username = username; self.hasOtp = hasOtp; self.wifi = wifi
     }
 
-    enum CodingKeys: String, CodingKey { case id, title, url, username, hasOtp }
+    enum CodingKeys: String, CodingKey { case id, title, url, username, hasOtp, wifi }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title),
                   url: try c.decode(String.self, forKey: .url), username: try c.decode(String.self, forKey: .username),
-                  hasOtp: try c.decodeIfPresent(Bool.self, forKey: .hasOtp) ?? false)
+                  hasOtp: try c.decodeIfPresent(Bool.self, forKey: .hasOtp) ?? false,
+                  wifi: try c.decodeIfPresent(Bool.self, forKey: .wifi) ?? false)
     }
+}
+
+/// A Wi-Fi network's name and how it is secured. The password is the entry's.
+public struct WifiNetwork: Codable, Equatable {
+    public enum Security: String, Codable, CaseIterable, Identifiable {
+        case wpa, wep, none
+        public var id: String { rawValue }
+        public var label: String {
+            switch self {
+            case .wpa: "WPA/WPA2/WPA3"
+            case .wep: "WEP"
+            case .none: String(localized: "Open (no password)")
+            }
+        }
+    }
+    public var ssid: String
+    public var security: Security
+    public var hidden: Bool
+
+    public init(ssid: String = "", security: Security = .wpa, hidden: Bool = false) {
+        self.ssid = ssid; self.security = security; self.hidden = hidden
+    }
+    enum CodingKeys: String, CodingKey { case ssid, security, hidden }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        ssid = try c.decode(String.self, forKey: .ssid)
+        security = Security(rawValue: try c.decodeIfPresent(String.self, forKey: .security) ?? "wpa") ?? .wpa
+        hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
+    }
+    var params: [String: Any] { ["ssid": ssid, "security": security.rawValue, "hidden": hidden] }
+}
+
+/// A network ready to share: the `WIFI:` text and its QR code (`qrSize`² modules, row by row, true = dark).
+/// Holds a secret: never log it.
+public struct WifiShare: Codable, Equatable {
+    public var ssid: String
+    public var security: String
+    public var hidden: Bool
+    public var password: String
+    public var qr: String
+    public var qrSize: Int
+    /// "0"/"1" per module.
+    public var qrModules: String
+    public var modules: [Bool] { qrModules.map { $0 == "1" } }
+}
+
+/// A network read from a `WIFI:` QR code.
+public struct WifiScan: Codable, Equatable {
+    public var ssid: String
+    public var security: String
+    public var hidden: Bool
+    public var password: String
 }
 
 /// A login's current one-time code. Computed by hushd from the clock; never stored.
@@ -92,17 +147,21 @@ public struct VaultEntry: Codable, Equatable {
     public var notes: String
     /// `otpauth://totp/...`, empty for none.
     public var otp: String
+    /// Set for a Wi-Fi network.
+    public var wifi: WifiNetwork?
 
-    enum CodingKeys: String, CodingKey { case id, title, url, username, password, notes, otp }
-    public init(id: String, title: String, url: String, username: String, password: String, notes: String, otp: String = "") {
+    enum CodingKeys: String, CodingKey { case id, title, url, username, password, notes, otp, wifi }
+    public init(id: String, title: String, url: String, username: String, password: String, notes: String, otp: String = "", wifi: WifiNetwork? = nil) {
         self.id = id; self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes; self.otp = otp
+        self.wifi = wifi
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title),
                   url: try c.decode(String.self, forKey: .url), username: try c.decode(String.self, forKey: .username),
                   password: try c.decode(String.self, forKey: .password), notes: try c.decodeIfPresent(String.self, forKey: .notes) ?? "",
-                  otp: try c.decodeIfPresent(String.self, forKey: .otp) ?? "")
+                  otp: try c.decodeIfPresent(String.self, forKey: .otp) ?? "",
+                  wifi: try c.decodeIfPresent(WifiNetwork.self, forKey: .wifi))
     }
 }
 
@@ -180,21 +239,31 @@ public struct EntryInput: Equatable {
     public var notes: String
     /// One-time-code setup as typed: an `otpauth://` link or the secret a site shows. Empty for none.
     public var otp: String
+    /// Set for a Wi-Fi network: `password` is then its password and `title` may stay empty (the name is used).
+    public var wifi: WifiNetwork?
 
-    public init(title: String = "", url: String = "", username: String = "", password: String = "", notes: String = "", otp: String = "") {
+    public init(title: String = "", url: String = "", username: String = "", password: String = "", notes: String = "", otp: String = "",
+                wifi: WifiNetwork? = nil) {
         self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes; self.otp = otp
+        self.wifi = wifi
     }
 
     public init(_ e: VaultEntry) {
-        self.init(title: e.title, url: e.url, username: e.username, password: e.password, notes: e.notes, otp: e.otp)
+        self.init(title: e.title, url: e.url, username: e.username, password: e.password, notes: e.notes, otp: e.otp, wifi: e.wifi)
     }
 
     var params: [String: Any] {
-        ["title": title, "url": url, "username": username, "password": password, "notes": notes, "otp": otp]
+        var p: [String: Any] = ["title": title, "url": url, "username": username, "password": password, "notes": notes, "otp": otp]
+        if let w = wifi { p["wifi"] = w.params }
+        return p
     }
 
-    /// An entry needs something to be found by and a password to be worth storing.
+    /// An entry needs something to be found by and a password to be worth storing. A network needs its name, and a
+    /// password unless it is open (hushd checks the rest: length, WPA rules).
     public var isSavable: Bool {
-        !title.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+        if let w = wifi {
+            return !w.ssid.trimmingCharacters(in: .whitespaces).isEmpty && (w.security == .none || !password.isEmpty)
+        }
+        return !title.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
     }
 }

@@ -440,4 +440,20 @@ final class MeshMarkTests: XCTestCase {
         for (a, b) in MeshMark.edges { XCTAssertTrue(MeshMark.nodes.indices.contains(a) && MeshMark.nodes.indices.contains(b) && a != b) }
         XCTAssertEqual(MeshMark.edges.count, MeshMark.nodes.count * (MeshMark.nodes.count - 1) / 2, "every device links to every other")
     }
+
+    func testWifiEntriesDecodeAndEncode() throws {
+        let dec = JSONDecoder(); dec.keyDecodingStrategy = .convertFromSnakeCase
+        let list = try dec.decode([EntrySummary].self, from: Data(#"[{"id":"1","title":"Home","url":"","username":"","has_otp":false,"wifi":true},{"id":"2","title":"Old","url":"","username":""}]"#.utf8))
+        XCTAssertEqual(list.map(\.wifi), [true, false], "older daemons send no wifi flag")
+        let e = try dec.decode(VaultEntry.self, from: Data(#"{"id":"1","title":"Home","url":"","username":"","password":"hunter222","notes":"","otp":"","wifi":{"ssid":"Home","security":"wpa","hidden":true}}"#.utf8))
+        XCTAssertEqual(e.wifi, WifiNetwork(ssid: "Home", security: .wpa, hidden: true))
+        let share = try dec.decode(WifiShare.self, from: Data(#"{"id":"1","ssid":"Home","security":"wpa","hidden":false,"password":"p","qr":"WIFI:;","qr_size":2,"qr_modules":"1001"}"#.utf8))
+        XCTAssertEqual(share.modules, [true, false, false, true])
+        var input = EntryInput(e)
+        XCTAssertTrue(input.isSavable)
+        input.wifi?.security = .none; input.password = ""
+        XCTAssertTrue(input.isSavable, "an open network needs no password")
+        input.wifi?.ssid = " "
+        XCTAssertFalse(input.isSavable)
+    }
 }

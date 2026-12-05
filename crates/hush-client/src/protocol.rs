@@ -54,6 +54,8 @@ pub enum IpcReq {
     /// A Wi-Fi entry's network and its join QR code: `{id, ssid, security, hidden, password, qr, qr_size,
     /// qr_modules}`. `qr` is the `WIFI:` text; `qr_modules` is `qr_size`² characters, row by row, '1' dark.
     VaultWifi { query: String },
+    /// Read a scanned `WIFI:` code: `{ssid, security, hidden, password}`, an error when it is not one.
+    WifiParse { text: String },
     VaultImportCsv { data: String },
     VaultExport { passphrase: String },
     VaultImportEncrypted { data: String, passphrase: String },

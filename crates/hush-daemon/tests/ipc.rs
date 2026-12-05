@@ -79,6 +79,9 @@ async fn cli_talks_to_the_daemon_over_the_local_channel() {
     let n = share["qr_size"].as_u64().unwrap() as usize;
     assert_eq!(share["qr_modules"].as_str().unwrap().len(), n * n);
     assert!(call(&sock, &IpcReq::VaultWifi { query: "exam".into() }).await.is_err(), "a login has no Wi-Fi code");
+    let parsed = call(&sock, &IpcReq::WifiParse { text: share["qr"].as_str().unwrap().into() }).await.unwrap();
+    assert_eq!((parsed["ssid"].as_str(), parsed["password"].as_str()), (Some("Home;5G"), Some("hunter222")));
+    assert!(call(&sock, &IpcReq::WifiParse { text: "otpauth://totp/x".into() }).await.is_err());
 
     // Errors come back as errors, not hangs.
     let err = call(&sock, &IpcReq::VaultGet { query: "nothing-like-this".into() }).await.unwrap_err();

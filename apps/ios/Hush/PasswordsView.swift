@@ -5,6 +5,7 @@ struct PasswordsView: View {
     @EnvironmentObject var model: AppModel
     @State private var query = ""
     @State private var adding = false
+    @State private var addingWifi = false
     @State private var importing = false
     @State private var path: [EntrySummary] = []
 
@@ -23,9 +24,12 @@ struct PasswordsView: View {
                 }
                 ForEach(shown) { e in
                     NavigationLink(value: e) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.title.isEmpty ? Fmt.host(e.url) : e.title)
-                            Text(e.username).font(.caption).foregroundStyle(Brand.secondaryText)
+                        HStack(spacing: 10) {
+                            if e.wifi { Image(systemName: "wifi").foregroundStyle(Brand.secondaryText).frame(width: 20) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(e.title.isEmpty ? Fmt.host(e.url) : e.title)
+                                Text(e.wifi ? String(localized: "Wi-Fi network") : e.username).font(.caption).foregroundStyle(Brand.secondaryText)
+                            }
                         }
                     }
                     .swipeActions { Button("Delete", role: .destructive) { Task { await model.delete(e) } } }
@@ -42,10 +46,14 @@ struct PasswordsView: View {
             .toolbar {
                 ToolbarItemGroup {
                     Button { importing = true } label: { Label("Import CSV", systemImage: "square.and.arrow.down") }
-                    Button { adding = true } label: { Label("Add", systemImage: "plus") }
+                    Menu {
+                        Button { adding = true } label: { Label("Password", systemImage: "key") }
+                        Button { addingWifi = true } label: { Label("Wi-Fi network", systemImage: "wifi") }
+                    } label: { Label("Add", systemImage: "plus") }
                 }
             }
             .sheet(isPresented: $adding) { EditEntryView(existing: nil) }
+            .sheet(isPresented: $addingWifi) { EditWifiView(existing: nil) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { result in
                 guard case let .success(url) = result else { return }
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -65,7 +73,10 @@ struct EntryDetailView: View {
 
     var body: some View {
         List {
-            if let d = detail {
+            if let d = detail, let w = d.wifi {
+                WifiDetailView(detail: d, wifi: w)
+                if !d.notes.isEmpty { Section("Notes") { Text(d.notes) } }
+            } else if let d = detail {
                 Section {
                     row(String(localized: "Username"), d.username) { model.copySecret(d.username) }
                     HStack {
@@ -91,7 +102,9 @@ struct EntryDetailView: View {
         .toolbar { if detail != nil { Button(String(localized: "Edit")) { editing = true } } }
         .task { detail = await model.detail(summary.id) }
         .onDisappear { reveal = false; detail = nil }
-        .sheet(isPresented: $editing, onDismiss: { Task { detail = await model.detail(summary.id) } }) { EditEntryView(existing: detail) }
+        .sheet(isPresented: $editing, onDismiss: { Task { detail = await model.detail(summary.id) } }) {
+            if detail?.wifi != nil { EditWifiView(existing: detail) } else { EditEntryView(existing: detail) }
+        }
     }
 
     private func row(_ label: String, _ value: String, copy: @escaping () -> Void) -> some View {

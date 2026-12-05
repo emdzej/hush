@@ -166,6 +166,10 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             let e = d.vault_get(&id)?.ok_or_else(|| Error::msg("entry vanished"))?;
             json!({ "id": hex::encode(id), "title": e.title, "url": e.url, "username": e.username, "password": e.password, "notes": e.notes, "otp": e.otp, "wifi": wifi_json(&e.wifi) })
         }
+        WifiParse { text } => {
+            let (w, password) = hush_vault::wifi::parse_qr(&text).ok_or_else(|| Error::msg("not a Wi-Fi QR code"))?;
+            json!({ "ssid": w.ssid, "security": w.security.as_str(), "hidden": w.hidden, "password": password })
+        }
         VaultWifi { query } => {
             let id = resolve_entry(d, &query)?;
             let e = d.vault_get(&id)?.ok_or_else(|| Error::msg("entry vanished"))?;

@@ -49,6 +49,8 @@ targets:
         # (log: "Skipping extension ... because its containing app is missing the ... entitlement"). Keep it on the
         # extension too.
         com.apple.developer.authentication-services.autofill-credential-provider: true
+        # "Join" on a Wi-Fi entry (NEHotspotConfiguration).
+        com.apple.developer.networking.HotspotConfiguration: true
     info:
       path: Hush/Info.plist
       properties:
@@ -56,7 +58,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSCameraUsageDescription: Hush uses the camera only to scan the QR code of a site's two-factor setup.
+        NSCameraUsageDescription: Hush uses the camera only to scan QR codes, such as a site's two-factor setup or a Wi-Fi network.
         NSLocalNetworkUsageDescription: Hush finds your other devices on the local network and syncs with them. Nothing leaves your network.
         NSBonjourServices: ["_hush._udp"]
         ITSAppUsesNonExemptEncryption: false
