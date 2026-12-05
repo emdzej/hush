@@ -162,8 +162,13 @@ class EndToEndTest {
         rule.onNodeWithTag("joinWifi").performClick()
         Thread.sleep(4_000)
         shot("07e-wifi-join")
-        // Whatever the system showed, get back to the app's list.
-        repeat(3) { if (rule.onAllNodesWithTag("joinWifi").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithTag("wifiQr").fetchSemanticsNodes().isNotEmpty()) device.pressBack() }
+        // Join opens a system sheet over the app; say which one, then get back to the app and its list.
+        Log.i("HushTest", "HUSH_JOIN_SHOWS=${device.currentPackageName}")
+        var tries = 0
+        while (device.currentPackageName != "app.hush" && tries++ < 6) { device.pressBack(); Thread.sleep(1000) }
+        rule.waitForIdle()
+        waitTag("wifiQr")
+        device.pressBack()
         waitText("Phone Net")
         Log.i("HushTest", "HUSH_ADDED_WIFI=Phone Net")
 
