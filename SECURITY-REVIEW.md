@@ -44,8 +44,9 @@ Left open:
   algorithms). Whether a yearly self-classification report or a French declaration is needed is for the owner to check.
 - **L23:** X11 lets any client watch keys; Hush cannot change that. The tray part is fixed.
 - IPC peers are not authenticated by code signature (the lock covers what matters: unlocking needs the person).
-- Not tried on real devices: the Touch ID, Face ID, Windows Hello and polkit prompts, the minified Android release,
-  and the iOS keychain-group move.
+- Not tried on real devices: the Touch ID, Face ID, Windows Hello and polkit prompts, and the iOS keychain-group
+  move. The minified Android release runs on the CI emulator (`tests/ci-release.sh`, signed with a throwaway key:
+  it starts, and creating an identity reaches the recovery words).
 
 ## Index of findings
 
@@ -732,7 +733,7 @@ What this review does not provide, or provides only in part:
 ### What would finish this
 
 1. Run the device checks listed above on one machine per platform, including the unlock prompts (Touch ID,
-   Face ID, Windows Hello, polkit) and a signed, minified Android release.
+   Face ID, Windows Hello, polkit), and the Android release on a real phone.
 2. Pair two devices on the new versions and settle a mutual removal with the words.
 3. The owner's items under "Left open": the Android release key, Developer ID notarisation, and the L36 paperwork.
 4. Merge `security-fixes` into `main` once the owner has reviewed it.
