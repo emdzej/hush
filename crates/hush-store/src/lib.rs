@@ -46,6 +46,20 @@ pub struct ClipMeta {
     /// Sent as a secret: no preview, short lifetime.
     #[serde(default)]
     pub secret: bool,
+    /// The origin device's signature over everything above (`signing_bytes`), so no other device can announce a
+    /// clip in its name or alter one on the way (M11).
+    #[serde(default)]
+    pub sig: Vec<u8>,
+}
+
+impl ClipMeta {
+    /// What the origin signs: a domain label and the announcement without its signature.
+    pub fn signing_bytes(&self) -> Vec<u8> {
+        let unsigned = ClipMeta { sig: Vec::new(), ..self.clone() };
+        let mut buf = b"hush/clip-announce/v1".to_vec();
+        ciborium::into_writer(&unsigned, &mut buf).expect("encoding to memory");
+        buf
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -335,6 +349,7 @@ mod tests {
             snippet: None,
             name: None,
             secret: false,
+            sig: Vec::new(),
         }
     }
 
@@ -485,5 +500,26 @@ mod tests {
         let m = meta(1, 0, 100, b"x");
         assert!(s.put_clip(&m).unwrap());
         assert!(!s.put_clip(&m).unwrap());
+    }
+
+    #[test]
+    fn a_clip_announcement_is_bound_to_its_origin() {
+        use hush_core::identity::{verify_device_sig, DeviceKey};
+        let origin = DeviceKey::generate();
+        let mut m = meta(1, 10, 100, b"hello");
+        m.origin = origin.public();
+        m.snippet = Some("hello".into());
+        m.sig = origin.sign(&m.signing_bytes());
+        assert!(verify_device_sig(&m.origin, &m.signing_bytes(), &m.sig).is_ok());
+        // Another device naming the same origin, or a changed preview, does not verify.
+        let other = DeviceKey::generate();
+        let forged = ClipMeta { sig: other.sign(&m.signing_bytes()), ..m.clone() };
+        assert!(verify_device_sig(&forged.origin, &forged.signing_bytes(), &forged.sig).is_err());
+        let altered = ClipMeta { snippet: Some("pay here".into()), ..m.clone() };
+        assert!(verify_device_sig(&altered.origin, &altered.signing_bytes(), &altered.sig).is_err());
+        // The signature survives storage.
+        let s = Store::open_in_memory(&hush_core::crypto::SecretKey::generate()).unwrap();
+        s.put_clip(&m).unwrap();
+        assert_eq!(s.clip(&m.id).unwrap().unwrap().meta.sig, m.sig);
     }
 }

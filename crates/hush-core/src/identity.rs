@@ -28,6 +28,11 @@ const CERT_DOMAIN_V2: &[u8] = b"hush/device-cert/v2";
 const IDENTITY_LABEL: &[u8] = b"hush/identity/ed25519/v1";
 const BACKUP_LABEL: &[u8] = b"hush/backup/x25519/v1";
 
+/// Check a device's signature over `msg` (the caller adds its own domain label to `msg`).
+pub fn verify_device_sig(public: &PublicKey, msg: &[u8], sig: &[u8]) -> Result<()> {
+    verify_sig(public, msg, sig)
+}
+
 pub(crate) fn verify_sig(public: &PublicKey, msg: &[u8], sig: &[u8]) -> Result<()> {
     let vk = VerifyingKey::from_bytes(public).map_err(|_| Error::BadKey)?;
     let sig = Signature::from_slice(sig).map_err(|_| Error::BadSignature)?;

@@ -270,7 +270,7 @@ async fn unauthenticated_peers_are_refused_every_data_request() {
     let rogue = hush_net::Node::bind("127.0.0.1:0".parse().unwrap(), &DeviceKey::generate(), hush_net::policy_any()).unwrap();
     let peer = rogue.connect(a.local_addr().unwrap()).await.unwrap();
 
-    for req in [Req::PullOps, Req::PullCerts, Req::ListClips, Req::FetchRange { id: clip, offset: 0, len: 10 }, Req::PushOps(vec![]), Req::PushClips(vec![])] {
+    for req in [Req::PullOps, Req::OpsDigest, Req::PullOpsPage { offset: 0 }, Req::PullCerts, Req::ListClips, Req::FetchRange { id: clip, offset: 0, len: 10 }, Req::PushOps(vec![]), Req::PushClips(vec![])] {
         let name = format!("{req:?}");
         let (mut s, mut r) = peer.conn.open_bi().await.unwrap();
         write_msg(&mut s, &req).await.unwrap();
@@ -805,4 +805,50 @@ async fn the_joining_device_waits_for_its_own_confirmation() {
     eventually("pending on A", || async { a.pending().iter().any(|p| p.0 == code).then_some(()) }).await;
     a.resolve_join(&code, true).unwrap();
     eventually("E joined", || async { e.initialized().then_some(()) }).await;
+}
+
+#[tokio::test]
+async fn strangers_cannot_flood_the_join_list_or_send_large_messages() {
+    use hush_core::identity::DeviceKey;
+    use hush_daemon::join_commit;
+    use hush_daemon::proto::{Req, Resp};
+
+    let (a, _da) = new_device("laptop").await;
+    a.init().unwrap();
+    let them = a.device_key();
+
+    // Requests from one address under fresh keys: only two wait at once.
+    let mut answers = Vec::new();
+    for i in 0..3u8 {
+        let key = DeviceKey::generate();
+        let rogue = hush_net::Node::bind("127.0.0.1:0".parse().unwrap(), &key, hush_net::policy_any()).unwrap();
+        let peer = rogue.connect(a.local_addr().unwrap()).await.unwrap();
+        let Resp::JoinNonce(_) = raw_request(&peer.conn, &Req::JoinBegin { name: format!("d{i}"), commit: join_commit(&key.public(), &them, &[i; 32]), enc: None }).await else {
+            panic!("expected a nonce");
+        };
+        let conn = peer.conn.clone();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let _keep = rogue;
+            let _ = tx.send(raw_request(&conn, &Req::JoinReveal { nonce: [i; 32] }).await);
+        });
+        answers.push(rx);
+        if i < 2 {
+            let want = i as usize + 1;
+            eventually("pending join", || async { (a.pending().len() == want).then_some(()) }).await;
+        }
+    }
+    let third = tokio::time::timeout(Duration::from_secs(5), answers.pop().unwrap()).await.unwrap().unwrap();
+    assert!(matches!(third, Resp::Err(ref e) if e.contains("this address")), "got {third:?}");
+    assert_eq!(a.pending().len(), 2);
+
+    // An oversized message from a stranger is refused before it is read: the stream gets no answer.
+    let rogue = hush_net::Node::bind("127.0.0.1:0".parse().unwrap(), &DeviceKey::generate(), hush_net::policy_any()).unwrap();
+    let peer = rogue.connect(a.local_addr().unwrap()).await.unwrap();
+    let big = Req::JoinBegin { name: "x".repeat(1024 * 1024), commit: [0; 32], enc: None };
+    let (mut s, mut r) = peer.conn.open_bi().await.unwrap();
+    let _ = hush_net::frame::write_msg(&mut s, &big).await;
+    let _ = s.finish();
+    let got = tokio::time::timeout(Duration::from_secs(5), hush_net::frame::read_msg::<Resp>(&mut r)).await;
+    assert!(!matches!(got, Ok(Ok(Resp::JoinNonce(_)))), "a 1 MB request must not be served");
 }

@@ -148,6 +148,14 @@ struct JoinOffer {
 }
 
 const MAX_PENDING_JOINS: usize = 8;
+/// Join requests waiting at once from one address.
+const MAX_PENDING_PER_ADDR: usize = 2;
+/// Connections from devices we do not trust, served at once: overall and from one address.
+const MAX_UNTRUSTED_CONNS: usize = 32;
+const MAX_UNTRUSTED_PER_ADDR: usize = 4;
+/// Requests one untrusted connection may make, and how large each may be. A join needs two; a certificate a few KB.
+const MAX_UNTRUSTED_REQUESTS: usize = 16;
+const MAX_UNTRUSTED_MSG: usize = 256 * 1024;
 const JOIN_OFFER_TTL_MS: u64 = 30_000;
 
 pub(crate) fn net_id(identity: &PublicKey) -> String {
@@ -165,6 +173,7 @@ pub struct PendingJoin {
     pub name: String,
     pub key: PublicKey,
     enc: Option<PublicKey>,
+    ip: Option<std::net::IpAddr>,
     reply: oneshot::Sender<Option<Grant>>,
 }
 
@@ -208,6 +217,8 @@ pub struct Inner {
     join_granted: std::sync::atomic::AtomicBool,
     /// Devices seen on the network (mDNS), whether or not they are ours.
     pub(crate) discovered: Mutex<HashMap<String, Discovered>>,
+    /// Open connections from untrusted devices, by address.
+    untrusted: Mutex<HashMap<std::net::IpAddr, usize>>,
     /// While set, local copies are not recorded or announced.
     pub paused: std::sync::atomic::AtomicBool,
     closed: std::sync::atomic::AtomicBool,
@@ -396,6 +407,7 @@ impl Daemon {
             join_answer: tokio::sync::watch::channel(None).0,
             join_granted: std::sync::atomic::AtomicBool::new(false),
             discovered: Mutex::new(HashMap::new()),
+            untrusted: Mutex::new(HashMap::new()),
             paused: std::sync::atomic::AtomicBool::new(false),
             closed: std::sync::atomic::AtomicBool::new(false),
         });
@@ -1473,7 +1485,9 @@ impl Daemon {
             snippet,
             name,
             secret: concealed,
+            sig: Vec::new(),
         };
+        let meta = ClipMeta { sig: self.inner.device.sign(&meta.signing_bytes()), ..meta };
         {
             let s = self.inner.store.lock().unwrap();
             s.put_clip(&meta)?;
@@ -1805,8 +1819,21 @@ impl Daemon {
         if let Ok(Resp::Name(Some(n))) = request(conn, &Req::PullName).await {
             self.absorb_name(n);
         }
-        if let Resp::Ops(ops) = request(conn, &Req::PullOps).await? {
-            self.absorb_ops(ops);
+        // The op log moves in pages (M3: one message for the whole log stopped working past 16 MB), and not at all
+        // when both sides already hold the same ops.
+        let (count, hash) = self.ops_digest();
+        let same = matches!(request(conn, &Req::OpsDigest).await, Ok(Resp::Digest { count: c, hash: h }) if c == count && h == hash);
+        if !same {
+            let mut offset = 0u64;
+            loop {
+                let Resp::OpsPage { ops, more } = request(conn, &Req::PullOpsPage { offset }).await? else { break };
+                offset += ops.len() as u64;
+                let empty = ops.is_empty();
+                self.absorb_ops(ops);
+                if !more || empty {
+                    break;
+                }
+            }
         }
         if let Resp::Clips(cs) = request(conn, &Req::ListClips).await? {
             self.absorb_clips(cs);
@@ -1822,8 +1849,12 @@ impl Daemon {
         if let Some(n) = self.identity_name() {
             let _ = request(conn, &Req::PushName(n)).await;
         }
-        let ops = self.inner.store.lock().unwrap().load_ops()?;
-        request(conn, &Req::PushOps(ops)).await?;
+        if !same {
+            let ops = self.inner.store.lock().unwrap().load_ops()?;
+            for page in ops.chunks(crate::proto::OPS_PAGE) {
+                request(conn, &Req::PushOps(page.to_vec())).await?;
+            }
+        }
         let mine: Vec<ClipMeta> = self
             .inner
             .store
@@ -1917,19 +1948,36 @@ impl Daemon {
     fn absorb_clips(&self, clips: Vec<ClipMeta>) {
         let now = now_ms();
         for m in clips {
-            if m.expires_ms > now && self.is_trusted(&m.origin) {
+            // Only the device that copied it can announce a clip: the announcement carries its signature (M11).
+            let signed = hush_core::identity::verify_device_sig(&m.origin, &m.signing_bytes(), &m.sig).is_ok();
+            if m.expires_ms > now && signed && self.is_trusted(&m.origin) {
                 let _ = self.inner.store.lock().unwrap().put_clip(&m);
             }
         }
     }
 
+    /// The number of ops held and a hash over their sorted hashes: equal on two devices holding the same set.
+    fn ops_digest(&self) -> (u64, [u8; 32]) {
+        use sha2::Digest;
+        let ops = self.inner.store.lock().unwrap().load_ops().unwrap_or_default();
+        let mut hashes: Vec<_> = ops.iter().map(|o| o.hash()).collect();
+        hashes.sort_unstable();
+        let mut h = sha2::Sha256::new();
+        h.update(b"hush/ops-digest/v1");
+        for x in &hashes {
+            h.update(x);
+        }
+        (hashes.len() as u64, h.finalize().into())
+    }
+
     /// Serve one connection: answer requests until it closes.
     async fn serve(&self, peer: hush_net::Peer) {
         let trusted = self.is_trusted(&peer.key);
-        if trusted {
-            // An inbound connection from a known device counts as a live link too.
-            self.inner.conns.lock().unwrap().entry(peer.key).or_insert_with(|| peer.conn.clone());
+        if !trusted {
+            return self.serve_untrusted(peer).await;
         }
+        // An inbound connection from a known device counts as a live link too.
+        self.inner.conns.lock().unwrap().entry(peer.key).or_insert_with(|| peer.conn.clone());
         let id = peer.conn.stable_id();
         loop {
             let Ok((mut send, mut recv)) = peer.conn.accept_bi().await else { break };
@@ -1941,11 +1989,63 @@ impl Daemon {
                 let _ = write_msg(&mut send, &resp).await;
                 let _ = send.finish();
             });
-            if !trusted {
-                // Untrusted peers get one request (a join); keep the connection until it is answered.
-            }
         }
         self.unregister(&peer.key, id);
+    }
+
+    /// A device we do not trust may only ask to join (or show a certificate). Its requests are answered one at a
+    /// time, small, and few, and only so many such connections are served at once, overall and per address (M5).
+    async fn serve_untrusted(&self, peer: hush_net::Peer) {
+        let ip = peer.conn.remote_address().ip().to_canonical();
+        {
+            let mut by_ip = self.inner.untrusted.lock().unwrap();
+            let total: usize = by_ip.values().sum();
+            let here = by_ip.get(&ip).copied().unwrap_or(0);
+            if total >= MAX_UNTRUSTED_CONNS || here >= MAX_UNTRUSTED_PER_ADDR {
+                peer.conn.close(3u32.into(), b"busy");
+                return;
+            }
+            *by_ip.entry(ip).or_default() += 1;
+        }
+        for _ in 0..MAX_UNTRUSTED_REQUESTS {
+            let Ok(Ok((mut send, mut recv))) = tokio::time::timeout(Duration::from_secs(60), peer.conn.accept_bi()).await else { break };
+            let Ok(Ok(req)) = tokio::time::timeout(Duration::from_secs(10), hush_net::frame::read_msg_max::<Req>(&mut recv, MAX_UNTRUSTED_MSG)).await else { break };
+            // Joining is done over the network, never over Bluetooth: a link only carries devices that showed this
+            // identity's token, so anything else asking there is refused, and the join endpoint is not within radio
+            // range of strangers (M15). A device restored from the phrase may still show its certificate.
+            let over_link = hush_net::link::link_of(&peer.conn.remote_address()).is_some();
+            let resp = if over_link && !matches!(req, Req::Present(_)) {
+                Resp::Err("joining is not offered over Bluetooth".into())
+            } else {
+                self.handle_from(peer.key, ip, req).await
+            };
+            let _ = write_msg(&mut send, &resp).await;
+            let _ = send.finish();
+            // A device that has just been approved (or shown its certificate) is trusted from now on.
+            if self.is_trusted(&peer.key) {
+                break;
+            }
+        }
+        {
+            let mut by_ip = self.inner.untrusted.lock().unwrap();
+            if let Some(n) = by_ip.get_mut(&ip) {
+                *n = n.saturating_sub(1);
+                if *n == 0 {
+                    by_ip.remove(&ip);
+                }
+            }
+        }
+        // Approved in the meantime: keep serving it as one of ours.
+        if self.is_trusted(&peer.key) && peer.conn.close_reason().is_none() {
+            Box::pin(self.serve(peer)).await;
+        }
+    }
+
+    async fn handle_from(&self, from: PublicKey, ip: std::net::IpAddr, req: Req) -> Resp {
+        match req {
+            Req::JoinReveal { nonce } => self.handle_join_reveal(from, Some(ip), nonce).await,
+            other => self.handle(from, other).await,
+        }
     }
 
     async fn handle(&self, from: PublicKey, req: Req) -> Resp {
@@ -1956,7 +2056,7 @@ impl Daemon {
                 self.handle_present(from, certs);
                 return Resp::Ok;
             }
-            Req::JoinReveal { nonce } => return self.handle_join_reveal(from, nonce).await,
+            Req::JoinReveal { nonce } => return self.handle_join_reveal(from, None, nonce).await,
             _ => {}
         }
         if !self.is_trusted(&from) {
@@ -1970,7 +2070,17 @@ impl Daemon {
                 self.absorb_certs(cs);
                 Resp::Ok
             }
-            Req::PullOps => Resp::Ops(self.inner.store.lock().unwrap().load_ops().unwrap_or_default()),
+            Req::PullOps => Resp::Err("ask for pages (pull_ops_page)".into()),
+            Req::OpsDigest => {
+                let (count, hash) = self.ops_digest();
+                Resp::Digest { count, hash }
+            }
+            Req::PullOpsPage { offset } => {
+                let ops = self.inner.store.lock().unwrap().load_ops().unwrap_or_default();
+                let start = (offset as usize).min(ops.len());
+                let end = (start + crate::proto::OPS_PAGE).min(ops.len());
+                Resp::OpsPage { ops: ops[start..end].to_vec(), more: end < ops.len() }
+            }
             Req::PullName => Resp::Name(self.identity_name()),
             Req::PushName(n) => {
                 self.absorb_name(n);
@@ -2054,7 +2164,7 @@ impl Daemon {
 
     /// Second half: the joiner shows its nonce. If it is the one it committed to, the code is fixed and the
     /// request waits for a person to approve it.
-    async fn handle_join_reveal(&self, from: PublicKey, joiner_nonce: [u8; 32]) -> Resp {
+    async fn handle_join_reveal(&self, from: PublicKey, ip: Option<std::net::IpAddr>, joiner_nonce: [u8; 32]) -> Resp {
         if let Some(r) = self.join_refusal(&from) {
             return r;
         }
@@ -2072,10 +2182,14 @@ impl Daemon {
             let mut p = self.inner.pending.lock().unwrap();
             // A device asking again replaces its earlier request (dropping the sender denies it).
             p.retain(|p| p.key != from);
+            // One address cannot fill the list with requests under fresh keys and lock real devices out (M5).
+            if ip.is_some() && p.iter().filter(|x| x.ip == ip).count() >= MAX_PENDING_PER_ADDR {
+                return Resp::Err("too many pending joins from this address".into());
+            }
             if p.len() >= MAX_PENDING_JOINS {
                 return Resp::Err("too many pending joins".into());
             }
-            p.push(PendingJoin { code: code.clone(), name: offer.name, key: from, enc: offer.enc, reply: tx });
+            p.push(PendingJoin { code: code.clone(), name: offer.name, key: from, enc: offer.enc, ip, reply: tx });
         }
         let r = tokio::time::timeout(Duration::from_secs(600), rx).await;
         self.inner.pending.lock().unwrap().retain(|p| !(p.key == from && p.code == code));
