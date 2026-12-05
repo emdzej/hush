@@ -7,10 +7,12 @@ everything else is from reading the code. Nothing was run on a real Windows, Lin
 
 ## Fix status
 
-The owner asked for the review to be finished before any fixing. The changes below were made before that was
-clear. They are in the working tree only (not committed) and can be kept, set aside or discarded as a unit; nothing
-else in the code was changed. Regression tests are in `crates/hush-daemon/tests/e2e.rs` and
-`crates/hush-core/src/oplog.rs`:
+Every finding below has been worked on, on the branch `security-fixes` (not merged into `main`). The index gives
+each one's status and the commit message names the findings it fixes. What is left needs the owner or a real device;
+it is listed under "Left open" at the end of this section. Regression tests are in `crates/hush-daemon/tests/e2e.rs`,
+`crates/hush-core/src/oplog.rs` and the apps' own suites.
+
+The first fixes:
 
 | Item | What changed | Still open |
 | --- | --- | --- |
@@ -22,15 +24,27 @@ Later, after the owner chose the designs for H1/H3, H5, H6 and M1:
 
 | Item | What changed | Still open |
 | --- | --- | --- |
-| H1 | No device stores the identity key: it signs the first certificate and the charter, then is dropped; the grant no longer carries it. Certificates, removals and the identity name name their signer; a member signs the certificate of the device it approves. `hush_core::membership` computes members from all records at once (order-independent fixpoint): a removed device's later records are refused unless a removal lists them, so it cannot vouch, remove or backdate. Devices that removed each other are both out (flagged in `Status.removal_conflict`) until a removal signed with the recovery phrase settles it (`remove_device_with_phrase`, `hush remove --with-phrase`). Vault keys are sealed per device (X25519 `enc` key in each certificate, `hush.ks.*` ops); a rotation seals only to remaining members. A removed device erases its vault keys, entries and clips when it learns of the removal. Installs that kept `identity-seed` write the charter from it once and delete it. New certificates, removals and ops are forwarded to connected peers. | The mutual-removal case is a denial of service until settled with the phrase (documented). Apps do not yet show the conflict or offer the phrase removal; the CLI does. Old and new versions cannot sync membership. |
-| H3 | The phrase derives a backup key (charter). hushd writes a daily backup sealed to it (default `<data dir>/backups`, keep 7, `hush backup-dir`), `hush backup`, `hush restore-backup`; FFI `backup_data` / `restore_backup`. A device restored from the phrase presents its certificate (`Req::Present`) and the others seal it the vault keys. | App UI for backups and restore-backup; automatic backups on iOS and Android (the FFI only exposes manual ones). |
+| H1 | No device stores the identity key: it signs the first certificate and the charter, then is dropped; the grant no longer carries it. Certificates, removals and the identity name name their signer; a member signs the certificate of the device it approves. `hush_core::membership` computes members from all records at once (order-independent fixpoint): a removed device's later records are refused unless a removal lists them, so it cannot vouch, remove or backdate. Devices that removed each other are both out (flagged in `Status.removal_conflict`) until a removal signed with the recovery phrase settles it (`remove_device_with_phrase`, `hush remove --with-phrase`). Vault keys are sealed per device (X25519 `enc` key in each certificate, `hush.ks.*` ops); a rotation seals only to remaining members. A removed device erases its vault keys, entries and clips when it learns of the removal. Installs that kept `identity-seed` write the charter from it once and delete it. New certificates, removals and ops are forwarded to connected peers. | The mutual-removal case is a denial of service until settled with the phrase (documented); every app shows it and offers the phrase removal. Old and new versions cannot sync membership. |
+| H3 | The phrase derives a backup key (charter). hushd writes a daily backup sealed to it (default `<data dir>/backups`, keep 7, `hush backup-dir`), `hush backup`, `hush restore-backup`; FFI `backup_data` / `restore_backup`. A device restored from the phrase presents its certificate (`Req::Present`) and the others seal it the vault keys. Every app shows the last backup, backs up on request and restores a backup with the words; the phones write a daily backup too (`<app data>/backups`). | |
 | H5 | The apps hand secrets to hushd (`ClipboardSecret`), which writes them marked for clipboard managers (KDE password hint, Windows exclude-from-history/monitoring/cloud), clears them, and skips them in its own watcher; the watcher also honours those markers from other apps. | Builds and passes its unit tests on Linux and in Windows CI; not yet tried on a live desktop. |
 | M1 | Previews are off by default (`clip_previews`), with a setting in every app and `hush previews on`. A device shows its own text clips' previews locally. | |
-| M2 | Partly: epochs are now `max(prev + 1, now in seconds)`, and a restored device starts at the current time. Two rotations in the same second can still collide. | |
+| M2 | Epochs are `max(prev + 1, now in seconds)`, and a restored device starts at the current time. When two rotations still pick the same epoch, every device keeps the key whose seal wins in the log and rewrites what it can read with the other one. | |
 | L26 | `IpcReq`'s `Debug` prints only the command name. | |
-| H2/H6 (macOS) | hushd has a lock (`Config::lock_after`, 5 min idle; `hushd --no-lock` / `--lock-after`). While locked, `vault_get`, `vault_code`, `vault_wifi`, `vault_export`, `vault_rm`, `approve` and `device_remove` (without the phrase) answer `locked:`. `Unlock` makes hushd itself ask for Touch ID or the login password (LocalAuthentication, `presence.rs`), so a local process cannot unlock without the person. The Swift client and the CLI unlock and retry on their own; the menu has Lock Passwords. Vault keys stay in memory: hushd can read them from the Keychain without user presence anyway, so dropping them would protect nothing until the Keychain items themselves require presence. | Linux and Windows (polkit, Windows Hello) and iOS; the Touch ID prompt from hushd has not been tried on a real Mac yet. IPC peers are not authenticated (code signature). |
+| H2/H6 | hushd has a lock (`Config::lock_after`, 5 min idle; `hushd --no-lock` / `--lock-after`). While locked, `vault_get`, `vault_code`, `vault_wifi`, `vault_export`, `vault_rm`, `approve` and `device_remove` (without the phrase) answer `locked:`. `Unlock` makes hushd itself ask for Touch ID or the login password (LocalAuthentication, `presence.rs`), so a local process cannot unlock without the person. The Swift client and the CLI unlock and retry on their own; the menu has Lock Passwords. Vault keys stay in memory: hushd can read them from the Keychain without user presence anyway, so dropping them would protect nothing until the Keychain items themselves require presence. | On Windows hushd asks with Windows Hello (`UserConsentVerifier`), on Linux through polkit (`pl.emdzej.hush.unlock`, your own password; `install.sh --lock` installs the policy); without either it warns and runs unlocked. iOS asks for Face ID or the passcode before a password is shown or copied and before export, approve and remove (5-minute grace, ended when the app leaves the screen); Android asks for the screen lock at the same points and says when the phone has none. None of these prompts has been tried on a real device. IPC peers are not authenticated by code signature. |
 
-Not started: H2/H6 beyond macOS, H4, and the rest of the medium and low lists.
+The medium and low findings were fixed after these, one commit per group; see the index.
+
+Left open:
+
+- **H4, owner:** the Android release needs the release key in the repository secrets (`ANDROID_KEYSTORE_B64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); without it no APK is released. macOS
+  Developer ID signing and notarisation need the team's certificate, which is not in CI.
+- **L36, owner:** the iOS export-compliance answer.
+- **L23:** X11 lets any client watch keys; Hush cannot change that. The tray part is fixed.
+- **L11:** the CLI still writes the words to a file, owner-only, when asked with `hush init --save`.
+- IPC peers are not authenticated by code signature (the lock covers what matters: unlocking needs the person).
+- Not tried on real devices: the Touch ID, Face ID, Windows Hello and polkit prompts, the minified Android release,
+  and the iOS keychain-group move.
 
 ## Index of findings
 
@@ -45,82 +59,82 @@ reproduced by a test; everything else is from reading the code. Nothing was veri
 | C2 | Rotating the vault key lost every older key after a restart | Confirmed; fixed on `security-fixes` | Critical |
 | C3 | Removing a device hid every entry that device last wrote | Confirmed; fixed on `security-fixes` | Critical |
 | H1 | Device removal is not cryptographically real (a removed device keeps the identity key) | Fixed on `security-fixes` | High |
-| H2 | No lock in the engine: any local process that reaches the socket gets everything | Fixed on macOS (`security-fixes`); Linux, Windows, iOS open | High |
-| H3 | The recovery phrase restores the identity key and nothing else | Fixed on `security-fixes` (engine, CLI); app UI open | High |
-| H4 | Releases cannot be verified; the Android release is a debug build | Open | High |
+| H2 | No lock in the engine: any local process that reaches the socket gets everything | Fixed on `security-fixes` on every platform; the prompts were not tried on real devices | High |
+| H3 | The recovery phrase restores the identity key and nothing else | Fixed on `security-fixes` (engine, CLI, every app) | High |
+| H4 | Releases cannot be verified; the Android release is a debug build | Fixed on `security-fixes` (pinned inputs, provenance, signed release build); the Android key and Developer ID need the owner | High |
 | H5 | On Linux and Windows the daemon records passwords that Hush itself copies | Fixed on `security-fixes`; builds and tests pass on Linux and Windows, not yet tried on a live desktop | Second pass |
-| H6 | No authentication inside the macOS, iOS, Linux and Windows apps; partial on Android | macOS covered by the H2 lock; iOS, Linux, Windows open | Fifth pass |
+| H6 | No authentication inside the macOS, iOS, Linux and Windows apps; partial on Android | Fixed on `security-fixes` with the H2 lock and the phone gates | Fifth pass |
 
 ### Medium
 
-| # | Finding | Where |
-| --- | --- | --- |
-| M1 | Clip previews (80 characters) go to every device at once | Medium |
-| M2 | Two devices rotating at once produce the same epoch with different keys | Medium |
-| M3 | Every connect sends the whole op log in one 16 MB-capped message | Medium |
-| M4 | The clock accepts far-future timestamps and can overflow | Medium |
-| M5 | Unauthenticated peers can exhaust streams and join slots | Medium |
-| M6 | Android Autofill trusts the web domain reported by any app | Medium |
-| M7 | Site matching has no public-suffix list and matches parent and child domains both ways | Medium, seventh pass |
-| M8 | Windows keys are plain files; the control pipe has a default ACL and a predictable name | Medium |
-| M9 | Keychain items are not marked this-device-only | Medium |
-| M10 | Backup key derivation uses weak fixed parameters | Medium |
-| M11 | Clip announcements are unsigned | Medium |
-| M12 | The extension reader had C2 and C3 as well (fixed with them) | Second pass |
-| M13 | The Bluetooth presence token is keyed only by the public identity key | Second pass |
-| M14 | Approving a join is one click on a requester-named item, with no confirmation | Third, seventh pass |
-| M15 | Bluetooth exposes the unauthenticated join endpoint within radio range | Third pass |
-| M16 | Wi-Fi passwords on command lines; Windows exports saved networks in clear | Third pass |
-| M17 | The Windows picker can type a password into the wrong window | Fourth pass |
-| M18 | Screen-capture exclusion covers only the recovery phrase; Wi-Fi QR shown without a tap on Windows, macOS, iOS | Fourth, seventh pass |
-| M19 | The approve button can move under the pointer | Fourth pass |
-| M20 | Android export, approve and remove bypass its authentication gate | Fifth pass |
-| M21 | Android Autofill can take the site from the wrong frame | Fifth pass |
-| M22 | M17 on macOS and Linux as well | Fifth, seventh pass |
-| M23 | AutoFill offers logins for other sites when nothing matches (always, on Android) | Fifth, eighth pass |
-| M24 | Windows clients do not check who owns the pipe they talk to (client side of M8) | Sixth pass |
-| M25 | Desktop pickers trust the window title; a bare digit key types a password | Sixth, seventh pass |
-| M26 | The shipped Android app does not block screenshots (follows from H4) | Sixth pass |
-| M27 | The backup passphrase rule is not enforced by the engine; iOS allows an empty one | Seventh pass |
-| M28 | Build inputs are not pinned (actions, Gradle, dependencies) | Ninth pass |
-| M29 | The Linux and Windows app workflows do not run on `main` | Ninth pass |
+| # | Finding | Status | Where |
+| --- | --- | --- | --- |
+| M1 | Clip previews (80 characters) go to every device at once | Fixed | Medium |
+| M2 | Two devices rotating at once produce the same epoch with different keys | Fixed | Medium |
+| M3 | Every connect sends the whole op log in one 16 MB-capped message | Fixed | Medium |
+| M4 | The clock accepts far-future timestamps and can overflow | Fixed | Medium |
+| M5 | Unauthenticated peers can exhaust streams and join slots | Fixed | Medium |
+| M6 | Android Autofill trusts the web domain reported by any app | Fixed | Medium |
+| M7 | Site matching has no public-suffix list and matches parent and child domains both ways | Fixed | Medium, seventh pass |
+| M8 | Windows keys are plain files; the control pipe has a default ACL and a predictable name | Fixed (DPAPI keys, owner-only pipe) | Medium |
+| M9 | Keychain items are not marked this-device-only | Fixed (iOS; the macOS login keychain does not move) | Medium |
+| M10 | Backup key derivation uses weak fixed parameters | Fixed | Medium |
+| M11 | Clip announcements are unsigned | Fixed | Medium |
+| M12 | The extension reader had C2 and C3 as well (fixed with them) | Fixed | Second pass |
+| M13 | The Bluetooth presence token is keyed only by the public identity key | Fixed | Second pass |
+| M14 | Approving a join is one click on a requester-named item, with no confirmation | Fixed | Third, seventh pass |
+| M15 | Bluetooth exposes the unauthenticated join endpoint within radio range | Fixed | Third pass |
+| M16 | Wi-Fi passwords on command lines; Windows exports saved networks in clear | Fixed | Third pass |
+| M17 | The Windows picker can type a password into the wrong window | Fixed | Fourth pass |
+| M18 | Screen-capture exclusion covers only the recovery phrase; Wi-Fi QR shown without a tap on Windows, macOS, iOS | Fixed | Fourth, seventh pass |
+| M19 | The approve button can move under the pointer | Fixed | Fourth pass |
+| M20 | Android export, approve and remove bypass its authentication gate | Fixed | Fifth pass |
+| M21 | Android Autofill can take the site from the wrong frame | Fixed | Fifth pass |
+| M22 | M17 on macOS and Linux as well | Fixed | Fifth, seventh pass |
+| M23 | AutoFill offers logins for other sites when nothing matches (always, on Android) | Fixed | Fifth, eighth pass |
+| M24 | Windows clients do not check who owns the pipe they talk to (client side of M8) | Fixed | Sixth pass |
+| M25 | Desktop pickers trust the window title; a bare digit key types a password | Fixed | Sixth, seventh pass |
+| M26 | The shipped Android app does not block screenshots (follows from H4) | Fixed | Sixth pass |
+| M27 | The backup passphrase rule is not enforced by the engine; iOS allows an empty one | Fixed | Seventh pass |
+| M28 | Build inputs are not pinned (actions, Gradle, dependencies) | Fixed | Ninth pass |
+| M29 | The Linux and Windows app workflows do not run on `main` | Fixed | Ninth pass |
 
 ### Low
 
-| # | Finding | Where |
-| --- | --- | --- |
-| L1–L5 | mDNS advertises static identifiers; manual peers redialled every 3 s; `discovered` unbounded; data directory briefly world-readable; iOS keyboard can read the vault keys | Low |
-| L6 | Bluetooth link queues are unbounded | Second pass |
-| L7 | Secret clips can live about twice their 60 s; deleted content is not overwritten | Second pass |
-| L8 | macOS leaves pasted file clips in a temporary folder | Second pass |
-| L9 | `hush secret TEXT` puts the secret on the command line (same as L24) | Second pass |
-| L10 | iOS clips may travel through Universal Clipboard | Second pass |
-| L11 | The apps offer to save the recovery phrase as a plain text file | Second pass |
-| L12 | Test hooks ship in release builds (Windows and Linux; macOS and iOS are debug-only) | Third, sixth pass |
-| L13 | The apps start whatever `hushd` they find on `PATH` | Third pass |
-| L14 | Bluetooth driver state grows without limit | Third pass |
-| L15 | The iOS Share extension leaves plain copies of shared files | Fourth pass |
-| L16 | Windows writes the recovery phrase and backup with default permissions | Fourth pass |
-| L17 | The iOS Bluetooth peripheral has the same issues as Android (M15, L14) | Fourth pass |
-| L18 | Robustness: blocking IPC on the Linux UI thread; a Windows task that never stops | Fourth pass |
-| L19 | The docs site's dev dependencies have open advisories | Fourth pass |
-| L20 | Android and Windows never delete fetched file clips | Fifth, eighth pass |
-| L21 | The Android restore field lets a keyboard learn the recovery words | Fifth pass |
-| L22 | macOS main window is capturable except during the recovery phrase | Fifth pass |
-| L23 | Linux X11 typing is observable by other X clients | Fifth pass |
-| L24 | Same as L9, plus `HUSH_PASSPHRASE` in the environment and no minimum passphrase in the CLI | Sixth pass |
-| L25 | The CLI prints network-supplied names to the terminal unescaped | Sixth pass |
-| L26 | `IpcReq` can print the recovery phrase and passphrases through `Debug` | Sixth pass |
-| L27 | Android decodes image clips of any size; its gate is skipped with no lock screen | Sixth pass |
-| L28 | Secret clips show their content in the phone keyboards | Seventh pass |
-| L29 | iOS: phrase can be saved to iCloud Drive; swipe-delete has no confirmation; fetched files left behind | Seventh pass |
-| L30 | macOS "open website" opens any URL scheme | Seventh pass |
-| L31 | More secret-holding types derive `Debug` | Seventh pass |
-| L32 | The Windows self-test is destructive and ships in release builds | Eighth pass |
-| L33 | The iOS keyboard extension holds the identity seed and vault keys (same as the last item of L1–L5) | Ninth pass |
-| L34 | No release-profile hardening; unused `tls12` and `ashpd` features | Ninth pass |
-| L35 | `hush-win --launch-test` ships in release builds | Ninth pass |
-| L36 | iOS export-compliance declaration to confirm | Ninth pass |
+| # | Finding | Status | Where |
+| --- | --- | --- | --- |
+| L1–L5 | mDNS advertises static identifiers; manual peers redialled every 3 s; `discovered` unbounded; data directory briefly world-readable; iOS keyboard can read the vault keys | Fixed | Low |
+| L6 | Bluetooth link queues are unbounded | Fixed | Second pass |
+| L7 | Secret clips can live about twice their 60 s; deleted content is not overwritten | Fixed | Second pass |
+| L8 | macOS leaves pasted file clips in a temporary folder | Fixed | Second pass |
+| L9 | `hush secret TEXT` puts the secret on the command line (same as L24) | Fixed | Second pass |
+| L10 | iOS clips may travel through Universal Clipboard | Fixed | Second pass |
+| L11 | The apps offer to save the recovery phrase as a plain text file | Fixed in the apps; the CLI keeps an explicit `--save` | Second pass |
+| L12 | Test hooks ship in release builds (Windows and Linux; macOS and iOS are debug-only) | Fixed | Third, sixth pass |
+| L13 | The apps start whatever `hushd` they find on `PATH` | Fixed | Third pass |
+| L14 | Bluetooth driver state grows without limit | Fixed | Third pass |
+| L15 | The iOS Share extension leaves plain copies of shared files | Fixed | Fourth pass |
+| L16 | Windows writes the recovery phrase and backup with default permissions | Fixed | Fourth pass |
+| L17 | The iOS Bluetooth peripheral has the same issues as Android (M15, L14) | Fixed with M15 and L14 | Fourth pass |
+| L18 | Robustness: blocking IPC on the Linux UI thread; a Windows task that never stops | Fixed | Fourth pass |
+| L19 | The docs site's dev dependencies have open advisories | Fixed | Fourth pass |
+| L20 | Android and Windows never delete fetched file clips | Fixed | Fifth, eighth pass |
+| L21 | The Android restore field lets a keyboard learn the recovery words | Fixed | Fifth pass |
+| L22 | macOS main window is capturable except during the recovery phrase | Fixed | Fifth pass |
+| L23 | Linux X11 typing is observable by other X clients | Tray fixed; X11 key snooping is inherent | Fifth pass |
+| L24 | Same as L9, plus `HUSH_PASSPHRASE` in the environment and no minimum passphrase in the CLI | Fixed | Sixth pass |
+| L25 | The CLI prints network-supplied names to the terminal unescaped | Fixed | Sixth pass |
+| L26 | `IpcReq` can print the recovery phrase and passphrases through `Debug` | Fixed | Sixth pass |
+| L27 | Android decodes image clips of any size; its gate is skipped with no lock screen | Fixed | Sixth pass |
+| L28 | Secret clips show their content in the phone keyboards | Fixed | Seventh pass |
+| L29 | iOS: phrase can be saved to iCloud Drive; swipe-delete has no confirmation; fetched files left behind | Fixed | Seventh pass |
+| L30 | macOS "open website" opens any URL scheme | Fixed | Seventh pass |
+| L31 | More secret-holding types derive `Debug` | Fixed | Seventh pass |
+| L32 | The Windows self-test is destructive and ships in release builds | Fixed | Eighth pass |
+| L33 | The iOS keyboard extension holds the identity seed and vault keys (same as the last item of L1–L5) | Fixed | Ninth pass |
+| L34 | No release-profile hardening; unused `tls12` and `ashpd` features | Fixed | Ninth pass |
+| L35 | `hush-win --launch-test` ships in release builds | Fixed | Ninth pass |
+| L36 | iOS export-compliance declaration to confirm | Owner to confirm | Ninth pass |
 
 Also recorded: the `curve25519-dalek` advisory RUSTSEC-2026-0620 (assessed, not exploitable as built; third and
 fourth pass), three tables of documentation that disagrees with the code, and the test-coverage gaps (seventh and
@@ -716,6 +730,8 @@ What this review does not provide, or provides only in part:
 
 ### What would finish this
 
-1. Run the device checks listed above on one machine per platform.
-2. Rebuild the five apps against the patched engine and pair two devices.
-3. Commit the fixes (waiting on the owner's go-ahead) and decide H1/H3, H5, H6 and M1.
+1. Run the device checks listed above on one machine per platform, including the unlock prompts (Touch ID,
+   Face ID, Windows Hello, polkit) and a signed, minified Android release.
+2. Pair two devices on the new versions and settle a mutual removal with the words.
+3. The owner's items under "Left open": the Android release key, Developer ID notarisation, and L36.
+4. Merge `security-fixes` into `main` once the owner has reviewed it.

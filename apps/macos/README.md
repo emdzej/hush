@@ -23,7 +23,8 @@ colours, list and form styles, light and dark); the brand is only the accent col
   - *Join a network*: lists your other devices found on the network (and a manual `host:port` field for VPNs), shows the
     6-digit code to compare, and waits for approval. Denied, timed out and failed joins say so and offer a retry.
   - *I lost all my devices*: restore from the 24 words (checked for count and spelling before anything is sent).
-    Passwords come back from an encrypted backup (Passwords > More > Import a Hush backup).
+    Passwords come back from a daily backup (Settings > Backups > Restore from Backup…, then the 24 words) or from a
+    passphrase-encrypted export (Passwords > More > Import a Hush backup).
 - **Clips**: search, send the clipboard or a file, open one to fetch it from the other device, copy, save, pin; images
   show inline; on-demand and offline states are shown.
 - **Passwords**: search, add, edit, delete (with confirmation), reveal and copy (copied passwords are flagged

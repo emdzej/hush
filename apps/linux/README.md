@@ -98,7 +98,10 @@ request, Copy (clipboard) in the window, Wayland, and libadwaita-styled desktops
   focus and the previous window gets it back when the picker closes (with layer-shell: keyboard mode
   Exclusive). Selections in the target field survive this in the tested case (below).
 - **Not excluded from screen capture.** There is no portable way to do that on Linux.
-- No lock shortcut yet (hushd has no lock command), no settings window, no key rebinding UI of our own.
+- No lock shortcut yet, no key rebinding UI of our own.
+- **The lock asks through polkit.** `install.sh --lock` installs the `pl.emdzej.hush.unlock` action once (sudo); then hushd
+  locks after 5 minutes and asks for your own password (`auth_self`) before a password is typed, shown or exported,
+  or a device is approved or removed. Without the action hushd warns and stays unlocked.
 - Wayland is the degraded tier from BRIEF.md: native Wayland clients cannot know where their window or the
   caret is on screen, so caret placement is X11 (and XWayland) only.
 

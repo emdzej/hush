@@ -4,6 +4,7 @@ Długoterminowy sejf, zaszyfrowany i replikowany na każde urządzenie Twojej to
 
 - Na komputerze skrót otwiera **wybór danych logowania**, filtrowany po aplikacji lub witrynie, w której jesteś. Hasła są wpisywane w pole, więc nigdy nie przechodzą przez schowek.
 - Na iPhonie i Androidzie Hush wypełnia dane logowania przez systemowe autouzupełnianie.
+- Dane logowania należą do witryny, gdy obie są w tej samej domenie rejestrowalnej (według Public Suffix List, więc `accounts.example.com` pasuje do `example.com`, ale `a.github.io` nie pasuje do `b.github.io`). Gdy nic nie pasuje, autouzupełnianie nic nie podpowiada i proponuje **Pokaż wszystkie hasła**, więc podobnie wyglądająca witryna nie dostaje podpowiedzi. Na Androidzie adres witryny liczy się tylko od znanej przeglądarki; inne aplikacje pasują do loginów zapisanych dla tej aplikacji.
 - Hasła skopiowane celowo nie trafiają do historii schowka i znikają po 30 sekundach.
 
 ## Zapisywanie podczas pisania
@@ -28,7 +29,7 @@ Dane logowania mogą przechowywać konfigurację uwierzytelniania dwuskładnikow
 
 Trzymaj sieci Wi-Fi obok danych logowania: nazwę, hasło, zabezpieczenia (WPA/WPA2/WPA3, WEP albo otwarta) i to, czy sieć jest ukryta.
 
-- **Udostępnij ją kodem QR.** Każda sieć pokazuje kod; wyceluj w niego aparat telefonu, by dołączyć. To standardowy kod `WIFI:`, który czytają aparaty iPhone'a i Androida.
+- **Udostępnij ją kodem QR.** **Pokaż kod QR** wyświetla kod na Twoją prośbę; wyceluj w niego aparat telefonu, by dołączyć. Dopóki jest widoczny, okno jest wyłączone ze zrzutów ekranu. To standardowy kod `WIFI:`, który czytają aparaty iPhone'a i Androida.
 - **Połącz się.** Każda aplikacja ma przycisk połączenia: aplikacje na Maca, Windows i Linuksa łączą się od razu; iPhone i Android najpierw pytają system.
 - **Dodaj je.** Odczytaj kod QR z routera (aparatem na iPhonie, ze zrzutu ekranu w schowku na Macu) albo zaimportuj sieci, które komputer już zna: **Z tego Maca…**, **Importuj zapisane sieci Wi-Fi** na Windowsie, **Importuj zapisane sieci** na Linuksie. Na Macu system pyta o Twoje hasło przy każdej sieci, którą oddaje.
 

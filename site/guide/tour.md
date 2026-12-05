@@ -84,8 +84,8 @@ What to know:
 
 - History lasts **24 hours** by default. Pin an item to keep it.
 - Text, images and files work, up to 100 MB each. Save one with `hush paste --remote -o file`.
-- `hush secret "tok_abc"` sends something with no preview that disappears after 60 seconds.
-- On macOS, anything a password manager marks as concealed is never recorded. Elsewhere, switch on **Pause recording** in Settings (or `hush pause`) before handling sensitive data.
+- `hush secret` sends something with no preview that disappears after 60 seconds. Type it at the prompt or pipe it in; it is never taken from the command line, where other programs and your shell history would see it.
+- Anything a password manager marks as concealed is never recorded (on macOS, Windows and KDE). For anything else sensitive, switch on **Pause recording** in Settings (or `hush pause`) first.
 - Another device's clip is never put on your clipboard unless you choose it.
 
 <div class="shots phones">
@@ -108,7 +108,9 @@ Then use them without copying:
 
 - **Enter** types the password into the field. It is sent as key presses, so it never touches the clipboard.
 - **Tab** types the username, a Tab, then the password.
-- The list narrows to the site or app you are in; clear that filter to see everything.
+- The list narrows to the site or app you are in; clear that filter to see everything. When the match comes only from the window's title, which any page can set, the first Enter just says so and the second types.
+- Hush types only into the window the picker opened over. If another window comes to the front while it types, it stops.
+- The digit keys pick clips; a password is never typed by a single key.
 - To reveal or copy, use the reveal and copy keys. A copied password clears from the clipboard after 30 seconds.
 - On iPhone, turn on Hush in Settings > General > AutoFill & Passwords: sign-in fields offer your Hush logins after Face ID.
 

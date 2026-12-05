@@ -48,7 +48,7 @@ Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i 
 
 **Podpisane i zainstalowane, jeszcze niewypróbowane:** **dostawca AutoFill**, dzięki któremu pola haseł w Safari i innych aplikacjach proponują dane z Hush (najpierw Touch ID lub hasło), **rozszerzenie udostępniania** (Udostępnij → Hush wysyła od razu) oraz Hush jako cel funkcji **Eksportuj dane do innej aplikacji** w Hasłach Apple. macOS rejestruje oba rozszerzenia; AutoFill włączysz w Ustawieniach systemowych > Ogólne > Autouzupełnianie i hasła.
 
-**Wi-Fi i Bluetooth.** Sieci Wi-Fi mają własną stronę w oknie: kod QR, **Połącz na tym Macu** i **Z tego Maca…**, by dodać sieć, którą Mac zna (macOS najpierw pyta o Twoje hasło). `hushd` aplikacji szuka Twojego telefonu przez Bluetooth, gdy nie mają wspólnej sieci; macOS za pierwszym razem pyta o dostęp do Bluetooth. Zapisywanie haseł wpisanych w Safari nie jest jeszcze możliwe na macOS: Apple daje to menedżerom haseł tylko na iOS.
+**Wi-Fi i Bluetooth.** Sieci Wi-Fi mają własną stronę w oknie: kod QR (na prośbę), **Połącz na tym Macu** i **Z tego Maca…**, by dodać sieć, którą Mac zna (macOS najpierw pyta o Twoje hasło). `hushd` aplikacji szuka Twojego telefonu przez Bluetooth, gdy nie mają wspólnej sieci; macOS za pierwszym razem pyta o dostęp do Bluetooth. Zapisywanie haseł wpisanych w Safari nie jest jeszcze możliwe na macOS: Apple daje to menedżerom haseł tylko na iOS.
 
 ## iOS i iPadOS
 

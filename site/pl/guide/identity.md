@@ -21,11 +21,11 @@ Nowe urządzenie dostaje własną kopię każdego klucza sejfu, zapieczętowaną
 
 ## Usuwanie urządzenia
 
-`hush remove <urządzenie>` sprawia, że pozostałe urządzenia przestają mu ufać, i rozpoczyna nowy klucz sejfu, którego usunięte urządzenie nie otrzyma. Urządzenia, które były offline, nadrobią zmiany przy następnym połączeniu. Od tej chwili usunięte urządzenie nie może zatwierdzić, usunąć ani zapisać niczego, co przyjmą Twoje urządzenia.
+**Usuń** na stronie Urządzenia (albo `hush remove <urządzenie>`) najpierw pyta, potem sprawia, że pozostałe urządzenia przestają mu ufać, i rozpoczyna nowy klucz sejfu, którego usunięte urządzenie nie otrzyma. Urządzenia, które były offline, nadrobią zmiany przy następnym połączeniu. Od tej chwili usunięte urządzenie nie może zatwierdzić, usunąć ani zapisać niczego, co przyjmą Twoje urządzenia.
 
 Gdy usunięte urządzenie znów połączy się z siecią, kasuje swoje hasła i schowek. Urządzenie w cudzych rękach może się już nigdy nie połączyć, więc po jego utracie zmień też ważne hasła.
 
-Jeśli dwa urządzenia usuną się nawzajem (na przykład skradziony laptop usunie telefon, który go usunął), oba są poza siecią, dopóki nie rozstrzygniesz tego frazą odzyskiwania: `hush remove <urządzenie> --with-phrase` usuwa to, któremu już nie ufasz, i przywraca drugie. `hush status` powie Ci, kiedy tak się stało.
+Jeśli dwa urządzenia usuną się nawzajem (na przykład skradziony laptop usunie telefon, który go usunął), oba są poza siecią, dopóki nie rozstrzygniesz tego frazą odzyskiwania. Każda aplikacja mówi, kiedy tak się stało: usuń w niej urządzenie, któremu już nie ufasz, i wpisz 24 słowa, gdy o nie poprosi, albo uruchom `hush remove <urządzenie> --with-phrase`. Drugie urządzenie wraca.
 
 ## Odtwarzanie urządzenia z frazy odzyskiwania
 
@@ -33,7 +33,7 @@ Jeśli dwa urządzenia usuną się nawzajem (na przykład skradziony laptop usun
 
 ## Kopie zapasowe
 
-Silnik na Twoich komputerach codziennie zapisuje kopię haseł i trzyma siedem ostatnich. Każde urządzenie może ją zapisać, ale otworzy ją tylko fraza odzyskiwania: klucz, którym jest zapieczętowana, pochodzi z 24 słów, a żadne urządzenie nie ma jego prywatnej połowy. Dlatego kopię można bezpiecznie trzymać na wspólnym dysku albo pendrivie.
+Hush codziennie zapisuje kopię haseł na każdym urządzeniu, komputerach i telefonach, i trzyma siedem ostatnich. Każde urządzenie może ją zapisać, ale otworzy ją tylko fraza odzyskiwania: klucz, którym jest zapieczętowana, pochodzi z 24 słów, a żadne urządzenie nie ma jego prywatnej połowy. Dlatego kopię można bezpiecznie trzymać na wspólnym dysku albo pendrivie.
 
 Domyślnie kopie trafiają do folderu `backups` w folderze danych Hush, skąd zabierają je Time Machine i podobne narzędzia. Żeby trzymać kopie poza komputerem, wskaż folder, który kopiuje usługa synchronizacji, albo dysk zewnętrzny:
 
@@ -44,3 +44,5 @@ hush restore-backup "Hush backup 2026-12-05 1430.hushbackup"   # pyta o 24 słow
 ```
 
 `hush restore-backup` działa też na urządzeniu, które nie jest jeszcze skonfigurowane: najpierw odtwarza tożsamość z frazy.
+
+Aplikacje robią to samo w Ustawieniach, w części **Kopie zapasowe**: ostatnia kopia, **Utwórz kopię teraz** i **Przywróć z kopii…**, które prosi o plik kopii, a potem o 24 słowa. Brakujące hasła wracają; te, które nadal masz albo które zostały później usunięte, zostają bez zmian. Na telefonie codzienne kopie zostają w pamięci aplikacji, którą obejmuje kopia zapasowa telefonu; **Zapisz kopię** umieszcza kopię gdzie indziej.
