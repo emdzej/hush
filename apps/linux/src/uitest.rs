@@ -277,6 +277,40 @@ async fn join(r: &Run) {
     r.until("added entry is listed", 30, || any_label_contains("Added in GTK")).await;
     std::fs::write(r.dir.join("added-entry"), "Added in GTK").unwrap();
 
+    // A Wi-Fi network: hushd refuses a WPA password that is too short and the dialog says why; a good one is
+    // saved and listed with its icon; its QR code is drawn on request; Join reports what NetworkManager says.
+    r.click("add-wifi");
+    r.until("new Wi-Fi dialog", 10, || find_any("wifi-save").is_some()).await;
+    r.set_text("wifi-ssid", "Demo Net");
+    r.set_text("wifi-password", "short");
+    r.click("wifi-save");
+    r.until("a short WPA password is refused inline", 15, || !r.text_of("wifi-status").is_empty()).await;
+    r.set_text("wifi-password", "demo-wifi-pass");
+    r.click("wifi-save");
+    r.until("the Wi-Fi network is listed", 30, || any_label_contains("Demo Net")).await;
+    r.until("the Wi-Fi list row has its icon", 10, || find_any("wifi-icon").is_some()).await;
+    r.shot("13b-passwords-wifi").await;
+    let client = crate::ipc::Client::new();
+    let wid = client.vault_list().ok().and_then(|v| v.into_iter().find(|e| e.wifi).map(|e| e.id));
+    let Some(wid) = wid else { r.fail("the vault lists no Wi-Fi entry") };
+    r.m.wifi_dialog(Some(wid.clone()));
+    r.until("the Wi-Fi dialog shows the saved network", 15, || r.text_of("wifi-ssid") == "Demo Net" && !r.text_of("wifi-password").is_empty()).await;
+    r.click("wifi-show-qr");
+    r.until("the QR code is shown", 15, || find_any("wifi-qr").map(|w| w.is_visible()).unwrap_or(false)).await;
+    match client.vault_wifi(&wid) {
+        Ok(w) if w.qr_size >= 21 && w.qr_modules.len() == w.qr_size * w.qr_size && w.qr.starts_with("WIFI:") => r.ok("hushd returns a QR code for the network"),
+        other => r.fail(&format!("bad QR from hushd: {other:?}")),
+    }
+    r.click("wifi-join");
+    r.until("Join reports a result inline", 30, || { let t = r.text_of("wifi-status"); t.starts_with("Joined") || t.starts_with("Could not join") }).await;
+    println!("     join said: {}", r.text_of("wifi-status"));
+    r.shot_dialog("13c-wifi", &find_any("wifi-ssid").unwrap()).await;
+    if let Some(w) = find_any("wifi-ssid").and_then(|x| x.root()).and_then(|x| x.downcast::<gtk::Window>().ok()) {
+        w.close();
+    }
+    r.until("the Wi-Fi dialog closed and its password field cleared", 10, || find_any("wifi-password").is_none()).await;
+    std::fs::write(r.dir.join("added-wifi"), "Demo Net").unwrap();
+
     // Another device asks to join this one; the request shows up under Devices and is approved there.
     std::fs::write(r.dir.join("ready-for-c"), "1").unwrap();
     r.m.show_tab("devices");
