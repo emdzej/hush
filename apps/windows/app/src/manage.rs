@@ -1427,6 +1427,10 @@ impl Manage {
     pub fn t_restore_finish(&mut self) {
         self.restore_finish()
     }
+    pub fn t_join_confirm(&mut self, same: bool) {
+        self.join_confirm(same)
+    }
+
     pub fn t_join_address(&mut self, text: &str) {
         self.win.set_manual_address(s(text));
         self.join_address(text.to_owned())
@@ -1648,6 +1652,7 @@ impl Manage {
             found: w.get_found().iter().map(|f| f.name.to_string()).collect(),
             join_code: w.get_join_code().to_string(),
             join_failed: w.get_join_failed(),
+            join_confirmed: w.get_join_confirmed(),
             restore_status: w.get_restore_status().to_string(),
             restore_ok: w.get_restore_ok(),
             clips: w.get_clips().iter().map(|c| format!("{} | {} | {}", c.title, c.state, c.badge)).collect(),
@@ -1692,6 +1697,7 @@ pub struct UiState {
     pub found: Vec<String>,
     pub join_code: String,
     pub join_failed: bool,
+    pub join_confirmed: bool,
     pub restore_status: String,
     pub restore_ok: bool,
     pub clips: Vec<String>,

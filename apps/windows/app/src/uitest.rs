@@ -668,6 +668,10 @@ fn app_joins_another_network(r: &mut Report, env: &Env) {
     let app_code = s.map(|s| s.join_code).unwrap_or_default();
     let theirs = env.hush(C, &["pending"]).unwrap_or_default();
     r.check("trying again shows a new code, matching on the other device", !app_code.is_empty() && theirs.contains(&app_code), format!("app {app_code}"));
+    // The window asks whether the other device shows the same code; answering yes lets the approval through.
+    let _ = ui_call(|m| m.t_join_confirm(true));
+    let s = wait_ui(5_000, |s| s.join_confirmed);
+    r.check("answering the code question in the window confirms the join", s.is_some(), "");
     let _ = env.hush(C, &["approve", &app_code]);
     let s = wait_ui(25_000, |s| s.screen == 0);
     r.check("approval takes the window into the app", s.is_some(), "");
