@@ -50,18 +50,26 @@ object Fmt {
         else -> file.format(bytes(size))
     }
 
+    /** The host of a URL or domain, for display: no scheme, user info, port, path or `www.`. */
     fun host(urlOrDomain: String): String {
         var s = urlOrDomain.trim().lowercase()
-        s = s.substringAfter("://", s).substringBefore('/').substringBefore('?').substringBefore(':')
-        return s.removePrefix("www.")
+        s = s.substringAfter("://", s).substringBefore('/').substringBefore('?').substringBefore('#')
+        s = s.substringAfterLast('@')
+        s = if (s.startsWith("[")) s.substringAfter('[').substringBefore(']') else s.substringBefore(':')
+        return s.trimEnd('.').removePrefix("www.")
     }
 
-    /** Whether a vault entry's URL belongs to the site Autofill asked about (same host or a subdomain). */
+    /**
+     * Whether a vault entry's URL belongs to the site Autofill asked about. The engine decides, by the Public Suffix
+     * List (M7): `alice.github.io` never fills on `mallory.github.io`. A form in an app (not a browser) is
+     * `android://package` and matches only an entry saved with that same address.
+     */
+    var siteRule: (String, String) -> Boolean = { a, b -> uniffi.hush_ffi.siteMatches(a, b) }
+
     fun matches(entryUrl: String, service: String): Boolean {
-        val a = host(entryUrl)
-        val b = host(service)
-        if (a.isEmpty() || b.isEmpty()) return false
-        return a == b || a.endsWith(".$b") || b.endsWith(".$a")
+        if (entryUrl.isBlank() || service.isBlank()) return false
+        if (service.startsWith("android://") || entryUrl.startsWith("android://")) return entryUrl.trim().equals(service.trim(), ignoreCase = true)
+        return siteRule(entryUrl, service)
     }
 }
 

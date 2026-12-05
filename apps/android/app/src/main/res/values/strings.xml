@@ -161,6 +161,10 @@
     <string name="af_unlocking">Unlocking…</string>
     <string name="af_none">No saved passwords.</string>
     <string name="af_matches">Matches this site</string>
+    <string name="af_none_for_site">No login is saved for %1$s.</string>
+    <string name="af_check_address">Check the address before filling anything here. A site that only looks like yours is how passwords get stolen.</string>
+    <string name="af_show_all">Show all logins</string>
+    <string name="af_not_saved_here">None of these is saved for %1$s.</string>
     <string name="af_not_set_up">Hush is not set up yet. Open Hush first.</string>
     <string name="af_read_failed">Could not read that password.</string>
     <string name="ime_switch">Switch keyboard</string>

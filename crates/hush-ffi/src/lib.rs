@@ -158,7 +158,19 @@ fn wifi_from_info(w: &WifiInfo) -> Res<hush_vault::wifi::Wifi> {
     Ok(hush_vault::wifi::Wifi { ssid: w.ssid.trim().to_owned(), security, hidden: w.hidden })
 }
 
-/// The join QR code for a network: phones' cameras offer to join it.
+/// Whether a login saved for `entry_url` belongs to the site `service` asks for: the same registrable domain by
+/// the Public Suffix List (so `alice.github.io` never fills on `mallory.github.io`), or the same address.
+#[uniffi::export]
+pub fn site_matches(entry_url: String, service: String) -> bool {
+    hush_vault::site::same_site(&entry_url, &service)
+}
+
+/// The host of a URL or domain as a browser reads it (no `www.`, user info or port).
+#[uniffi::export]
+pub fn site_host(url: String) -> String {
+    hush_vault::site::host(&url)
+}
+
 /// A file name for a backup written now: `Hush backup 2026-12-05 1430.hushbackup` (UTC).
 #[uniffi::export]
 pub fn backup_file_name() -> String {

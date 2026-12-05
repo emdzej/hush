@@ -55,6 +55,8 @@ pub enum IpcReq {
     Pause { paused: bool },
     /// Announce text clips with a preview of their first characters (off by default).
     Previews { on: bool },
+    /// For each URL, whether a login saved for it belongs to the site `service` (Public Suffix List rules).
+    SameSite { urls: Vec<String>, service: String },
     /// Put a password or one-time code on this computer's clipboard, marked so clipboard managers (hushd's own
     /// watcher included) skip it, and clear it after `clear_after_secs` (default 30) unless something else was
     /// copied meanwhile. The apps use this so a copied secret never becomes a clip.

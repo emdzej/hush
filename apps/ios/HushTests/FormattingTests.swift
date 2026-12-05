@@ -59,6 +59,10 @@ final class FormattingTests: XCTestCase {
         XCTAssertFalse(Fmt.matches(entryURL: "https://github.com", service: "notgithub.com"), "a suffix is not a subdomain")
         XCTAssertFalse(Fmt.matches(entryURL: "https://evil-github.com", service: "github.com"))
         XCTAssertFalse(Fmt.matches(entryURL: "", service: "github.com"))
+        // Public suffixes: one user's site is not another's.
+        XCTAssertFalse(Fmt.matches(entryURL: "https://alice.github.io", service: "mallory.github.io"))
+        XCTAssertFalse(Fmt.matches(entryURL: "https://bbc.co.uk", service: "evil.co.uk"))
+        XCTAssertFalse(Fmt.matches(entryURL: "https://bank.com:x@evil.example/", service: "bank.com"), "user info is not the host")
     }
 }
 

@@ -116,6 +116,16 @@
         }
       }
     },
+    "All logins": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystkie hasła"
+          }
+        }
+      }
+    },
     "Already on %@": {
       "localizations": {
         "pl": {
@@ -192,6 +202,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anuluj"
+          }
+        }
+      }
+    },
+    "Check the address before filling anything here. A site that only looks like yours is how passwords get stolen.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zanim cokolwiek tu wpiszesz, sprawdź adres. Strona, która tylko wygląda jak twoja, to sposób na kradzież haseł."
           }
         }
       }
@@ -903,6 +923,26 @@
         }
       }
     },
+    "No login is saved for %@.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dla %@ nie zapisano żadnego hasła."
+          }
+        }
+      }
+    },
+    "No login is saved for this site.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dla tej strony nie zapisano żadnego hasła."
+          }
+        }
+      }
+    },
     "No logins with a one-time code yet.": {
       "localizations": {
         "pl": {
@@ -949,6 +989,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie, inny kod"
+          }
+        }
+      }
+    },
+    "None of these is saved for %@.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żadne z nich nie jest zapisane dla %@."
           }
         }
       }
@@ -1444,6 +1494,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ustawienia → Ogólne → Autouzupełnianie i hasła → włącz Hush.\nUstawienia → Ogólne → Klawiatura → Klawiatury → dodaj Hush Clips."
+          }
+        }
+      }
+    },
+    "Show All Logins": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż wszystkie hasła"
           }
         }
       }

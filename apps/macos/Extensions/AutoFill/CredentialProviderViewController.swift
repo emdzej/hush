@@ -26,8 +26,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         Task { @MainActor in
             do {
                 let all = try await client.vaultList().filter { !$0.wifi && (!codes || $0.hasOtp) }
-                let matching = all.filter { e in services.contains { Self.matches(entryURL: e.url, service: $0) } }
-                show(CredentialList(entries: matching.isEmpty ? all : matching, site: matching.isEmpty ? "" : (services.first.map(ContextFilter.host) ?? ""),
+                // The engine decides what belongs to the site (Public Suffix List rules, M7).
+                var keep = Set<String>()
+                for s in services {
+                    let ok = try await client.sameSite(urls: all.map(\.url), service: s)
+                    for (e, m) in zip(all, ok) where m { keep.insert(e.id) }
+                }
+                let matching = all.filter { keep.contains($0.id) }
+                show(CredentialList(matching: matching, all: all, site: services.first.map(ContextFilter.host) ?? "",
                                     codes: codes,
                                     pick: { [weak self] id in self?.authenticate { ok in if ok { codes ? self?.chooseCode(id) : self?.choose(id) } } },
                                     cancel: { [weak self] in self?.cancel() }))
@@ -80,13 +86,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
     }
 
-    static func matches(entryURL: String, service: String) -> Bool {
-        let a = ContextFilter.host(entryURL).replacingOccurrences(of: "www.", with: ""),
-            b = ContextFilter.host(service).replacingOccurrences(of: "www.", with: "")
-        guard !a.isEmpty, !b.isEmpty else { return false }
-        return a == b || a.hasSuffix("." + b) || b.hasSuffix("." + a)
-    }
-
     private func choose(_ id: String) {
         guard let client else { return cancel() }
         Task { @MainActor in
@@ -135,35 +134,54 @@ private struct Message: View {
 }
 
 private struct CredentialList: View {
-    let entries: [EntrySummary]
+    /// The logins saved for this site, and every login (offered only on request, M23).
+    let matching: [EntrySummary]
+    let all: [EntrySummary]
     let site: String
     var codes = false
     let pick: (String) -> Void
     let cancel: () -> Void
     @State private var query = ""
+    @State private var showAll = false
 
+    private var entries: [EntrySummary] { showAll ? all : matching }
     private var shown: [EntrySummary] { Display.filter(entries, query: query) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 MeshMark(ink: .secondary.opacity(0.6), lit: .accentColor).frame(height: 18)
-                Text(codes ? (site.isEmpty ? String(localized: "Hush one-time codes") : String(localized: "One-time codes for \(site)"))
+                Text(showAll ? String(localized: "All logins") :
+                     codes ? (site.isEmpty ? String(localized: "Hush one-time codes") : String(localized: "One-time codes for \(site)"))
                            : (site.isEmpty ? String(localized: "Hush passwords") : String(localized: "Logins for \(site)"))).font(.headline)
                 Spacer()
             }
-            TextField("Search", text: $query).textFieldStyle(.roundedBorder)
-            List(shown) { e in
-                Button { pick(e.id) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(e.title.isEmpty ? ContextFilter.host(e.url) : e.title)
-                        Text(e.username).font(.caption).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            if matching.isEmpty && !showAll {
+                // The moment a look-alike site asks is when nothing matches: say so, and list nothing by default.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(site.isEmpty ? String(localized: "No login is saved for this site.") : String(localized: "No login is saved for \(site)."))
+                    Text("Check the address before filling anything here. A site that only looks like yours is how passwords get stolen.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("Show All Logins") { showAll = true }
                 }
-                .buttonStyle(.plain)
+                Spacer()
+            } else {
+                if showAll && !site.isEmpty {
+                    Text("None of these is saved for \(site).").font(.callout).foregroundStyle(.orange)
+                }
+                TextField("Search", text: $query).textFieldStyle(.roundedBorder)
+                List(shown) { e in
+                    Button { pick(e.id) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.title.isEmpty ? ContextFilter.host(e.url) : e.title)
+                            Text(e.username).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .overlay { if shown.isEmpty { Text(codes ? "No logins with a one-time code yet." : "No passwords").foregroundStyle(.secondary) } }
             }
-            .overlay { if shown.isEmpty { Text(codes ? "No logins with a one-time code yet." : "No passwords").foregroundStyle(.secondary) } }
             HStack { Spacer(); Button("Cancel", action: cancel).keyboardShortcut(.cancelAction) }
         }
         .padding(16)

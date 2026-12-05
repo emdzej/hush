@@ -214,6 +214,11 @@ targets:
       - path: Shared/CredentialExchange.swift
       - path: Shared/SavedLogins.swift
       - path: Hush/BonjourRecord.swift
+      # Site matching is the engine's (Public Suffix List), so the tests link it too.
+      - path: Generated/hush_ffi.swift
+    dependencies:
+      - framework: HushFFI.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.emdzej.hush.tests
