@@ -77,9 +77,13 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4 # the wrapper in apps/android, checksum-verified
-      - name: build app and test APKs
+      - name: build app and test APKs, and a minified release signed with a throwaway key
         working-directory: apps/android
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -keypass throwaway \
+            -alias ci -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Hush CI throwaway" -noprompt
+          export HUSH_KEYSTORE="$RUNNER_TEMP/throwaway.jks" HUSH_KEYSTORE_PASSWORD=throwaway HUSH_KEY_ALIAS=ci HUSH_KEY_PASSWORD=throwaway
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
       - name: free disk space (the emulator needs room for its userdata partition)
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL || true
@@ -101,6 +105,7 @@ jobs:
             adb install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
             adb install -r apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             apps/android/tests/ci-emulator.sh
+            apps/android/tests/ci-release.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
