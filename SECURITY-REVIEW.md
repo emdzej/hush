@@ -24,7 +24,7 @@ Later, after the owner chose the designs for H1/H3, H5, H6 and M1:
 | --- | --- | --- |
 | H1 | No device stores the identity key: it signs the first certificate and the charter, then is dropped; the grant no longer carries it. Certificates, removals and the identity name name their signer; a member signs the certificate of the device it approves. `hush_core::membership` computes members from all records at once (order-independent fixpoint): a removed device's later records are refused unless a removal lists them, so it cannot vouch, remove or backdate. Devices that removed each other are both out (flagged in `Status.removal_conflict`) until a removal signed with the recovery phrase settles it (`remove_device_with_phrase`, `hush remove --with-phrase`). Vault keys are sealed per device (X25519 `enc` key in each certificate, `hush.ks.*` ops); a rotation seals only to remaining members. A removed device erases its vault keys, entries and clips when it learns of the removal. Installs that kept `identity-seed` write the charter from it once and delete it. New certificates, removals and ops are forwarded to connected peers. | The mutual-removal case is a denial of service until settled with the phrase (documented). Apps do not yet show the conflict or offer the phrase removal; the CLI does. Old and new versions cannot sync membership. |
 | H3 | The phrase derives a backup key (charter). hushd writes a daily backup sealed to it (default `<data dir>/backups`, keep 7, `hush backup-dir`), `hush backup`, `hush restore-backup`; FFI `backup_data` / `restore_backup`. A device restored from the phrase presents its certificate (`Req::Present`) and the others seal it the vault keys. | App UI for backups and restore-backup; automatic backups on iOS and Android (the FFI only exposes manual ones). |
-| H5 | The apps hand secrets to hushd (`ClipboardSecret`), which writes them marked for clipboard managers (KDE password hint, Windows exclude-from-history/monitoring/cloud), clears them, and skips them in its own watcher; the watcher also honours those markers from other apps. | Linux and Windows clipboard code compiles only in CI here. |
+| H5 | The apps hand secrets to hushd (`ClipboardSecret`), which writes them marked for clipboard managers (KDE password hint, Windows exclude-from-history/monitoring/cloud), clears them, and skips them in its own watcher; the watcher also honours those markers from other apps. | Builds and passes its unit tests on Linux and in Windows CI; not yet tried on a live desktop. |
 | M1 | Previews are off by default (`clip_previews`), with a setting in every app and `hush previews on`. A device shows its own text clips' previews locally. | |
 | M2 | Partly: epochs are now `max(prev + 1, now in seconds)`, and a restored device starts at the current time. Two rotations in the same second can still collide. | |
 | L26 | `IpcReq`'s `Debug` prints only the command name. | |
@@ -41,15 +41,15 @@ reproduced by a test; everything else is from reading the code. Nothing was veri
 
 | # | Finding | Status | Where |
 | --- | --- | --- | --- |
-| C1 | The join code could be forged; the grant hands over the identity and vault keys | Confirmed; fix in working tree | Critical |
-| C2 | Rotating the vault key lost every older key after a restart | Confirmed; fix in working tree | Critical |
-| C3 | Removing a device hid every entry that device last wrote | Confirmed; fix in working tree | Critical |
-| H1 | Device removal is not cryptographically real (a removed device keeps the identity key) | Fix in working tree | High |
-| H2 | No lock in the engine: any local process that reaches the socket gets everything | Open, design | High |
-| H3 | The recovery phrase restores the identity key and nothing else | Fix in working tree (engine, CLI); app UI open | High |
+| C1 | The join code could be forged; the grant hands over the identity and vault keys | Confirmed; fixed on `security-fixes` | Critical |
+| C2 | Rotating the vault key lost every older key after a restart | Confirmed; fixed on `security-fixes` | Critical |
+| C3 | Removing a device hid every entry that device last wrote | Confirmed; fixed on `security-fixes` | Critical |
+| H1 | Device removal is not cryptographically real (a removed device keeps the identity key) | Fixed on `security-fixes` | High |
+| H2 | No lock in the engine: any local process that reaches the socket gets everything | Fixed on macOS (`security-fixes`); Linux, Windows, iOS open | High |
+| H3 | The recovery phrase restores the identity key and nothing else | Fixed on `security-fixes` (engine, CLI); app UI open | High |
 | H4 | Releases cannot be verified; the Android release is a debug build | Open | High |
-| H5 | On Linux and Windows the daemon records passwords that Hush itself copies | Fix in working tree (unverified on Linux/Windows) | Second pass |
-| H6 | No authentication inside the macOS, iOS, Linux and Windows apps; partial on Android | Open | Fifth pass |
+| H5 | On Linux and Windows the daemon records passwords that Hush itself copies | Fixed on `security-fixes`; builds and tests pass on Linux and Windows, not yet tried on a live desktop | Second pass |
+| H6 | No authentication inside the macOS, iOS, Linux and Windows apps; partial on Android | macOS covered by the H2 lock; iOS, Linux, Windows open | Fifth pass |
 
 ### Medium
 
