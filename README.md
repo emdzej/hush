@@ -83,3 +83,8 @@ cargo test -p hush-daemon -- --ignored mdns         # needs working multicast
 cargo test -p hush-keystore -- --ignored            # touches the real Keychain (macOS) or Secret Service (Linux)
 cd site && pnpm install && pnpm dev                 # the docs site
 ```
+
+## License
+
+Hush is free software: you can redistribute it and modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
