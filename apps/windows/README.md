@@ -19,10 +19,9 @@ as the app icon and as an accent on join codes and the badge on Devices.
 
 - **Create identity.** Explains the recovery words, then shows the **24 numbered words**. The words appear in a window
   that is excluded from screen capture and recording (`WDA_EXCLUDEFROMCAPTURE`) for as long as they are on screen.
-  They are shown **once**; there is no way back from that screen. **Save to file…** (native save dialog, default name
-  `Hush recovery phrase.txt`) writes a plain text file: a title, one warning line (*Anyone with these words can
-  rebuild your identity. Keep this file offline.*) and the 24 numbered words. **Continue** stays disabled until the
-  user ticks "I wrote all 24 words down, or saved them somewhere safe". The words are not kept by the window afterwards.
+  They are shown **once**; there is no way back from that screen. There is no copy button and no "Save to file":
+  the words go on paper, because a file can be copied or synced unnoticed (L11). **Continue** stays disabled until the
+  user ticks "I wrote all 24 words down". The words are not kept by the window afterwards.
 - **Join my other devices.** Devices found on the network (mDNS, refreshed every 2 s; only devices that already have
   an identity are offered) plus an address field for another network or a VPN. It then shows the **6-digit code** in
   large type with the instruction to approve only if the other device shows exactly that code, and watches for the
@@ -185,9 +184,7 @@ controller methods the buttons call.
   the "I wrote all 24 words down" checkbox and Continue. 24 words appear and are a valid BIP-39 phrase (checksum
   checked), and the daemon has an identity afterwards. The window is excluded from capture
   (`WDA_EXCLUDEFROMCAPTURE`, affinity 17) while the words are on screen and capturable again once they are gone.
-  Continue does nothing before the box is ticked, by real click and by callback. **Save to file** writes
-  `Hush recovery phrase.txt` with the title, the warning line and the same 24 numbered words (read back), and a
-  notice says to keep it offline.
+  Continue does nothing before the box is ticked, by real click and by callback.
 - **Passwords:** an empty form is refused with a reason. Add, CSV import (with the "delete the plain-text file"
   reminder), select, masked password, Reveal/Hide, and Copy, which marks the clipboard with the three exclusion
   formats and clears it after the timeout (3 s in the test, 30 s by default). Edit replaces the login without a

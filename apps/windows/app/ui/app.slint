@@ -190,7 +190,6 @@ export component MainWindow inherits Window {
     callback back();
     callback show-phrase();
     callback finish-create();
-    callback save-phrase();
     in property <[WordData]> words;
     in-out property <bool> wrote-down;
 
@@ -498,24 +497,14 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        HorizontalLayout {
-                            spacing: 12px;
-                            alignment: start;
-                            Button {
-                                text: @tr("Save to file…");
-                                clicked => { root.save-phrase(); }
-                            }
-                            Text {
-                                text: @tr("A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick.");
-                                color: Theme.sub;
-                                font-size: 12px;
-                                wrap: word-wrap;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                            }
+                        Text {
+                            text: @tr("Write them on paper and keep it somewhere safe. Hush does not save them to a file: a file can be copied or synced without you noticing.");
+                            color: Theme.sub;
+                            font-size: 12px;
+                            wrap: word-wrap;
                         }
                         CheckBox {
-                            text: @tr("I wrote all 24 words down, or saved them somewhere safe");
+                            text: @tr("I wrote all 24 words down");
                             checked <=> root.wrote-down;
                             changed absolute-position => {
                                 root.t-wrote-x = self.absolute-position.x + 12px;

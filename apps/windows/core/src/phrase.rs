@@ -84,33 +84,6 @@ pub fn numbered(phrase: &str) -> Vec<(usize, String)> {
     words(phrase).into_iter().enumerate().map(|(i, w)| (i + 1, w)).collect()
 }
 
-/// The default file name offered by "Save to file…".
-pub const FILE_NAME: &str = "Hush recovery phrase.txt";
-
-/// What "Save to file…" writes: a title, one warning line, then the numbered words. Plain text on purpose, so it
-/// can be printed or kept offline; the warning travels with it. Windows line endings, for Notepad.
-pub fn file_text(words: &[String]) -> String {
-    let mut t = String::from(
-        "Hush recovery phrase\r\n\
-         Anyone with these words can rebuild your identity. Keep this file offline.\r\n\r\n",
-    );
-    for (i, w) in words.iter().enumerate() {
-        t += &format!("{:>2}. {w}\r\n", i + 1);
-    }
-    t
-}
-
-/// The words back out of a file written by [`file_text`] (so a saved file can be checked).
-pub fn from_file_text(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|l| {
-            let (n, w) = l.trim().split_once(". ")?;
-            n.trim().parse::<usize>().ok()?;
-            Some(w.trim().to_owned())
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,19 +126,6 @@ mod tests {
         assert!(PhraseState::UnknownWords(vec![3, 9]).message().contains("position 3, 9"));
         // The text of the phrase must never be part of a message (it may end up in a log or a screenshot).
         assert!(!check("abandon abanddon").message().contains("abanddon"));
-    }
-
-    #[test]
-    fn the_saved_file_has_numbered_words_and_a_warning() {
-        let w: Vec<String> = words(VALID);
-        let t = file_text(&w);
-        let mut lines = t.lines();
-        assert_eq!(lines.next(), Some("Hush recovery phrase"), "a title first");
-        assert_eq!(lines.next(), Some("Anyone with these words can rebuild your identity. Keep this file offline."), "then the warning");
-        assert!(t.contains(" 1. abandon\r\n") && t.contains("24. art\r\n"));
-        assert_eq!(FILE_NAME, "Hush recovery phrase.txt");
-        assert_eq!(from_file_text(&t), w, "what was saved can be read back, in order");
-        assert!(check(&from_file_text(&t).join(" ")).is_valid());
     }
 
     #[test]

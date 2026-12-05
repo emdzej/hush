@@ -16,9 +16,9 @@ colours, list and form styles, light and dark); the brand is only the accent col
 ![Recovery phrase screen](screenshots/onboarding-recovery-phrase.png)
 
 - **First run** (shown automatically while this Mac has no identity):
-  - *Create identity*: shows the 24 recovery words in a numbered grid. There is no copy button; **Save to file…** writes
-    "Hush recovery phrase.txt" (a title line, a one-line warning, the numbered words) with owner-only permissions. The
-    words are shown only once. You must tick "I saved or wrote down these 24 words" to continue. While they are on screen
+  - *Create identity*: shows the 24 recovery words in a numbered grid. There is no copy button and no "Save to file": the
+    words go on paper, because a file can be copied or synced unnoticed. The words are shown only once. You must tick
+    "I wrote down these 24 words" to continue. While they are on screen
     the window is excluded from screen capture, and closing the window asks first.
   - *Join a network*: lists your other devices found on the network (and a manual `host:port` field for VPNs), shows the
     6-digit code to compare, and waits for approval. Denied, timed out and failed joins say so and offer a retry.
@@ -120,7 +120,7 @@ Keychain; `Tests/verify-window.sh`, which presses and types into the real contro
 
 - **Create identity, then approve a device from the app: 26 of 26 checks.** Phrase screen with 24 numbered words and no
   copy control, window excluded from capture while it is up and restored after, Continue disabled until the box is
-  ticked, **Save to file…** (title line, warning line, the 24 numbered words equal to the screen, mode 0600), phrase
+  ticked, no Save to file control, phrase
   dropped from memory, identity created in the daemon; a second device's join request appears under Devices, the code in
   the app equals the code on the other device, the sidebar badge shows, Approve lets it in, two devices are listed.
 - **Day to day: 52 of 52 checks.** Add (Generate, 20 characters), masked detail that does not expose the password,

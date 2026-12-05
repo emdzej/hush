@@ -31,19 +31,6 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
     var wroteItDown by remember { mutableStateOf(false) }
     val status = snap.status
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val fileName = stringResource(R.string.ob_file_name)
-    val fileTitle = stringResource(R.string.ob_file_title)
-    val fileNote = stringResource(R.string.ob_file_note)
-    val savedMsg = stringResource(R.string.ob_saved)
-    val saveFailedMsg = stringResource(R.string.ob_save_failed)
-    val saver = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        val p = model.recoveryPhrase.value
-        if (uri != null && p != null) {
-            runCatching { ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(Fmt.recoveryFile(p, fileTitle, fileNote).toByteArray()) } }
-                .onSuccess { model.message.value = savedMsg }
-                .onFailure { model.failure.value = saveFailedMsg }
-        }
-    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val p = phrase
@@ -57,7 +44,7 @@ fun OnboardingScreen(model: AppModel, snap: Snapshot) {
                     Fmt.numberedWords(p).forEach { (n, w) -> Text("$n. $w", fontFamily = FontFamily.Monospace) }
                 }
             }
-            OutlinedButton(onClick = { saver.launch(fileName) }, modifier = Modifier.testTag("savePhrase")) { Text(stringResource(R.string.ob_save_file)) }
+            Text(stringResource(R.string.ob_no_file), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Checkbox(wroteItDown, { wroteItDown = it }); Text(stringResource(R.string.ob_wrote))
             }

@@ -130,15 +130,6 @@ pub fn numbered_words(phrase: &str) -> Vec<(usize, String)> {
     phrase.split_whitespace().enumerate().map(|(i, w)| (i + 1, w.to_string())).collect()
 }
 
-/// The text of the "Save to file" export of the recovery phrase.
-pub fn recovery_file_text(phrase: &str) -> String {
-    let mut s = format!("{}\n{}\n\n", tr("Hush recovery phrase"), tr("Anyone with these words can rebuild your identity. Keep this file offline."));
-    for (n, w) in numbered_words(phrase) {
-        s.push_str(&format!("{n}. {w}\n"));
-    }
-    s
-}
-
 /// A recovery phrase has exactly 24 words (the engine validates the words themselves).
 pub fn phrase_looks_complete(s: &str) -> bool {
     s.split_whitespace().count() == 24
@@ -234,10 +225,9 @@ mod tests {
     }
 
     #[test]
-    fn recovery_file_has_title_warning_and_numbered_words() {
+    fn recovery_words_are_numbered_and_counted() {
         crate::i18n::force(crate::i18n::Lang::En);
-        let t = recovery_file_text("hour fatal");
-        assert_eq!(t, "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. hour\n2. fatal\n");
+        assert_eq!(numbered_words("hour fatal"), vec![(1, "hour".to_string()), (2, "fatal".to_string())]);
         assert!(phrase_looks_complete(&vec!["a"; 24].join(" ")));
         assert!(!phrase_looks_complete("a b c"));
         assert_eq!(digits("109 991"), digits("109991"));

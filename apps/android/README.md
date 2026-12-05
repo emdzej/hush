@@ -35,7 +35,7 @@ Strings: English is the source. `l10n/gen.py` writes `res/values/strings.xml` an
 | Devices and Settings screens, rename of the identity (name from the host arrives, rename works) | Verified | `EndToEndTest` |
 | Dark theme, dynamic colour, adaptive and monochrome icons, watermark | Verified (screenshots) | monochrome (themed) icon on a real launcher: not seen |
 | Polish: switching the app language to `pl` and walking the four tabs | Verified | `PolishTest`, screenshots `30-` to `33-` |
-| Create-identity and recovery-phrase screens, Save to file (SAF) | Create flow compiled; first-run screen seen; phrase screen and SAF picker not driven | the test joins instead of creating |
+| Create-identity and recovery-phrase screens (no Save to file) | Create flow compiled; first-run screen seen; phrase screen not driven | the test joins instead of creating |
 | Restore from the 24 words | Not verified | compiled only |
 | Autofill service: the system calls it for a login form and it answers with an authentication entry | Verified (a request arrived and a response was built) | logcat in run 47413732915 |
 | Autofill picker: opened with the field ids of a real form it lists the synced login and returns RESULT_OK with a Dataset | Verified | `AutofillTest.pickerAnswersAFillRequest`, screenshot `24-picker-list.png` |

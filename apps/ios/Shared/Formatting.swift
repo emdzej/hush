@@ -27,12 +27,6 @@ enum Fmt {
         phrase.split(whereSeparator: { $0.isWhitespace }).enumerated().map { ($0.offset + 1, String($0.element)) }
     }
 
-    /// The text of a saved recovery-phrase file: a title, a warning, then the numbered words.
-    static func recoveryFile(_ phrase: String) -> String {
-        String(localized: "Hush recovery phrase") + "\n" + String(localized: "Anyone with these words can rebuild your identity. Keep this file offline.") + "\n\n"
-            + numberedWords(phrase).map { "\($0.0). \($0.1)\n" }.joined()
-    }
-
     /// A file name from a clip's name as its sender gave it: the last path component only, without separators or
     /// a leading dot, so it cannot point outside the folder it is written to (L29).
     static func safeFileName(_ name: String?, fallback: String) -> String {

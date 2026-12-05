@@ -142,13 +142,8 @@
     <string name="set_pass_note">You will need it to import the backup. It cannot be recovered.</string>
     <string name="ob_phrase">Recovery phrase</string>
     <string name="ob_phrase_note">Write these 24 words down, in order, and keep them somewhere safe. They are the only way back if you lose every device. They are shown once.</string>
-    <string name="ob_save_file">Save to file…</string>
+    <string name="ob_no_file">Write them on paper. Hush does not save them to a file: a file can be copied or synced without you noticing.</string>
     <string name="ob_wrote">I wrote it down</string>
-    <string name="ob_saved">Saved. Keep that file offline.</string>
-    <string name="ob_save_failed">Could not save the file</string>
-    <string name="ob_file_name">Hush recovery phrase.txt</string>
-    <string name="ob_file_title">Hush recovery phrase</string>
-    <string name="ob_file_note">Anyone with these words can rebuild your identity. Keep this file offline.</string>
     <string name="ob_waiting">Waiting for approval</string>
     <string name="ob_join_ask">Does your other device show this code?</string>
     <string name="ob_join_same">Yes, the same code</string>

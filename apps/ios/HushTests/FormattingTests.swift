@@ -32,13 +32,6 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(w.map(\.1), ["hour", "fatal", "emotion"])
     }
 
-    func testRecoveryFileHasWarningThenNumberedWords() {
-        let f = Fmt.recoveryFile("hour fatal emotion")
-        XCTAssertTrue(f.hasPrefix("Hush recovery phrase\n"))
-        XCTAssertTrue(f.contains("Keep this file offline."))
-        XCTAssertTrue(f.hasSuffix("1. hour\n2. fatal\n3. emotion\n"))
-    }
-
     func testJoinCodesCompareIgnoringSpaces() {
         XCTAssertEqual(Fmt.digits("109 991"), "109991")
         XCTAssertEqual(Fmt.digits("109-991 "), "109991")

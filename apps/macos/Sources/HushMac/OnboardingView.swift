@@ -97,27 +97,16 @@ struct PhraseView: View {
 
     private var words: [String] { RecoveryPhrase.words(phrase) }
 
-    private func save() {
-        guard let url = Files.save(suggested: String(localized: "Hush recovery phrase.txt"), message: String(localized: "Save your recovery phrase as a text file")) else { return }
-        do {
-            try Files.writePrivate(Data(RecoveryPhrase.exportText(phrase).utf8), to: url)
-            model.show(String(localized: "Saved \(url.lastPathComponent). Keep it offline."))
-        } catch { model.show(error.localizedDescription, error: true) }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Your recovery phrase").font(.largeTitle.weight(.bold))
-            Text("Write these 24 words on paper and keep them somewhere safe. They are the only way to get your identity back if you lose every device, and nobody else can recover them for you. They are shown only once, so save them to a file or write them down now.")
+            Text("Write these 24 words on paper and keep them somewhere safe. They are the only way to get your identity back if you lose every device, and nobody else can recover them for you. They are shown only once, so write them down now.")
                 .foregroundStyle(.secondary)
             Card { PhraseGrid(words: words).testID("phrase-grid") }
             Label("Never photograph it or store it on a device or in the cloud. Anyone with these words can take your identity.", systemImage: "exclamationmark.triangle.fill")
                 .font(.callout).foregroundStyle(.red)
-            HStack {
-                Button("Save to file…") { save() }.testID("phrase-save")
-                Text("Plain text, readable only by you. Keep it offline.").font(.callout).foregroundStyle(.secondary)
-            }
-            Toggle("I saved or wrote down these 24 words and stored them safely", isOn: $wroteItDown)
+            Text("Hush does not save them to a file: a file can be copied or synced without you noticing.").font(.callout).foregroundStyle(.secondary)
+            Toggle("I wrote down these 24 words and stored them safely", isOn: $wroteItDown)
                 .toggleStyle(.checkbox).testID("phrase-confirm")
             HStack {
                 Spacer()

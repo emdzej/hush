@@ -29,10 +29,10 @@ Hush starts on the welcome screen. Give your identity a name (usually your own: 
 
 <div class="shots">
 <figure><img src="/screens/mac-welcome.png" alt="Welcome to Hush on macOS: name the identity, or join another device" /><figcaption>The welcome screen on a Mac.</figcaption></figure>
-<figure><img src="/screens/mac-phrase.png" alt="The 24 recovery words with a Save to file button" /><figcaption>Your 24 recovery words, shown once.</figcaption></figure>
+<figure><img src="/screens/mac-phrase.png" alt="The 24 recovery words" /><figcaption>Your 24 recovery words, shown once.</figcaption></figure>
 </div>
 
-Hush then shows **24 recovery words, once**. Write them down, or use **Save to file…** and keep that file offline. They are the only way back if you ever lose every device; nobody can recover them for you. Tick the box to continue.
+Hush then shows **24 recovery words, once**. Write them on paper; Hush does not offer to save them to a file, because a file can be copied or synced without you noticing. They are the only way back if you ever lose every device; nobody can recover them for you. Tick the box to continue.
 
 ::: details From the command line
 ```sh

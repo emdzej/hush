@@ -411,17 +411,6 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(PasswordGenerator.generate(length: 2).count, 4, "never shorter than one of each class")
     }
 
-    func testRecoveryPhraseExportText() {
-        let phrase = (1...24).map { "word\($0 % 7 == 0 ? "x" : "y")" }.joined(separator: " ")
-        let t = RecoveryPhrase.exportText(phrase)
-        let lines = t.components(separatedBy: "\n")
-        XCTAssertEqual(lines[0], "Hush recovery phrase", "a title line")
-        XCTAssertEqual(lines[1], "Anyone with these words can rebuild your identity. Keep this file offline.", "one warning line")
-        let numbered = lines.filter { $0.range(of: #"^\s*\d+\. \S+$"#, options: .regularExpression) != nil }
-        XCTAssertEqual(numbered.count, 24, "the 24 numbered words")
-        XCTAssertTrue(numbered[0].hasSuffix("wordy") && numbered[6].hasSuffix("wordx"))
-        XCTAssertTrue(numbered[0].hasPrefix(" 1. ") && numbered[23].hasPrefix("24. "), "numbers are aligned")
-    }
 }
 
 final class LocalAddressTests: XCTestCase {

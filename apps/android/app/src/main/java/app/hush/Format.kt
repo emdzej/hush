@@ -32,12 +32,6 @@ object Fmt {
     /** "123456" as "123 456" (six digits split in two, eight as 4 4), as the other apps show it. */
     fun groupCode(c: String): String = if (c.length in 6..8) c.substring(0, c.length / 2) + " " + c.substring(c.length / 2) else c
 
-    /** The text of the "Save to file" recovery phrase export. */
-    fun recoveryFile(phrase: String, title: String = "Hush recovery phrase",
-                     note: String = "Anyone with these words can rebuild your identity. Keep this file offline."): String =
-        "$title\n$note\n\n" +
-            numberedWords(phrase).joinToString("\n") { "${it.first}. ${it.second}" } + "\n"
-
     fun digits(s: String): String = s.filter { it.isDigit() }
 
     /** The row's title: file name, else the preview, else the kind and size (`text`, `image`, `file` are "%1$s" formats). */
