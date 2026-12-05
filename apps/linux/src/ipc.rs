@@ -86,11 +86,27 @@ pub struct NewEntry {
     pub notes: String,
     /// One-time-code setup as typed (otpauth:// link or bare key); hushd normalises it. Empty for none.
     pub otp: String,
+    /// Set for a Wi-Fi network: (name, "wpa" | "wep" | "none", hidden). The password is then the network's.
+    pub wifi: Option<Wifi>,
+}
+
+/// A Wi-Fi network as the vault stores it.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct Wifi {
+    pub ssid: String,
+    #[serde(default)]
+    pub security: String,
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl NewEntry {
     fn json(&self) -> Value {
-        json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes, "otp": self.otp})
+        let mut v = json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes, "otp": self.otp});
+        if let Some(w) = &self.wifi {
+            v["wifi"] = json!({"ssid": w.ssid, "security": w.security, "hidden": w.hidden});
+        }
+        v
     }
 }
 
@@ -120,6 +136,9 @@ pub struct EntrySummary {
     pub username: String,
     #[serde(default)]
     pub has_otp: bool,
+    /// A Wi-Fi network, not a login.
+    #[serde(default)]
+    pub wifi: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -134,6 +153,26 @@ pub struct Entry {
     /// The stored otpauth:// URI, empty for none.
     #[serde(default)]
     pub otp: String,
+    #[serde(default)]
+    pub wifi: Option<Wifi>,
+}
+
+/// A Wi-Fi entry ready to join or share: `qr_modules` is `qr_size` rows of `qr_size` modules, true = dark.
+#[derive(Clone, PartialEq)]
+pub struct WifiShare {
+    pub ssid: String,
+    pub security: String,
+    pub hidden: bool,
+    pub password: String,
+    pub qr: String,
+    pub qr_size: usize,
+    pub qr_modules: Vec<bool>,
+}
+
+impl std::fmt::Debug for WifiShare {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WifiShare").field("ssid", &self.ssid).field("security", &self.security).finish_non_exhaustive()
+    }
 }
 
 /// The current one-time code of a login.
@@ -277,6 +316,19 @@ impl Client {
     /// The password is requested only when the user chooses an entry, never to build the list.
     pub fn vault_code(&self, id: &str) -> Result<OtpCode, String> {
         self.typed(json!({"cmd": "vault_code", "query": id}))
+    }
+    pub fn vault_wifi(&self, id: &str) -> Result<WifiShare, String> {
+        let v = self.call(json!({"cmd": "vault_wifi", "query": id}))?;
+        let t = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+        Ok(WifiShare {
+            ssid: t("ssid"),
+            security: t("security"),
+            hidden: v["hidden"].as_bool().unwrap_or(false),
+            password: t("password"),
+            qr: t("qr"),
+            qr_size: v["qr_size"].as_u64().unwrap_or(0) as usize,
+            qr_modules: v["qr_modules"].as_str().unwrap_or_default().bytes().map(|b| b == b'1').collect(),
+        })
     }
     pub fn vault_get(&self, id: &str) -> Result<Entry, String> {
         self.typed(json!({"cmd": "vault_get", "query": id}))
