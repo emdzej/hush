@@ -160,6 +160,9 @@ pub struct EntrySummary {
     /// The login has a one-time-code setup.
     #[serde(default)]
     pub has_otp: bool,
+    /// A Wi-Fi network rather than a login.
+    #[serde(default)]
+    pub wifi: bool,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -708,7 +711,7 @@ impl Daemon {
             .filter(|(id, _)| !is_keyrot(id))
             .filter_map(|(id, blob)| {
                 let e = self.open(id, blob)?;
-                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty() })
+                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some() })
             })
             .collect();
         out.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));

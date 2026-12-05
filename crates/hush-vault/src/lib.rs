@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 pub mod totp;
+pub mod wifi;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -39,6 +40,10 @@ pub struct Entry {
     /// this field existed decode with it empty.
     #[serde(default)]
     pub otp: String,
+    /// Set for a Wi-Fi network: its name and security; `password` is the network's password. Older apps see a
+    /// Wi-Fi entry as a login with a title and a password.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wifi: Option<wifi::Wifi>,
 }
 
 impl std::fmt::Debug for Entry {
@@ -91,7 +96,7 @@ pub fn import_csv(data: &[u8]) -> Result<Vec<Entry>> {
     for rec in rdr.records() {
         let rec = rec.map_err(|e| Error::Csv(e.to_string()))?;
         let get = |i: Option<usize>| i.and_then(|i| rec.get(i)).unwrap_or("").to_owned();
-        let mut e = Entry { title: get(title), url: get(url), username: get(user), password: get(pass), notes: get(notes), otp: String::new() };
+        let mut e = Entry { title: get(title), url: get(url), username: get(user), password: get(pass), notes: get(notes), otp: String::new(), wifi: None };
         // A setup Hush cannot read is kept in the notes rather than lost.
         let raw = get(otp);
         match totp::normalise(&raw, &e.title, &e.username) {
@@ -149,7 +154,7 @@ mod tests {
     use super::*;
 
     fn e(t: &str, p: &str) -> Entry {
-        Entry { title: t.into(), url: "https://x.test".into(), username: "me".into(), password: p.into(), notes: "n".into(), otp: String::new() }
+        Entry { title: t.into(), url: "https://x.test".into(), username: "me".into(), password: p.into(), notes: "n".into(), otp: String::new(), wifi: None }
     }
 
     #[test]
