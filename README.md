@@ -20,7 +20,7 @@ Native apps for macOS, Windows, Linux, iOS/iPadOS and Android, on one Rust engin
 
 CI covers the engine on Linux, macOS and Windows, and drives the Linux (X11), Windows and Android (emulator) apps end to end. Not verified anywhere: Bluetooth between real radios, real Wi-Fi joins, saving from a real browser, Wayland portals.
 
-Not done yet (see [BRIEF.md](BRIEF.md)): a browser extension (saving passwords on desktops), Bluetooth between two phones or two computers, peer-address gossip, published release builds (the release workflow signs the Android app and attests every file, but needs the release key; macOS notarisation needs a Developer ID), and the post-quantum decision. The security review and what is left of it are in [SECURITY-REVIEW.md](SECURITY-REVIEW.md).
+Not done yet (see [BRIEF.md](BRIEF.md)): a browser extension (saving passwords on desktops), Bluetooth between two phones or two computers, peer-address gossip, published release builds (the release workflow signs the Android app and attests every file, but needs the release key; the macOS app is Developer ID signed and notarised by `scripts/release-mac.sh`), and the post-quantum decision. The security review and what is left of it are in [SECURITY-REVIEW.md](SECURITY-REVIEW.md).
 
 ## Try it
 

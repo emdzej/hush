@@ -83,8 +83,10 @@ open build/Hush.app
 
 `HUSH_BIN_DIR=/path ./build-app.sh` takes `hushd` and `hush` from another directory; `OUT=dist` changes the output.
 Xcode must be signed in to that team's account. `UNSIGNED=1` makes an ad-hoc signed bundle instead (the
-extensions need the team signature and App Group to load). Distributing it needs a Developer ID signature and
-notarisation.
+extensions need the team signature and App Group to load). `DEVELOPER_ID=1` makes the distribution build: Xcode
+archives and exports it signed with the team's Developer ID, then it is notarised and stapled with the notarytool
+keychain profile `hush` (`NOTARY_PROFILE` to change it; create one with `xcrun notarytool store-credentials`).
+`scripts/release-mac.sh` uses this.
 
 Accessibility is granted to a specific app identity, so re-signing or moving the bundle may require granting it again.
 

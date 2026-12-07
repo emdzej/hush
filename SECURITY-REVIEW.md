@@ -7,7 +7,7 @@ everything else is from reading the code. Nothing was run on a real Windows, Lin
 
 ## Fix status
 
-Every finding below has been worked on, on the branch `security-fixes` (not merged into `main`). The index gives
+Every finding below has been worked on, and the fixes are merged into `main` (pull request #3). The index gives
 each one's status and the commit message names the findings it fixes. What is left needs the owner or a real device;
 it is listed under "Left open" at the end of this section. Regression tests are in `crates/hush-daemon/tests/e2e.rs`,
 `crates/hush-core/src/oplog.rs` and the apps' own suites.
@@ -37,8 +37,10 @@ The medium and low findings were fixed after these, one commit per group; see th
 Left open:
 
 - **H4, owner:** the Android release needs the release key in the repository secrets (`ANDROID_KEYSTORE_B64`,
-  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); without it no APK is released. macOS
-  Developer ID signing and notarisation need the team's certificate, which is not in CI.
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); without it no APK is released. The
+  macOS app is now Developer ID signed, notarised and stapled on the owner's Mac (`scripts/release-mac.sh`, which
+  runs `DEVELOPER_ID=1 apps/macos/build-app.sh`); notarisation in CI would need the certificate and an App Store
+  Connect API key in the repository secrets.
 - **L36, owner:** the declaration now says the app uses encryption (`ITSAppUsesNonExemptEncryption = true`); App
   Store Connect asks the export-compliance questions at upload, answered as qualifying for an exemption (standard
   algorithms). Whether a yearly self-classification report or a French declaration is needed is for the owner to check.
@@ -57,15 +59,15 @@ reproduced by a test; everything else is from reading the code. Nothing was veri
 
 | # | Finding | Status | Where |
 | --- | --- | --- | --- |
-| C1 | The join code could be forged; the grant hands over the identity and vault keys | Confirmed; fixed on `security-fixes` | Critical |
-| C2 | Rotating the vault key lost every older key after a restart | Confirmed; fixed on `security-fixes` | Critical |
-| C3 | Removing a device hid every entry that device last wrote | Confirmed; fixed on `security-fixes` | Critical |
-| H1 | Device removal is not cryptographically real (a removed device keeps the identity key) | Fixed on `security-fixes` | High |
-| H2 | No lock in the engine: any local process that reaches the socket gets everything | Fixed on `security-fixes` on every platform; the prompts were not tried on real devices | High |
-| H3 | The recovery phrase restores the identity key and nothing else | Fixed on `security-fixes` (engine, CLI, every app) | High |
-| H4 | Releases cannot be verified; the Android release is a debug build | Fixed on `security-fixes` (pinned inputs, provenance, signed release build); the Android key and Developer ID need the owner | High |
-| H5 | On Linux and Windows the daemon records passwords that Hush itself copies | Fixed on `security-fixes`; builds and tests pass on Linux and Windows, not yet tried on a live desktop | Second pass |
-| H6 | No authentication inside the macOS, iOS, Linux and Windows apps; partial on Android | Fixed on `security-fixes` with the H2 lock and the phone gates | Fifth pass |
+| C1 | The join code could be forged; the grant hands over the identity and vault keys | Confirmed; fixed | Critical |
+| C2 | Rotating the vault key lost every older key after a restart | Confirmed; fixed | Critical |
+| C3 | Removing a device hid every entry that device last wrote | Confirmed; fixed | Critical |
+| H1 | Device removal is not cryptographically real (a removed device keeps the identity key) | Fixed | High |
+| H2 | No lock in the engine: any local process that reaches the socket gets everything | Fixed on every platform; the prompts were not tried on real devices | High |
+| H3 | The recovery phrase restores the identity key and nothing else | Fixed (engine, CLI, every app) | High |
+| H4 | Releases cannot be verified; the Android release is a debug build | Fixed (pinned inputs, provenance, signed release build); the Android key needs the owner; the macOS app is notarised | High |
+| H5 | On Linux and Windows the daemon records passwords that Hush itself copies | Fixed; builds and tests pass on Linux and Windows, not yet tried on a live desktop | Second pass |
+| H6 | No authentication inside the macOS, iOS, Linux and Windows apps; partial on Android | Fixed with the H2 lock and the phone gates | Fifth pass |
 
 ### Medium
 
@@ -735,5 +737,4 @@ What this review does not provide, or provides only in part:
 1. Run the device checks listed above on one machine per platform, including the unlock prompts (Touch ID,
    Face ID, Windows Hello, polkit), and the Android release on a real phone.
 2. Pair two devices on the new versions and settle a mutual removal with the words.
-3. The owner's items under "Left open": the Android release key, Developer ID notarisation, and the L36 paperwork.
-4. Merge `security-fixes` into `main` once the owner has reviewed it.
+3. The owner's items under "Left open": the Android release key and the L36 paperwork.

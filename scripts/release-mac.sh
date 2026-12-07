@@ -1,19 +1,20 @@
 #!/bin/bash
-# Build the team-signed macOS app on this Mac and attach it to a GitHub release (made by the release workflow).
-# CI has no signing identity yet, so this is how the signed build, with its AutoFill and Share extensions, ships.
+# Build the Developer ID signed, notarised macOS app on this Mac and attach it to a GitHub release (made by the
+# release workflow). CI has no signing identity, so this is how the signed build, with its AutoFill and Share
+# extensions, ships.
 #
 #   scripts/release-mac.sh v0.1.0
 #
-# Needs Xcode signed in to the team in apps/macos/project.yml, and gh logged in. The app is signed with an Apple
-# Development certificate: it runs on Macs registered to the team. Developer ID signing and notarisation, for
-# everyone else, are still to do.
+# Needs the team's Developer ID Application certificate in the keychain, Xcode signed in to the team in
+# apps/macos/project.yml, a notarytool keychain profile "hush" (xcrun notarytool store-credentials hush ...), and
+# gh logged in. Gatekeeper opens the downloaded app on any Mac.
 set -euo pipefail
 TAG="${1:?usage: release-mac.sh <tag, e.g. v0.1.0>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 gh release view "$TAG" >/dev/null || { echo "no release $TAG yet: push the tag and let the release workflow make it" >&2; exit 1; }
 
-apps/macos/build-app.sh
+DEVELOPER_ID=1 apps/macos/build-app.sh
 OUT="$(mktemp -d)"
 mkdir -p "$OUT/hush-macos"
 ditto apps/macos/build/Hush.app "$OUT/hush-macos/Hush.app"

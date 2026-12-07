@@ -4,6 +4,8 @@
 #
 #   ./build-app.sh                       build/Hush.app, signed (Xcode must be signed in to the team's account)
 #   UNSIGNED=1 ./build-app.sh            ad-hoc signed, no team needed; the extensions will not load
+#   DEVELOPER_ID=1 ./build-app.sh        signed with the team's Developer ID for distribution, then notarised and
+#                                        stapled (notarytool keychain profile NOTARY_PROFILE, default "hush")
 #   HUSH_BIN_DIR=/path ./build-app.sh    take hushd and hush from another directory
 #   OUT=dist ./build-app.sh              write dist/Hush.app
 #
@@ -25,12 +27,32 @@ SIGN=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration)
 # Unsigned (CI): Xcode does not sign; the bundle is signed ad hoc afterwards, without the App Group and AutoFill
 # entitlements (they need the team), so the extensions are there but macOS will not load them.
 [ -n "${UNSIGNED:-}" ] && SIGN=(CODE_SIGNING_ALLOWED=NO)
-xcodebuild -project HushMacApp.xcodeproj -scheme Hush -configuration Release -derivedDataPath "$DD" \
-  "${SIGN[@]}" build -quiet
-
 rm -rf "$OUT/Hush.app"
 mkdir -p "$OUT"
-ditto "$DD/Build/Products/Release/Hush.app" "$OUT/Hush.app"
+if [ -n "${DEVELOPER_ID:-}" ]; then
+  # Archive, then export for Developer ID: Xcode re-signs the app and both extensions with the Developer ID
+  # certificate and fetches Developer ID provisioning profiles for the AutoFill and App Group entitlements.
+  ARCHIVE="$DD/Hush.xcarchive"; EXPORT="$DD/export"
+  rm -rf "$ARCHIVE" "$EXPORT"
+  xcodebuild -project HushMacApp.xcodeproj -scheme Hush -configuration Release -derivedDataPath "$DD" \
+    "${SIGN[@]}" archive -archivePath "$ARCHIVE" -quiet
+  cat > "$DD/ExportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>developer-id</string>
+  <key>signingStyle</key><string>automatic</string>
+  <key>teamID</key><string>A2WT9CD8P3</string>
+</dict></plist>
+PLIST
+  xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
+    -exportOptionsPlist "$DD/ExportOptions.plist" "${SIGN[@]}" -quiet
+  ditto "$EXPORT/Hush.app" "$OUT/Hush.app"
+else
+  xcodebuild -project HushMacApp.xcodeproj -scheme Hush -configuration Release -derivedDataPath "$DD" \
+    "${SIGN[@]}" build -quiet
+  ditto "$DD/Build/Products/Release/Hush.app" "$OUT/Hush.app"
+fi
 if [ -n "${UNSIGNED:-}" ]; then
   for x in "$OUT/Hush.app/Contents/PlugIns/"*.appex "$OUT/Hush.app/Contents/MacOS/hushd" "$OUT/Hush.app/Contents/MacOS/hush"; do
     [ -e "$x" ] && codesign --force --options runtime --sign - "$x"
@@ -38,4 +60,13 @@ if [ -n "${UNSIGNED:-}" ]; then
   codesign --force --options runtime --sign - "$OUT/Hush.app"
 fi
 codesign --verify --deep --strict "$OUT/Hush.app"
+if [ -n "${DEVELOPER_ID:-}" ]; then
+  # Notarise and staple, so Gatekeeper opens a downloaded copy without a prompt, offline too.
+  ZIP="$DD/Hush-notarize.zip"
+  ditto -c -k --keepParent "$OUT/Hush.app" "$ZIP"
+  xcrun notarytool submit "$ZIP" --keychain-profile "${NOTARY_PROFILE:-hush}" --wait | tee "$DD/notary.txt"
+  grep -q "status: Accepted" "$DD/notary.txt" || { echo "notarisation was not accepted (xcrun notarytool log <id>)" >&2; exit 1; }
+  xcrun stapler staple "$OUT/Hush.app"
+  spctl --assess --type execute -vv "$OUT/Hush.app"
+fi
 echo "built $OUT/Hush.app"

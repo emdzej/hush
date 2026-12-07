@@ -12,8 +12,8 @@ name: release
 # Without them no APK is attached: a debug build is never released.
 #
 # macOS: the package from CI is ad-hoc signed (it runs after right-click > Open, without the AutoFill and Share
-# extensions); scripts/release-mac.sh builds the team-signed app on a Mac and uploads it to the same draft release.
-# Developer ID signing and notarisation need the team's certificate, which is not in CI. Publish the draft when it
+# extensions); scripts/release-mac.sh builds the Developer ID signed, notarised app on a Mac and uploads it to the
+# same draft release. The certificate and notary credentials are not in CI. Publish the draft when it
 # has everything.
 on:
   push:

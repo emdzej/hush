@@ -88,7 +88,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - The unlock prompts (Touch ID, Face ID, Windows Hello, polkit) have been tried in CI and the Simulator only, not on real devices. On Linux the lock needs the polkit policy (`install.sh --lock`); without it hushd warns and runs unlocked.
 
 ## Next
-- **Security review follow-ups** (`SECURITY-REVIEW.md`, "Left open"): the Android release key in the repository secrets, Developer ID notarisation, the iOS export-compliance answer, and the device checks.
+- **Security review follow-ups** (`SECURITY-REVIEW.md`, "Left open"): the Android release key in the repository secrets, the iOS export-compliance answer, and the device checks.
 - **Try on devices:** the iOS Share extension, the Credential Exchange import (iOS/macOS 26), and the macOS AutoFill provider and Share extension. All are built, signed and installed; none has been exercised by hand yet.
 - **More languages** (every app is in English and Polish; translations in `apps/l10n`, `apps/windows/i18n` and the Android `values-pl`).
 
