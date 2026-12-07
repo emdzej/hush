@@ -11,7 +11,7 @@ use hush_core::oplog::{EntryId, LwwMap};
 use hush_daemon::{Config, Daemon};
 use hush_keystore::KeyStore;
 use hush_store::Store;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -51,10 +51,19 @@ pub struct StatusInfo {
     pub devices: u32,
     pub connected: u32,
     pub joining_code: Option<String>,
+    /// While joining: approved on the other device; the code must be confirmed here (`join_confirm`).
+    pub join_granted: bool,
+    pub join_confirmed: bool,
     pub pending_joins: u32,
     pub revoked: bool,
     pub key_epoch: Option<u32>,
     pub paused: bool,
+    /// Text clips are announced with a preview of their first characters (off by default).
+    pub previews: bool,
+    /// Two of this identity's devices removed each other; the recovery phrase settles it.
+    pub removal_conflict: bool,
+    /// When the last backup was written (ms since 1970).
+    pub last_backup_ms: Option<u64>,
 }
 
 #[derive(uniffi::Record)]
@@ -96,6 +105,8 @@ pub struct ClipInfo {
     pub cached: bool,
     pub pinned: bool,
     pub online: bool,
+    /// Sent as a secret: the apps label it "Secret" rather than show its text, keyboards included (L28).
+    pub secret: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -126,11 +137,18 @@ pub struct WifiScan {
 }
 
 /// A QR code: `size` rows of `size` modules, row by row, true = dark; no quiet zone.
-#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+#[derive(uniffi::Record, Clone, PartialEq)]
 pub struct QrCode {
     pub text: String,
     pub size: u32,
     pub modules: Vec<bool>,
+}
+
+/// The text of a Wi-Fi code holds the password, so it is not printed.
+impl std::fmt::Debug for QrCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QrCode").field("size", &self.size).finish_non_exhaustive()
+    }
 }
 
 fn wifi_info(w: &hush_vault::wifi::Wifi) -> WifiInfo {
@@ -142,7 +160,25 @@ fn wifi_from_info(w: &WifiInfo) -> Res<hush_vault::wifi::Wifi> {
     Ok(hush_vault::wifi::Wifi { ssid: w.ssid.trim().to_owned(), security, hidden: w.hidden })
 }
 
-/// The join QR code for a network: phones' cameras offer to join it.
+/// Whether a login saved for `entry_url` belongs to the site `service` asks for: the same registrable domain by
+/// the Public Suffix List (so `alice.github.io` never fills on `mallory.github.io`), or the same address.
+#[uniffi::export]
+pub fn site_matches(entry_url: String, service: String) -> bool {
+    hush_vault::site::same_site(&entry_url, &service)
+}
+
+/// The host of a URL or domain as a browser reads it (no `www.`, user info or port).
+#[uniffi::export]
+pub fn site_host(url: String) -> String {
+    hush_vault::site::host(&url)
+}
+
+/// A file name for a backup written now: `Hush backup 2026-12-05 1430.hushbackup` (UTC).
+#[uniffi::export]
+pub fn backup_file_name() -> String {
+    hush_daemon::backup::file_name(hush_daemon::daemon::now_ms())
+}
+
 #[uniffi::export]
 pub fn wifi_qr(wifi: WifiInfo, password: String) -> Res<QrCode> {
     let text = hush_vault::wifi::qr_payload(&wifi_from_info(&wifi)?, &password);
@@ -251,6 +287,27 @@ fn keystore(data_dir: &std::path::Path, keychain_group: Option<String>, use_file
     Ok(Arc::new(hush_keystore::FileKeyStore::new(data_dir.join("keys")).map_err(fail)?))
 }
 
+/// iOS: copy the database key, and nothing else, from the app's Keychain group into `to_group`, the one the clips
+/// keyboard is given (L33). The keyboard then opens a [`HushReader`] on `to_group`: it can read clips, but never
+/// sees the identity seed or the vault keys. Call after the engine has started; it does nothing elsewhere.
+#[uniffi::export]
+pub fn publish_clip_key(from_group: String, to_group: String) -> Res<()> {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    {
+        use hush_keystore::macos::KeychainStore;
+        let name = format!("{PROFILE}/db-key");
+        let from = KeychainStore::with_access_group(SERVICE, from_group);
+        let key = from.get(&name).map_err(fail)?.ok_or_else(|| fail("Hush has not been set up yet"))?;
+        let to = KeychainStore::with_access_group(SERVICE, to_group);
+        if to.get(&name).map_err(fail)?.as_deref().map(|v| v[..] != key[..]).unwrap_or(true) {
+            to.put(&name, &key).map_err(fail)?;
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    let _ = (from_group, to_group);
+    Ok(())
+}
+
 /// Implemented by the Android app over the Android Keystore: encrypts a small secret under a
 /// non-exportable key that never leaves the Keystore. `name` must be bound as associated data.
 #[uniffi::export(with_foreign)]
@@ -310,6 +367,7 @@ fn clip_info(c: hush_daemon::daemon::ClipSummary) -> ClipInfo {
         cached: c.cached,
         pinned: c.pinned,
         online: c.online,
+        secret: c.secret,
     }
 }
 
@@ -363,6 +421,9 @@ impl Hush {
         cfg.listen = SocketAddr::from(([0, 0, 0, 0], listen_port));
         cfg.mdns = discovery;
         cfg.clipboard = false; // the app reads and writes the pasteboard itself, on user action
+        // Daily backups that only the recovery phrase opens, kept in the app's own data folder (which the phone's
+        // own backup covers), as on the desktops (H3). The app can also save one elsewhere (`backup_data`).
+        cfg.backup_dir = Some(dir.join("backups"));
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(fail)?;
         let d = rt.block_on(Daemon::start(cfg))?;
         Ok(Arc::new(Self { rt, d }))
@@ -387,11 +448,22 @@ impl Hush {
             devices: s.devices as u32,
             connected: s.connected as u32,
             joining_code: s.joining_code,
+            join_granted: s.join_granted,
+            join_confirmed: s.join_confirmed,
             pending_joins: s.pending_joins as u32,
             revoked: s.revoked,
             key_epoch: s.key_epoch,
             paused: self.d.paused(),
+            previews: self.d.previews(),
+            removal_conflict: s.removal_conflict,
+            last_backup_ms: s.last_backup_ms,
         }
+    }
+
+    /// On the joining device: whether the approving device shows the same code. The join finishes only after
+    /// true; false stops it.
+    pub fn join_confirm(&self, same_code: bool) -> Res<()> {
+        Ok(self.d.join_confirm(same_code)?)
     }
 
     /// Create a new identity. Returns the 24-word recovery phrase; show it once.
@@ -418,12 +490,11 @@ impl Hush {
     }
 
     pub fn discovered(&self) -> Vec<DiscoveredInfo> {
-        let ours = self.d.status().net_id;
         self.d
             .discovered()
             .into_iter()
             .map(|x| DiscoveredInfo {
-                ours: ours.as_deref() == Some(x.net.as_str()),
+                ours: x.ours,
                 name: x.name,
                 identity_name: x.identity_name,
                 key: x.key,
@@ -442,7 +513,8 @@ impl Hush {
             return;
         }
         let addrs = parse_discovered_addrs(&addrs);
-        self.d.note_discovered(hush_daemon::daemon::Discovered { name, identity_name, key, net, addrs });
+        let _rt = self.rt.enter(); // one of ours is dialled at once, from a task
+        self.d.note_discovered(hush_daemon::daemon::Discovered { name, identity_name, key, net, addrs, ours: false });
     }
 
     /// A device reported by `note_discovered` stopped advertising.
@@ -451,18 +523,12 @@ impl Hush {
     }
 
     /// What to advertise for this device when the platform does the advertising (iOS Bonjour).
-    /// Matches the engine's own mDNS record: instance name, port and TXT `key`, `net`, `name`, `idn`.
+    /// Matches the engine's own mDNS record: instance name, port and TXT `key` (a random id), `net` (a rotating
+    /// token), `name`, `idn` (both empty unless a device that may join is nearby). Changes every 15 minutes.
     pub fn advertisement(&self) -> Option<Advertisement> {
         let port = self.d.local_addr().ok()?.port();
-        let s = self.d.status();
-        Some(Advertisement {
-            instance: s.device_key[..16].to_owned(),
-            port,
-            key: s.device_key,
-            net: s.net_id.unwrap_or_default(),
-            name: s.device_name,
-            identity_name: s.identity_name.unwrap_or_default(),
-        })
+        let ad = self.d.advertisement();
+        Some(Advertisement { instance: ad.id[..16].to_owned(), port, key: ad.id, net: ad.net, name: ad.name, identity_name: ad.identity_name })
     }
 
     /// Ask the device at any of `addrs` ("ip:port") to let this one join. Returns the code to compare.
@@ -512,6 +578,11 @@ impl Hush {
         Ok(self.rt.block_on(self.d.remove_device(&unhex32(&key)?))?)
     }
 
+    /// Remove a device with a removal the recovery phrase signs: settles two devices that removed each other (H1).
+    pub fn remove_device_with_phrase(&self, key: String, phrase: String) -> Res<()> {
+        Ok(self.rt.block_on(self.d.remove_device_with_phrase(&phrase, &unhex32(&key)?))?)
+    }
+
     pub fn clip_list(&self, limit: u32) -> Res<Vec<ClipInfo>> {
         Ok(self.d.clip_list(limit as usize)?.into_iter().map(clip_info).collect())
     }
@@ -532,6 +603,23 @@ impl Hush {
 
     pub fn set_paused(&self, paused: bool) {
         self.d.set_paused(paused);
+    }
+
+    /// A backup of every password that only the recovery phrase opens, for the app to save (share sheet,
+    /// Files, a folder the user picks). Name it with `backup_file_name`.
+    pub fn backup_data(&self) -> Res<Vec<u8>> {
+        Ok(self.d.backup_bytes()?)
+    }
+
+    /// Bring back the passwords in a backup with the recovery phrase. On a device not set up yet this also
+    /// restores the identity. Returns how many entries came back (those not already here).
+    pub fn restore_backup(&self, phrase: String, data: Vec<u8>) -> Res<u32> {
+        Ok(self.d.restore_backup(&phrase, &data)? as u32)
+    }
+
+    /// Announce text clips with a preview of their first characters (off by default).
+    pub fn set_previews(&self, on: bool) -> Res<()> {
+        Ok(self.d.set_previews(on)?)
     }
 
     pub fn vault_list(&self) -> Res<Vec<EntrySummary>> {
@@ -703,18 +791,14 @@ impl HushReader {
         let store = self.store.lock().unwrap();
         let idp = store.meta_get("identity-pub").map_err(fail)?.ok_or_else(|| fail("no identity yet"))?;
         let idp: [u8; 32] = idp.try_into().map_err(|_| fail("bad identity"))?;
-        let revoked: HashSet<[u8; 32]> = store.revocations().map_err(fail)?.into_iter().map(|r| r.device).collect();
-        let mut trusted = HashSet::new();
-        let mut names = Vec::new();
-        for c in store.certs().map_err(fail)? {
-            if c.verify(&idp).is_ok() && !revoked.contains(&c.device) {
-                trusted.insert(c.device);
-                names.push((hex::encode(c.device), c.name));
-            }
-        }
+        // Same rules as the engine (hush_core::membership): who is a member, and which of a removed device's
+        // entries stay valid.
+        let m = hush_core::membership::Membership::evaluate(&idp, &store.certs().map_err(fail)?, &store.revocations().map_err(fail)?);
+        let names: Vec<(String, String)> =
+            m.members().iter().filter_map(|d| m.current(d).map(|c| (hex::encode(d), c.name.clone()))).collect();
         let mut lww = LwwMap::new();
         for op in store.load_ops().map_err(fail)? {
-            let _ = lww.apply(&op, &trusted);
+            let _ = lww.apply_if(&op, |o, h| m.accepts_op(&o.device, h, o.hlc.wall_ms));
         }
         let mut keys = BTreeMap::new();
         if let Some(v) = self.ks.get(&format!("{PROFILE}/vault-keys")).map_err(fail)? {
@@ -781,6 +865,7 @@ impl HushReader {
                     cached: r.cached,
                     pinned: r.pinned,
                     online: false,
+                    secret: r.meta.secret,
                 }
             })
             .collect())
@@ -870,6 +955,9 @@ mod tests {
         let pending = wait("pending", || a.pending().into_iter().next());
         assert_eq!(pending.code, code, "both sides must show the same code");
         a.approve(code).unwrap();
+        wait("approved", || b.status().join_granted.then_some(()));
+        assert!(!b.status().initialized, "not before the code is confirmed here");
+        b.join_confirm(true).unwrap();
         wait("joined", || b.status().initialized.then_some(()));
         let b_port: u16 = b.status().listen.rsplit(':').next().unwrap().parse().unwrap();
         a.add_peer(format!("127.0.0.1:{b_port}")).unwrap();
@@ -926,12 +1014,22 @@ mod tests {
         let b = start(db.path(), "phone");
         a.init().unwrap();
 
+        // Nothing fixed is advertised: a random id, a token instead of the network id, and no names while nobody
+        // nearby could join.
+        let quiet = a.advertisement().unwrap();
+        assert_eq!(quiet.key.len(), 64);
+        assert_ne!(quiet.key, a.status().device_key);
+        assert_eq!(quiet.instance, quiet.key[..16]);
+        assert!(!quiet.net.is_empty() && Some(quiet.net.clone()) != a.status().net_id);
+        assert_eq!((quiet.name.as_str(), quiet.identity_name.as_str()), ("", ""));
+        let bad = b.advertisement().unwrap();
+        assert_eq!(bad.net, "", "no identity yet, no net");
+        assert_eq!(bad.name, "phone", "a device with no identity shows its name");
+
+        // A sees a device with no identity nearby, so it shows its names for a while.
+        a.note_discovered(bad.name.clone(), bad.key.clone(), bad.net.clone(), String::new(), vec![]);
         let ad = a.advertisement().unwrap();
-        assert_eq!(ad.key, a.status().device_key);
-        assert_eq!(ad.instance, ad.key[..16]);
-        assert_eq!(Some(ad.net.clone()), a.status().net_id);
         assert_eq!(ad.name, "laptop");
-        assert_eq!(b.advertisement().unwrap().net, "", "no identity yet, no net");
 
         // B (not yet joined) lists A, and can join it with the addresses it was given.
         let addr = format!("127.0.0.1:{}", ad.port);
@@ -939,6 +1037,9 @@ mod tests {
         let seen = b.discovered();
         assert_eq!(seen.len(), 1);
         assert_eq!((seen[0].name.as_str(), seen[0].addrs.clone(), seen[0].ours), ("laptop", vec![addr.clone()], false));
+        // A record without a name is not offered for joining.
+        b.note_discovered(String::new(), "11".repeat(32), quiet.net.clone(), String::new(), vec![addr.clone()]);
+        assert_eq!(b.discovered().len(), 1);
 
         // Our own advertisement and malformed keys are ignored.
         let me = b.advertisement().unwrap();
@@ -949,13 +1050,15 @@ mod tests {
         let code = b.join_start(seen[0].addrs.clone()).unwrap();
         wait("pending", || a.pending().into_iter().next());
         a.approve(code).unwrap();
+        wait("approved", || b.status().join_granted.then_some(()));
+        assert!(!b.status().initialized, "not before the code is confirmed here");
+        b.join_confirm(true).unwrap();
         wait("joined", || b.status().initialized.then_some(()));
 
-        // A learns of B only through a reported discovery (no add_peer) and dials it.
+        // A learns of B only through a reported discovery (no add_peer): it recognises the token and dials it.
         let bd = b.advertisement().unwrap();
-        assert_eq!(bd.net, ad.net, "after joining, B advertises A's network");
+        assert_eq!(bd.net, a.advertisement().unwrap().net, "after joining, B shows the same token as A");
         a.note_discovered(bd.name, bd.key.clone(), bd.net, String::new(), vec![format!("127.0.0.1:{}", bd.port)]);
-        assert!(a.discovered().iter().any(|x| x.key == bd.key && x.ours));
         wait("link", || (a.status().connected > 0 && b.status().connected > 0).then_some(()));
 
         b.forget_discovered(ad.key);

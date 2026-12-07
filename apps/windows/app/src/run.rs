@@ -3,7 +3,9 @@
 use crate::app::{self, Controller};
 use crate::input::InputThread;
 use crate::tray::{self, Snapshot, Tray, TrayAction};
-use crate::{launcher, manage, selftest, uitest, util, MainWindow, Picker};
+use crate::{launcher, manage, util, MainWindow, Picker};
+#[cfg(feature = "test-hooks")]
+use crate::{selftest, uitest};
 use hush_client::Client;
 use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode};
 use std::cell::RefCell;
@@ -35,20 +37,20 @@ fn parse_args() -> Args {
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
-            "--selftest" => a.selftest = true,
-            "--capturable" => a.capturable = true,
+            // Test switches exist only in builds with the test-hooks feature (CI), never in releases.
+            "--selftest" if cfg!(feature = "test-hooks") => a.selftest = true,
+            "--capturable" if cfg!(feature = "test-hooks") => a.capturable = true,
+            "--launch-test" if cfg!(feature = "test-hooks") => a.launch_test = true,
+            "--uitest" if cfg!(feature = "test-hooks") => a.uitest = true,
             "--no-tray" => a.no_tray = true,
-            "--launch-test" => a.launch_test = true,
             "--window" => a.window = true,
             "--background" => a.background = true,
-            "--uitest" => a.uitest = true,
             "--out" => a.out = it.next().map(Into::into),
             "--show" => a.show = it.next(),
             "--hold" => a.hold_secs = it.next().and_then(|v| v.parse().ok()).unwrap_or(3),
             "-h" | "--help" => {
                 println!(
-                    "hush-win [--window] [--background] [--no-tray] [--capturable] [--show clips|passwords --hold SECS]\n\
-                     \x20        [--selftest --out DIR] [--uitest --out DIR]\n\n\
+                    "hush-win [--window] [--background] [--no-tray] [--show clips|passwords --hold SECS]\n\n\
                      The window opens by itself on first run; --window opens it always, --background never.\n\
                      Hotkeys: Ctrl+Alt+V paste the newest clip from another device, Ctrl+Alt+Shift+V clips picker,\n\
                      Ctrl+Alt+P credentials picker. HUSH_HOME selects the data directory."
@@ -75,6 +77,8 @@ fn native_hwnd(p: &Picker) -> Option<HWND> {
 }
 
 pub fn main() {
+    // Files left from pastes in an earlier run (L20).
+    crate::clipboard::prune_paste_dir(std::time::Duration::from_secs(600));
     let args = parse_args();
     util::init_dpi();
     // The UI language follows Windows (HUSH_LANG=pl or =en overrides it, for testing).
@@ -216,6 +220,7 @@ pub fn main() {
         });
     }
 
+    #[cfg(feature = "test-hooks")]
     if args.uitest {
         let out = args.out.clone().unwrap_or_else(|| std::path::PathBuf::from("uitest-out"));
         // The controller lives in a UI-thread thread_local; hand this thread its own Arc.
@@ -227,6 +232,7 @@ pub fn main() {
         });
     }
 
+    #[cfg(feature = "test-hooks")]
     if args.selftest {
         let out = args.out.clone().unwrap_or_else(|| std::path::PathBuf::from("selftest-out"));
         let (sh, cl, inp) = (shared.clone(), client.clone(), input.clone());
@@ -275,11 +281,6 @@ fn handle_tray_action(a: TrayAction, client: &Client, rt: &tokio::runtime::Handl
                 if let Ok(content) = client.clip_content(&id).await {
                     let _ = tokio::task::spawn_blocking(move || crate::clipboard::write_clip(&content, false)).await;
                 }
-            });
-        }
-        TrayAction::Approve(code) => {
-            rt.spawn(async move {
-                let _ = client.approve(&code).await;
             });
         }
         TrayAction::Deny(code) => {

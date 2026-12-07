@@ -112,14 +112,23 @@ struct RemoveSheet: View {
     let device: DeviceInfo
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
+    @State private var phrase = ""
+    /// Two devices removed each other: only a removal the recovery words sign settles it (H1).
+    private var conflict: Bool { model.status?.removalConflict == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Remove “\(device.name)”?").font(.title2.weight(.semibold))
+            if conflict {
+                Text("Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.")
+                    .font(.callout)
+                TextField("Recovery words", text: $phrase, axis: .vertical).lineLimit(3...5)
+                    .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced)).testID("remove-phrase")
+            }
             VStack(alignment: .leading, spacing: 8) {
                 Label("Your other devices stop trusting it, and it can no longer sync.", systemImage: "checkmark.circle").foregroundStyle(.green)
                 Label("New passwords are protected with a new key that it never receives.", systemImage: "checkmark.circle").foregroundStyle(.green)
-                Label("It keeps everything it had already synced. If it was lost or stolen, also change the passwords that mattered.", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                Label("It erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered.", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             }
             .font(.callout)
             HStack {
@@ -128,7 +137,13 @@ struct RemoveSheet: View {
                 Button("Remove", role: .destructive) {
                     Task {
                         busy = true
-                        if await model.attempt({ try await model.client.removeDevice(target: device.key) }) != nil {
+                        let words = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+                        phrase = ""
+                        let done: Void? = await model.attempt {
+                            if words.isEmpty { try await model.client.removeDevice(target: device.key) }
+                            else { try await model.client.removeDevice(target: device.key, phrase: words) }
+                        }
+                        if done != nil {
                             model.show("Removed \(device.name)")
                             await model.refresh()
                             dismiss()
@@ -136,7 +151,7 @@ struct RemoveSheet: View {
                         busy = false
                     }
                 }
-                .buttonStyle(.borderedProminent).tint(.red).disabled(busy).testID("remove-confirm")
+                .buttonStyle(.borderedProminent).tint(.red).disabled(busy || (conflict && phrase.split(whereSeparator: \.isWhitespace).count != 24)).testID("remove-confirm")
             }
         }
         .padding(22).frame(width: 480)

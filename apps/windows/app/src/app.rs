@@ -103,7 +103,9 @@ fn system_dark() -> bool {
 
 /// How long a copied password stays on the clipboard (30 s; the self-test shortens it).
 fn copy_clear_after() -> Duration {
-    Duration::from_secs(std::env::var("HUSH_COPY_CLEAR_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(30))
+    // Only test builds let the environment shorten (or turn off) clearing (L16).
+    let secs = if cfg!(feature = "test-hooks") { std::env::var("HUSH_COPY_CLEAR_SECS").ok().and_then(|v| v.parse().ok()) } else { None };
+    Duration::from_secs(secs.unwrap_or(30))
 }
 
 fn badge(icon: Icon) -> &'static str {
@@ -359,9 +361,13 @@ impl Controller {
                 match client.vault_code(&id).await {
                     Ok(c) => on_ui(move |ctl| {
                         ctl.hide();
+                        let front = ctl.front.hwnd;
                         ctl.rt.spawn_blocking(move || {
-                            std::thread::sleep(Duration::from_millis(120));
-                            typing::type_text(&c.code);
+                            if back_in_front(front) {
+                                typing::type_text(&c.code);
+                            } else {
+                                window_changed();
+                            }
                         });
                     }),
                     Err(e) => on_ui(move |ctl| ctl.notice(e.to_string())),
@@ -380,29 +386,38 @@ impl Controller {
 
     fn hide_then_type(&mut self, cred: hush_client::models::Credential, kind: Choose) {
         self.hide();
+        if matches!(kind, Choose::Copy) {
+            let client = self.client.clone();
+            self.rt.spawn(async move {
+                if let Err(e) = clipboard::copy_secret_via(&client, &cred.password, copy_clear_after()).await {
+                    on_ui(move |ctl| ctl.notice(e));
+                }
+            });
+            return;
+        }
+        let front = self.front.hwnd;
         self.rt.spawn_blocking(move || {
+            // Typed only into the window the picker opened over, checked again before every part (M17).
+            if !back_in_front(front) {
+                return window_changed();
+            }
             match kind {
-                Choose::Copy => {
-                    if let Err(e) = clipboard::copy_secret(&cred.password, copy_clear_after()) {
-                        on_ui(move |ctl| ctl.notice(e));
-                    }
-                }
-                Choose::UserOnly => {
-                    std::thread::sleep(Duration::from_millis(120));
-                    typing::type_text(&cred.username);
-                }
+                Choose::Copy => {}
+                Choose::UserOnly => typing::type_text(&cred.username),
                 Choose::UserThenPass => {
-                    std::thread::sleep(Duration::from_millis(120));
                     typing::type_text(&cred.username);
                     std::thread::sleep(Duration::from_millis(60));
+                    if !still_in_front(front) {
+                        return window_changed();
+                    }
                     typing::tap(windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_TAB);
                     std::thread::sleep(Duration::from_millis(80));
+                    if !still_in_front(front) {
+                        return window_changed();
+                    }
                     typing::type_text(&cred.password);
                 }
-                Choose::Primary => {
-                    std::thread::sleep(Duration::from_millis(120));
-                    typing::type_text(&cred.password);
-                }
+                Choose::Primary => typing::type_text(&cred.password),
                 Choose::Code => {} // handled in choose_entry: the code, not the credential
             }
             // `cred` drops here: its strings are not kept anywhere else.
@@ -525,4 +540,26 @@ pub fn paste_clip_blocking(content: &ClipContent) -> Result<(), String> {
         clipboard::restore(&s)?;
     }
     Ok(())
+}
+
+/// Whether the window the picker opened over (`front`, its top-level handle) is the foreground window again. The
+/// picker waits up to about a second and a half for it after hiding (longer after a Windows Hello prompt); nothing
+/// is typed into any other window (M17).
+fn back_in_front(front: usize) -> bool {
+    std::thread::sleep(Duration::from_millis(120));
+    for _ in 0..50 {
+        if still_in_front(front) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    false
+}
+
+fn still_in_front(front: usize) -> bool {
+    front != 0 && util::foreground_root_is(util::root(front as windows_sys::Win32::Foundation::HWND))
+}
+
+fn window_changed() {
+    on_ui(|ctl| ctl.notice(hush_win_core::i18n::tr("Another window came to the front, so nothing was typed.")));
 }

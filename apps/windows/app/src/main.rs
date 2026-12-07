@@ -1,6 +1,8 @@
 //! Hush for Windows. See README.md. The program is Windows-only; elsewhere this is an empty shell so the
 //! workspace still builds and the `hush-win-core` tests run.
 
+// Helpers only the test drivers call are unused without them.
+#![cfg_attr(not(feature = "test-hooks"), allow(dead_code, unused_imports))]
 #[cfg(not(windows))]
 fn main() {
     eprintln!("hush-win only runs on Windows");
@@ -24,8 +26,10 @@ mod launcher;
 #[cfg(windows)]
 mod manage;
 #[cfg(windows)]
+#[cfg(feature = "test-hooks")]
 mod selftest;
 #[cfg(windows)]
+#[cfg(feature = "test-hooks")]
 mod uitest;
 #[cfg(windows)]
 mod tray;

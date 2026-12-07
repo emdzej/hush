@@ -23,7 +23,7 @@ trap cleanup EXIT
 
 start() { # dir name listen [hushd flags]
   local d=$1 name=$2 listen=$3; shift 3
-  "$BIN/hushd" --data-dir "$W/$d" --name "$name" --listen "$listen" --keystore file --no-clipboard "$@" >"$W/$d.log" 2>&1 &
+  "$BIN/hushd" --data-dir "$W/$d" --name "$name" --listen "$listen" --keystore file --no-clipboard --no-lock "$@" >"$W/$d.log" 2>&1 &
   PIDS+=($!)
 }
 stop_all() { [ ${#PIDS[@]} -gt 0 ] && kill "${PIDS[@]}" 2>/dev/null; wait 2>/dev/null; PIDS=(); sleep 1; }

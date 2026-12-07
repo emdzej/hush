@@ -8,7 +8,11 @@ pub mod paths;
 mod protocol;
 mod transport;
 pub mod wifi;
+#[cfg(windows)]
+pub mod winsec;
+#[cfg(windows)]
+mod wlan_win;
 
 pub use client::Client;
-pub use protocol::{EntryDto, IpcReq, IpcResp, WifiDto};
+pub use protocol::{EntryDto, IpcReq, IpcResp, WifiDto, LOCKED_ERROR};
 pub use transport::{call, call_stream, Error};

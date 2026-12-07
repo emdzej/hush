@@ -3,6 +3,8 @@
 #
 #   ./install.sh              install or update into ~/.local, start the daemon, add Hush to the app menu
 #   ./install.sh --uninstall  remove the programs, the service and the menu entry (your data is kept)
+#   ./install.sh --lock       also add the polkit action (needs sudo, once) so hushd locks your passwords and asks
+#                             for your own password before showing them, approving or removing a device, or exporting
 #   PREFIX=/opt/hush ./install.sh   install somewhere else (binaries in $PREFIX/bin)
 #
 # What it sets up:
@@ -31,6 +33,15 @@ stop_running() {
   sleep 1
 }
 
+POLICY_DIR=/usr/share/polkit-1/actions
+POLICY=pl.emdzej.hush.policy
+if [ "${1:-}" = "--lock" ]; then
+  [ -f "$HERE/$POLICY" ] || { echo "missing $HERE/$POLICY: run this from the unpacked release" >&2; exit 1; }
+  sudo install -m 644 "$HERE/$POLICY" "$POLICY_DIR/$POLICY"
+  echo "Added. Restart hushd (or sign out and in) and it will lock after 5 minutes and ask for your password."
+  exit 0
+fi
+
 if [ "${1:-}" = "--uninstall" ]; then
   stop_running
   if have_systemd; then systemctl --user disable hush.service 2>/dev/null || true; fi
@@ -38,6 +49,7 @@ if [ "${1:-}" = "--uninstall" ]; then
   find "$DATA/icons/hicolor" -name 'app.hush.linux*' -delete 2>/dev/null || true
   if have_systemd; then systemctl --user daemon-reload; fi
   echo "Hush removed. Your data is still in $DATA/hush; delete it yourself if you want it gone."
+  [ -f "$POLICY_DIR/$POLICY" ] && echo "The polkit action stays in $POLICY_DIR; remove it with: sudo rm $POLICY_DIR/$POLICY"
   exit 0
 fi
 
@@ -102,3 +114,6 @@ fi
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "note: $BIN is not on your PATH; add it to use the hush command" ;; esac
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && (nohup "$BIN/hush-gtk" --background >/dev/null 2>&1 &)
 echo "$("$BIN/hush" --version 2>/dev/null || echo Hush) installed in $BIN. Open Hush from the app menu to set it up."
+if [ ! -f "$POLICY_DIR/$POLICY" ]; then
+  echo "note: hushd keeps your passwords unlocked until you run ./install.sh --lock (needs sudo once), which lets it ask for your password first"
+fi

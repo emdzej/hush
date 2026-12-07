@@ -97,27 +97,16 @@ struct PhraseView: View {
 
     private var words: [String] { RecoveryPhrase.words(phrase) }
 
-    private func save() {
-        guard let url = Files.save(suggested: String(localized: "Hush recovery phrase.txt"), message: String(localized: "Save your recovery phrase as a text file")) else { return }
-        do {
-            try Files.writePrivate(Data(RecoveryPhrase.exportText(phrase).utf8), to: url)
-            model.show(String(localized: "Saved \(url.lastPathComponent). Keep it offline."))
-        } catch { model.show(error.localizedDescription, error: true) }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Your recovery phrase").font(.largeTitle.weight(.bold))
-            Text("Write these 24 words on paper and keep them somewhere safe. They are the only way to get your identity back if you lose every device, and nobody else can recover them for you. They are shown only once, so save them to a file or write them down now.")
+            Text("Write these 24 words on paper and keep them somewhere safe. They are the only way to get your identity back if you lose every device, and nobody else can recover them for you. They are shown only once, so write them down now.")
                 .foregroundStyle(.secondary)
             Card { PhraseGrid(words: words).testID("phrase-grid") }
             Label("Never photograph it or store it on a device or in the cloud. Anyone with these words can take your identity.", systemImage: "exclamationmark.triangle.fill")
                 .font(.callout).foregroundStyle(.red)
-            HStack {
-                Button("Save to file…") { save() }.testID("phrase-save")
-                Text("Plain text, readable only by you. Keep it offline.").font(.callout).foregroundStyle(.secondary)
-            }
-            Toggle("I saved or wrote down these 24 words and stored them safely", isOn: $wroteItDown)
+            Text("Hush does not save them to a file: a file can be copied or synced without you noticing.").font(.callout).foregroundStyle(.secondary)
+            Toggle("I wrote down these 24 words and stored them safely", isOn: $wroteItDown)
                 .toggleStyle(.checkbox).testID("phrase-confirm")
             HStack {
                 Spacer()
@@ -245,11 +234,31 @@ struct WaitingView: View {
                 .testID("join-code")
             Text("Approve this device there only if the code matches exactly. If it does not, deny it: something may be between the two devices.")
                 .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Waiting for approval…").foregroundStyle(.secondary)
+            // The same check from this side: a device posing as yours shows a different code, or none at all.
+            if model.status?.joinConfirmed == true {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Confirmed. Waiting for approval on the other device.").foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Does your other device show this code?").font(.headline)
+                if model.status?.joinGranted == true {
+                    Text("The other device approved. Confirm the code here to finish.").foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Button("Yes, the same code") { Task { _ = await model.attempt { try await model.client.joinConfirm(sameCode: true) }; await model.refresh() } }
+                        .buttonStyle(.borderedProminent).testID("join-same")
+                    Button("No, a different code") {
+                        Task {
+                            _ = await model.attempt { try await model.client.joinConfirm(sameCode: false) }
+                            step = .failed(String(localized: "Join cancelled. If a code appeared that you did not expect, another device may be posing as yours."))
+                        }
+                    }.buttonStyle(.bordered).testID("join-different")
+                }
             }
-            Button("Cancel") { step = .welcome }.buttonStyle(.bordered).testID("join-cancel")
+            Button("Cancel") {
+                Task { _ = try? await model.client.joinConfirm(sameCode: false); step = .welcome }
+            }.buttonStyle(.bordered).testID("join-cancel")
         }
         .task {
             // The daemon keeps the code while it waits; when it stops without us being a member, it was denied or failed.

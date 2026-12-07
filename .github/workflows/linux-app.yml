@@ -1,18 +1,25 @@
 name: linux-app
 on:
   push:
-    branches: [linux, linux-ui]
-    paths: ["apps/linux/**", "crates/hush-keystore/**", ".github/workflows/linux-app.yml"]
+    branches: [main, linux, linux-ui]
+    paths: ["apps/linux/**", "apps/l10n/**", "crates/**", "Cargo.*", ".github/workflows/linux-app.yml"]
+  pull_request:
+    paths: ["apps/linux/**", "apps/l10n/**", "crates/**", "Cargo.*", ".github/workflows/linux-app.yml"]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   gtk-app:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             .
@@ -27,10 +34,10 @@ jobs:
         run: cargo build -p hush-daemon -p hush-cli
       - name: Build the app
         working-directory: apps/linux
-        run: cargo build --no-default-features   # layer-shell is not packaged on 24.04; it is X11 here anyway
+        run: cargo build --no-default-features --features test-hooks   # layer-shell is not packaged on 24.04; it is X11 here anyway
       - name: Unit tests
         working-directory: apps/linux
-        run: cargo test --no-default-features
+        run: cargo test --no-default-features --features test-hooks
       - name: Self-test under Xvfb (XTest typing, shortcuts, focus, AT-SPI)
         env:
           CI: "1"
@@ -53,14 +60,14 @@ jobs:
           '
       - name: Upload UI screenshots and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-ui
           path: ui-out
           if-no-files-found: warn
       - name: Upload screenshots and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-selftest
           path: selftest-out

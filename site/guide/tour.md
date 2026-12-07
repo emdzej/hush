@@ -6,7 +6,7 @@ This is a walk through using Hush day to day, from the first device to recoverin
 
 Open Hush. The first time, its window shows the welcome screen: give the identity a name (yours, usually; your other devices see it when they join) and choose **Create identity**.
 
-Hush then shows **24 recovery words, once**. Write them on paper, or use **Save to file…** and keep the file offline. They rebuild your identity if you ever lose every device; nobody else can recover it for you.
+Hush then shows **24 recovery words, once**. Write them on paper; Hush does not save them to a file. They rebuild your identity if you ever lose every device; nobody else can recover it for you.
 
 <div class="shots">
 <figure><img src="/screens/mac-welcome.png" alt="Hush welcome screen on macOS" /><figcaption>The welcome screen on a Mac.</figcaption></figure>
@@ -20,7 +20,7 @@ Hush then shows **24 recovery words, once**. Write them on paper, or use **Save 
 ::: details From the command line
 ```sh
 hushd &
-hush init --name "Alex"            # --save words.txt also writes the words to a new owner-only file
+hush init --name "Alex"            # write the 24 words on paper
 ```
 :::
 
@@ -38,14 +38,17 @@ On the new device choose **Join my other devices**. Nearby identities are listed
 <figure><img src="/screens/mac-window-devices.png" alt="Approving a join request on macOS" /><figcaption>Approve on a device you already have, only if the code matches.</figcaption></figure>
 </div>
 
-Approve only when the codes are identical. A different code means something is between the two devices, so deny it. Devices on the same network find each other automatically; over a VPN such as Tailscale, type the other device's address (the **Devices** page lists this device's local and Tailscale addresses).
+Approve only when the codes are identical, and confirm on the new device that they are. A different code means something is between the two devices, so deny it there and answer **No** on the new one. Devices on the same network find each other automatically; over a VPN such as Tailscale, type the other device's address (the **Devices** page lists this device's local and Tailscale addresses).
 
 ::: details From the command line
 ```text
 $ hush join "MacBook Pro"             # or an address: hush join 100.64.0.7:4433
-Check that the other device shows this code, then approve it there:
+This device shows the code
 
     847 045
+
+The other device shows a code too. Approve there only if it is this one.
+Does the other device show 847 045? [yes/no] yes
 
 $ hush pending                        # on the device you already trust
 847 045  iPhone  (2e019019aa31f0c7)
@@ -81,8 +84,8 @@ What to know:
 
 - History lasts **24 hours** by default. Pin an item to keep it.
 - Text, images and files work, up to 100 MB each. Save one with `hush paste --remote -o file`.
-- `hush secret "tok_abc"` sends something with no preview that disappears after 60 seconds.
-- On macOS, anything a password manager marks as concealed is never recorded. Elsewhere, switch on **Pause recording** in Settings (or `hush pause`) before handling sensitive data.
+- `hush secret` sends something with no preview that disappears after 60 seconds. Type it at the prompt or pipe it in; it is never taken from the command line, where other programs and your shell history would see it.
+- Anything a password manager marks as concealed is never recorded (on macOS, Windows and KDE). For anything else sensitive, switch on **Pause recording** in Settings (or `hush pause`) first.
 - Another device's clip is never put on your clipboard unless you choose it.
 
 <div class="shots phones">
@@ -105,7 +108,9 @@ Then use them without copying:
 
 - **Enter** types the password into the field. It is sent as key presses, so it never touches the clipboard.
 - **Tab** types the username, a Tab, then the password.
-- The list narrows to the site or app you are in; clear that filter to see everything.
+- The list narrows to the site or app you are in; clear that filter to see everything. When the match comes only from the window's title, which any page can set, the first Enter just says so and the second types.
+- Hush types only into the window the picker opened over. If another window comes to the front while it types, it stops.
+- The digit keys pick clips; a password is never typed by a single key.
 - To reveal or copy, use the reveal and copy keys. A copied password clears from the clipboard after 30 seconds.
 - On iPhone, turn on Hush in Settings > General > AutoFill & Passwords: sign-in fields offer your Hush logins after Face ID.
 
@@ -123,7 +128,7 @@ The **Devices** page lists every device in your identity and whether it is conne
 <figure><img src="/screens/mac-window-settings.png" alt="Settings on macOS with the identity name" /><figcaption>Settings on a Mac: the identity name, pausing, shortcuts.</figcaption></figure>
 </div>
 
-To retire a device you lost or sold, choose **Remove…** next to it. Your other devices stop trusting it and your passwords move to a new key it never receives. It keeps whatever it had already synced, so after losing a device also change the passwords that mattered.
+To retire a device you lost or sold, choose **Remove…** next to it. Your other devices stop trusting it and your passwords move to a new key it never receives. It erases its passwords and clips if it comes online again; one in someone else's hands may not, so after losing a device also change the passwords that mattered.
 
 ::: details From the command line
 ```text
@@ -138,14 +143,15 @@ $ hush rename "Alex"
 
 ## 6. Backup and recovery
 
-A backup is a passphrase-encrypted file: **Export an encrypted backup…** on the Passwords page (or `hush vault export backup.hush`). Make one now and then.
+Your computers write a backup of your passwords every day and keep the last seven. Only the 24 words open it, so it is safe on a shared drive or a USB stick. See [Backups](/guide/identity#backups) for where they go. You can also export a passphrase-encrypted file: **Export an encrypted backup…** on the Passwords page (or `hush vault export backup.hush`).
 
-If you lose **every** device, you need the 24 words and a backup. On a fresh install choose **I lost all my devices**, enter the words, then **Import a Hush backup…**.
+If you set up a new device with the 24 words while another of your devices is still around, it gets everything back from that device. If you lose **every** device, you need the 24 words and a backup. On a fresh install choose **I lost all my devices**, enter the words, then **Import a Hush backup…**.
 
 ::: details From the command line
 ```sh
 hush restore                              # asks for the 24 words
-hush vault import-encrypted backup.hush
+hush restore-backup "Hush backup 2026-12-05 1430.hushbackup"
+hush vault import-encrypted backup.hush   # a passphrase-encrypted export
 ```
 :::
 

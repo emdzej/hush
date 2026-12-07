@@ -5,8 +5,11 @@
 //! * macOS: text, images (PNG/TIFF) and copied files (up to the size limit). Items marked
 //!   *concealed*, *transient* or *auto-generated* (`org.nspasteboard.*`, which password managers set)
 //!   are never recorded.
-//! * Other platforms: text only for now, and no concealed-flag detection yet (use `hush pause`).
-//!   TODO: Windows `ExcludeClipboardContentFromMonitorProcessing`, Android sensitive-content flag.
+//! * Windows and Linux: text only for now. Content another app marks as secret is never recorded: on Windows
+//!   `ExcludeClipboardContentFromMonitorProcessing`, `Clipboard Viewer Ignore` or `CanIncludeInClipboardHistory` = 0;
+//!   on Linux the `x-kde-passwordManagerHint` target (read through X11, which XWayland mirrors on Wayland).
+//! * [`set_secret`] puts a password or code on the clipboard for the apps: marked as above (concealed on macOS),
+//!   never recorded by this watcher, and cleared after a timeout unless something else was copied meanwhile.
 
 use crate::daemon::Daemon;
 #[allow(unused_imports)]
@@ -138,6 +141,40 @@ mod mac {
     pub fn is_own(change: isize) -> bool {
         OWN_CHANGE.load(Ordering::Relaxed) == change
     }
+
+    /// Text marked concealed and transient, the convention other Mac password managers use. Returns the change
+    /// count it was written at, so a later clear can tell whether anything else was copied since.
+    pub fn write_secret(text: &str) -> Result<isize, String> {
+        let pb = NSPasteboard::generalPasteboard();
+        pb.clearContents();
+        let ok = pb.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString });
+        for t in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
+            pb.setString_forType(&NSString::from_str(""), &NSString::from_str(t));
+        }
+        let change = pb.changeCount();
+        OWN_CHANGE.store(change, Ordering::Relaxed);
+        if ok { Ok(change) } else { Err("the pasteboard refused the content".into()) }
+    }
+
+    pub fn clear_if_unchanged(change: isize) {
+        let pb = NSPasteboard::generalPasteboard();
+        if pb.changeCount() == change {
+            pb.clearContents();
+            OWN_CHANGE.store(pb.changeCount(), Ordering::Relaxed);
+        }
+    }
+}
+
+/// Put a password or one-time code on the clipboard for `clear_after`, marked so that clipboard managers
+/// (this one included) do not record it. Cleared afterwards unless something else was copied meanwhile.
+#[cfg(target_os = "macos")]
+pub fn set_secret(text: &str, clear_after: Duration) -> Result<(), String> {
+    let change = mac::write_secret(text)?;
+    std::thread::spawn(move || {
+        std::thread::sleep(clear_after);
+        mac::clear_if_unchanged(change);
+    });
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -183,8 +220,74 @@ mod other {
     use std::sync::Mutex;
     /// Hash of the text we last saw or wrote, so our own writes are not recaptured.
     pub static LAST: Mutex<Option<[u8; 32]>> = Mutex::new(None);
+    /// Hash of the secret this process last put on the clipboard: never recorded, even if a marker is lost.
+    pub static SECRET: Mutex<Option<[u8; 32]>> = Mutex::new(None);
+    /// The clipboard handle that serves what this process wrote. On X11 the content lives only as long as
+    /// its owner, so it is kept for the daemon's lifetime rather than dropped after each write.
+    pub static WRITER: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
     pub fn hash(t: &str) -> [u8; 32] {
         Sha256::digest(t.as_bytes()).into()
+    }
+
+    pub fn with_writer<T>(f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>) -> Result<T, String> {
+        let mut w = WRITER.lock().unwrap();
+        if w.is_none() {
+            *w = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
+        }
+        f(w.as_mut().unwrap()).map_err(|e| e.to_string())
+    }
+
+    /// Whether the content on the clipboard now is marked as a secret by the app that put it there.
+    #[cfg(windows)]
+    pub fn marked_secret() -> bool {
+        use clipboard_win::{is_format_avail, raw, register_format, Clipboard};
+        let fmt = |n: &str| register_format(n).map(|f| f.get());
+        if ["ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore"].iter().filter_map(|n| fmt(n)).any(is_format_avail) {
+            return true;
+        }
+        let Some(hist) = fmt("CanIncludeInClipboardHistory").filter(|f| is_format_avail(*f)) else { return false };
+        let Ok(_open) = Clipboard::new_attempts(5) else { return true }; // present but unreadable: err on the safe side
+        let mut v = Vec::new();
+        raw::get_vec(hist, &mut v).is_ok() && v.len() >= 4 && u32::from_le_bytes([v[0], v[1], v[2], v[3]]) == 0
+    }
+
+    /// Whether the clipboard offers the `x-kde-passwordManagerHint` target (KDE, GNOME and most password managers
+    /// set it). Asked through X11; on Wayland the compositor mirrors the clipboard to XWayland with its types.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub fn marked_secret() -> bool {
+        x11_targets().map(|t| t.iter().any(|t| t == "x-kde-passwordManagerHint")).unwrap_or(false)
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    fn x11_targets() -> Option<Vec<String>> {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, CreateWindowAux, EventMask, WindowClass};
+        use x11rb::protocol::Event;
+        let (conn, screen) = x11rb::connect(None).ok()?;
+        let root = conn.setup().roots.get(screen)?.root;
+        let win = conn.generate_id().ok()?;
+        conn.create_window(0, win, root, 0, 0, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE)).ok()?;
+        let atom = |n: &str| conn.intern_atom(false, n.as_bytes()).ok()?.reply().ok().map(|r| r.atom);
+        let (clipboard, targets, prop) = (atom("CLIPBOARD")?, atom("TARGETS")?, atom("HUSH_TARGETS")?);
+        conn.convert_selection(win, clipboard, targets, prop, x11rb::CURRENT_TIME).ok()?;
+        conn.flush().ok()?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(300);
+        let got = loop {
+            match conn.poll_for_event().ok()? {
+                Some(Event::SelectionNotify(e)) => break e.property != x11rb::NONE,
+                Some(_) => continue,
+                None if std::time::Instant::now() > deadline => break false,
+                None => std::thread::sleep(std::time::Duration::from_millis(5)),
+            }
+        };
+        let names = got.then(|| {
+            let r = conn.get_property(true, win, prop, AtomEnum::ATOM, 0, 1024).ok()?.reply().ok()?;
+            let atoms: Vec<u32> = r.value32()?.collect();
+            Some(atoms.into_iter().filter_map(|a| conn.get_atom_name(a).ok()?.reply().ok().map(|n| String::from_utf8_lossy(&n.name).into_owned())).collect::<Vec<_>>())
+        });
+        let _ = conn.destroy_window(win);
+        let _ = conn.flush();
+        names.flatten()
     }
 }
 
@@ -208,13 +311,15 @@ pub fn spawn(d: Daemon) {
                 continue;
             }
             let h = hash(&t);
-            {
-                let mut last = LAST.lock().unwrap();
-                if *last == Some(h) {
-                    continue;
-                }
-                *last = Some(h);
+            if *LAST.lock().unwrap() == Some(h) {
+                continue;
             }
+            // A secret is skipped without becoming "last seen": when an app pastes a marked clip and then puts
+            // back what was there before, the restored text matches `LAST` and is not recorded a second time.
+            if *SECRET.lock().unwrap() == Some(h) || marked_secret() {
+                continue;
+            }
+            *LAST.lock().unwrap() = Some(h);
             if d.initialized() && !d.inner.paused.load(Ordering::Relaxed) {
                 let _ = d.clip_capture(t.as_bytes(), "text/plain", false);
             }
@@ -228,9 +333,39 @@ pub fn set_content(mime: &str, bytes: &[u8]) -> Result<(), String> {
         return Err(format!("cannot put {mime} on the clipboard on this platform yet; save it with `hush paste -o FILE`"));
     }
     let text = String::from_utf8(bytes.to_vec()).map_err(|_| "not valid UTF-8 text".to_owned())?;
-    let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     *other::LAST.lock().unwrap() = Some(other::hash(&text));
-    cb.set_text(text).map_err(|e| e.to_string())
+    other::with_writer(|cb| cb.set_text(text))
+}
+
+/// Put a password or one-time code on the clipboard for `clear_after`, marked so that clipboard managers
+/// (this one included) do not record it. Cleared afterwards unless something else was copied meanwhile.
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
+pub fn set_secret(text: &str, clear_after: Duration) -> Result<(), String> {
+    #[cfg(windows)]
+    use arboard::SetExtWindows;
+    #[cfg(all(unix, not(target_os = "macos")))]
+    use arboard::SetExtLinux;
+    let h = other::hash(text);
+    *other::SECRET.lock().unwrap() = Some(h);
+    let owned = text.to_owned();
+    other::with_writer(|cb| {
+        let set = cb.set();
+        #[cfg(windows)]
+        let set = set.exclude_from_monitoring().exclude_from_history().exclude_from_cloud();
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let set = set.exclude_from_history();
+        set.text(owned)
+    })?;
+    std::thread::spawn(move || {
+        std::thread::sleep(clear_after);
+        let _ = other::with_writer(|cb| {
+            if cb.get_text().map(|t| other::hash(&t) == h).unwrap_or(false) {
+                cb.clear()?;
+            }
+            Ok(())
+        });
+    });
+    Ok(())
 }
 
 /// iOS and Android have no background clipboard access: the app reads and writes the pasteboard itself,
@@ -240,6 +375,11 @@ pub fn spawn(_d: Daemon) {}
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
 pub fn set_content(_mime: &str, _bytes: &[u8]) -> Result<(), String> {
+    Err("the app writes to the pasteboard itself on this platform".into())
+}
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub fn set_secret(_text: &str, _clear_after: Duration) -> Result<(), String> {
     Err("the app writes to the pasteboard itself on this platform".into())
 }
 

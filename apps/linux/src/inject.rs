@@ -51,7 +51,8 @@ pub fn steps_for_paste() -> Vec<Step> {
     vec![Step::Combo(KEYSYM_CONTROL_L, 'v' as u32)]
 }
 
-/// username, Tab, password.
+/// username, Tab, password. (The app plays these in three parts, checking the window in between.)
+#[cfg(test)]
 pub fn steps_for_login(user: &str, password: &str) -> Vec<Step> {
     let mut s = steps_for_text(user);
     s.push(Step::Tap(KEYSYM_TAB));

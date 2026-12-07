@@ -16,6 +16,7 @@ import java.io.File
  * end-to-end test synced, and checks the form gets filled. Runs after EndToEndTest (same install, same vault).
  */
 class AutofillTest {
+    init { Capture.allowedForTests = true } // screenshots of the debug build (never possible in a release)
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(inst)
     private val shots = File(inst.targetContext.getExternalFilesDir(null), "screens").apply { mkdirs() }
@@ -77,6 +78,11 @@ class AutofillTest {
             .putExtra(AutofillAuthActivity.EXTRA_USER, userId).putExtra(AutofillAuthActivity.EXTRA_PASSWORD, passId)
             .putExtra(AutofillAuthActivity.EXTRA_PACKAGE, "com.example.app")
         ActivityScenario.launchActivityForResult<AutofillAuthActivity>(intent).use { s ->
+            // A web login asked for by an app: nothing matches, so nothing is listed until asked for (M23).
+            val showAll = device.wait(Until.findObject(By.text("Show all logins")), 20_000) ?: run { shot("24-picker-no-warning"); error("the no-match warning did not appear") }
+            org.junit.Assert.assertNull("no login may be listed before Show all", device.findObject(By.text("Example Mail")))
+            shot("24-picker-no-match")
+            showAll.click()
             val row = device.wait(Until.findObject(By.text("Example Mail")), 20_000) ?: run { shot("24-picker-no-list"); error("credential list did not appear") }
             shot("24-picker-list")
             row.click()

@@ -69,6 +69,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun start() {
         if (holding) return
         holding = true
+        viewModelScope.launch(io) { pruneClipFiles(File(getApplication<Application>().cacheDir, "clips")) }
         viewModelScope.launch {
             try {
                 hush = withContext(io) { hushApp.acquire(deviceName()) }
@@ -151,6 +152,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** On this (joining) device: whether the other device shows the same code. The join finishes only after true. */
+    fun joinConfirm(same: Boolean) = viewModelScope.launch {
+        attempt { engine { it.joinConfirm(same) } }
+        if (!same) message.value = s(R.string.ob_join_cancelled)
+        refresh()
+    }
+
     fun approve(p: PendingInfo) = viewModelScope.launch { attempt { engine { it.approve(p.code) } }; refresh() }
     fun deny(p: PendingInfo) = viewModelScope.launch { attempt { engine { it.deny(p.code) } }; refresh() }
     fun remove(d: DeviceInfo) = viewModelScope.launch {
@@ -169,6 +177,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 message.value = s(R.string.clip_copied)
             } else {
                 val dir = File(getApplication<Application>().cacheDir, "clips").apply { mkdirs() }
+                pruneClipFiles(dir)
                 val f = File(dir, (c.name?.takeIf { it.isNotBlank() } ?: "clip-${c.id.take(6)}").replace('/', '_'))
                 f.writeBytes(data)
                 message.value = s(R.string.clip_fetched)
@@ -236,10 +245,30 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** A backup that only the recovery phrase opens, to save somewhere else (H3). Hush also keeps one a day here. */
+    suspend fun backupData(): ByteArray? =
+        try { engine { it.backupData() } } catch (e: Exception) { failure.value = describe(e); null }
+
+    /** Bring back the passwords in a backup, opened with the recovery phrase. */
+    fun restoreBackup(phrase: String, data: ByteArray) = viewModelScope.launch {
+        attempt {
+            val n = engine { it.restoreBackup(phrase, data) }
+            message.value = getApplication<Application>().resources.getQuantityString(R.plurals.set_restored, n.toInt(), n.toInt())
+        }
+        refresh()
+    }
+
+    /** Two devices removed each other: a removal the recovery phrase signs settles it (H1). */
+    fun removeWithPhrase(d: DeviceInfo, phrase: String) = viewModelScope.launch {
+        attempt { engine { it.removeDeviceWithPhrase(d.key, phrase) }; message.value = s(R.string.dev_removed, d.name) }
+        refresh()
+    }
+
     suspend fun exportEncrypted(passphrase: String): ByteArray? =
         try { engine { it.exportEncrypted(passphrase) } } catch (e: Exception) { failure.value = describe(e); null }
 
     fun setPaused(p: Boolean) = viewModelScope.launch { attempt { engine { it.setPaused(p) } }; refresh() }
+    fun setPreviews(on: Boolean) = viewModelScope.launch { attempt { engine { it.setPreviews(on) } }; refresh() }
 
     /** Copy a secret that is flagged sensitive (hidden from previews, API 33+) and clears itself after 30 s. */
     fun copySecret(secret: String) {
@@ -266,4 +295,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private fun clipboard() = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     override fun onCleared() { stop() }
+}
+
+/**
+ * Fetched file and image clips are written to the cache only so they can be shared, and kept just long enough for
+ * the receiving app to read them (L20). Called before each new one and whenever the app starts.
+ */
+internal fun pruneClipFiles(dir: File, maxAgeMs: Long = 10 * 60_000L, now: Long = System.currentTimeMillis()) {
+    dir.listFiles()?.forEach { if (now - it.lastModified() > maxAgeMs) it.delete() }
 }

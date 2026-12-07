@@ -2,9 +2,12 @@ name: ci
 on:
   push:
     branches: [main]
-    paths: ["crates/**", "Cargo.*", ".github/workflows/ci.yml"]
+    paths: ["crates/**", "Cargo.*", "apps/*/Cargo.lock", "deny.toml", ".cargo/**", ".github/workflows/ci.yml"]
   pull_request:
-    paths: ["crates/**", "Cargo.*", ".github/workflows/ci.yml"]
+    paths: ["crates/**", "Cargo.*", "apps/*/Cargo.lock", "deny.toml", ".cargo/**", ".github/workflows/ci.yml"]
+  schedule:
+    - cron: "17 6 * * 1" # weekly, for advisories published since the last change
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,10 +21,37 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: System packages (Bluetooth over D-Bus)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
       - name: test
         run: cargo test --workspace
+
+  # Known vulnerabilities, licences and crate sources (deny.toml, .cargo/audit.toml), and clippy's correctness and
+  # suspicious lints (H4).
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Tools
+        run: cargo install --locked cargo-audit --version 0.23.0 && cargo install --locked cargo-deny --version 0.22.3
+      - name: cargo audit (workspace and the Linux and Windows apps)
+        run: |
+          cargo audit
+          cargo audit -f apps/linux/Cargo.lock
+          cargo audit -f apps/windows/Cargo.lock
+      - name: cargo deny
+        run: cargo deny check
+      - name: System packages (Bluetooth over D-Bus)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -A clippy::all -D clippy::correctness -D clippy::suspicious

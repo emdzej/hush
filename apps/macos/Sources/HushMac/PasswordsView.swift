@@ -138,7 +138,9 @@ struct LoginDetail: View {
                         LabeledContent("Website") {
                             HStack {
                                 Text(e.url.isEmpty ? "—" : e.url).textSelection(.enabled)
-                                if let u = URL(string: e.url.contains("://") ? e.url : "https://" + e.url), !e.url.isEmpty {
+                                // Web addresses only: an entry synced from another device must not launch any other URL handler (L30).
+                                if let u = URL(string: e.url.contains("://") ? e.url : "https://" + e.url), !e.url.isEmpty,
+                                   let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http" {
                                     Button { NSWorkspace.shared.open(u) } label: { Image(systemName: "arrow.up.right.square") }
                                         .buttonStyle(.borderless).accessibilityLabel("Open website").testID("login-open")
                                 }
@@ -165,6 +167,7 @@ struct LoginDetail: View {
                                 Button { Paster.copySecret(e.password); model.show(String(localized: "Password copied; it clears in 30 seconds")) } label: { Image(systemName: "doc.on.doc") }
                                     .buttonStyle(.borderless).accessibilityLabel("Copy password").testID("login-copy-password")
                             }
+                            .secretOnScreen(reveal, model)
                         }
                     }
                     if !e.otp.isEmpty {
@@ -421,7 +424,32 @@ struct OneTimeCodeRow: View {
             }
         }
         .onDisappear { code = nil }
+        .secretOnScreen(true, model)
     }
+}
+
+/// Counts a view that shows a secret in `AppModel.secretsOnScreen` while `shown`, so the window stays out of capture.
+struct SecretOnScreen: ViewModifier {
+    let shown: Bool
+    @ObservedObject var model: AppModel
+    @State private var counted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { set(shown) }
+            .onChange(of: shown) { _, v in set(v) }
+            .onDisappear { set(false) }
+    }
+
+    private func set(_ v: Bool) {
+        guard v != counted else { return }
+        counted = v
+        model.secretsOnScreen += v ? 1 : -1
+    }
+}
+
+extension View {
+    func secretOnScreen(_ shown: Bool, _ model: AppModel) -> some View { modifier(SecretOnScreen(shown: shown, model: model)) }
 }
 
 /// QR codes in images, via Core Image (no camera, no screen recording).

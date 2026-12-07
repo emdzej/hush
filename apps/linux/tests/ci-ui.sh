@@ -28,6 +28,7 @@ start A "Device A" 4433
 H A init --name "CI Home" >/dev/null
 printf 'Title,URL,Username,Password,Notes,OTPAuth\nExample Mail,https://mail.example.org,demo@example.org,demo-pass-1,,otpauth://totp/Example%%20Mail:demo@example.org?secret=JBSWY3DPEHPK3PXP&issuer=Example%%20Mail\n' >"$OUT/seed.csv"
 H A vault import "$OUT/seed.csv" >/dev/null; rm -f "$OUT/seed.csv"
+H A previews on >/dev/null   # previews are off by default; the test reads the clip text on another device
 H A send "hello from A" >/dev/null
 
 # --- first run: create an identity (light, then dark)
@@ -42,7 +43,7 @@ for run in "create:B1:4441:" "create:B3:4443:dark" "create:B4:4445:pl"; do
   HUSH_HOME=$OUT/$dev XDG_CONFIG_HOME=$OUT/$dev-cfg timeout 120 "$APP" --uitest create --snapshot-dir "$OUT/shots-$dev" >"$OUT/uitest-$dev.log" 2>&1 || bad "uitest create on $dev (see uitest-$dev.log)"
   [ "$(H $dev status --json 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin).get("initialized"))' 2>/dev/null)" = "True" ] || bad "$dev is not initialized after the flow"
   # The recovery phrase must never reach a log.
-  python3 - "$(ls "$OUT/shots-$dev"/*.txt | head -1)" "$OUT/uitest-$dev.log" "$OUT/$dev.hushd.log" <<'PY' || bad "recovery words found in a log"
+  python3 - "$OUT/shots-$dev/test-words.txt" "$OUT/uitest-$dev.log" "$OUT/$dev.hushd.log" <<'PY' || bad "recovery words found in a log"
 import re, sys
 words = [l.split(". ", 1)[1].strip() for l in open(sys.argv[1]) if re.match(r"^\d+\. ", l)]
 assert len(words) == 24, len(words)
@@ -52,11 +53,7 @@ for log in sys.argv[2:]:
         if len(hits) >= 4:
             print("log", log, "has", len(hits), "recovery words on one line"); sys.exit(1)
 PY
-  if [ "$theme" = pl ]; then
-    head -1 "$OUT/shots-$dev"/*.txt | grep -q "^Fraza odzyskiwania Hush" && echo "polish recovery file: ok" || bad "recovery file is not Polish under LANGUAGE=pl"
-  else
-    head -1 "$OUT/shots-$dev"/*.txt | grep -q "^Hush recovery phrase" || bad "recovery file is not English"
-  fi
+  rm -f "$OUT/shots-$dev/test-words.txt"
 done
 unset GTK_THEME LANGUAGE LC_ALL
 export LANG=C.UTF-8
@@ -80,6 +77,7 @@ for i in $(seq 1 240); do [ -f "$OUT/shots-join/ready-for-c" ] && break; sleep 1
 start C "Device C" 4444
 CCODE=$(H C join 127.0.0.1:4442 2>&1 | grep -oE '[0-9]{3} [0-9]{3}' | head -1)
 [ -n "$CCODE" ] || bad "device C got no join code"
+H C confirm yes >/dev/null || bad "device C could not confirm its code"
 echo "$CCODE" >"$OUT/shots-join/c-code.txt"
 
 wait $APPPID; RC=$?

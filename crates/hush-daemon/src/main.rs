@@ -8,11 +8,44 @@ fn arg(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1).cloned())
 }
 
+const USAGE: &str = "hushd [--data-dir DIR] [--name NAME] [--listen ADDR:PORT] [--profile NAME] [--no-mdns] [--no-clipboard] [--ble|--no-ble] [--keystore file|os] [--extra-socket PATH] [--backup-dir DIR|--no-backups] [--lock-after SECS|--no-lock]";
+const WITH_VALUE: &[&str] = &["--data-dir", "--name", "--listen", "--profile", "--keystore", "--extra-socket", "--backup-dir", "--lock-after"];
+const SWITCHES: &[&str] = &["--no-mdns", "--no-clipboard", "--ble", "--no-ble", "--no-backups", "--no-lock", "-h", "--help"];
+
+/// Splits `--flag=value` into two arguments and refuses anything unknown. A misspelt or unsupported flag used to be
+/// ignored, so `--data-dir=/tmp/x` quietly ran on (and created keys in) the real data folder.
+fn parse_args(raw: impl IntoIterator<Item = String>) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    let mut raw = raw.into_iter();
+    while let Some(a) = raw.next() {
+        let (flag, inline) = match a.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f.to_owned(), Some(v.to_owned())),
+            _ => (a, None),
+        };
+        if WITH_VALUE.contains(&flag.as_str()) {
+            let v = inline.or_else(|| raw.next()).ok_or_else(|| format!("{flag} needs a value"))?;
+            out.extend([flag, v]);
+        } else if SWITCHES.contains(&flag.as_str()) {
+            if inline.is_some() { return Err(format!("{flag} takes no value")); }
+            out.push(flag);
+        } else {
+            return Err(format!("unknown argument {flag}"));
+        }
+    }
+    Ok(out)
+}
+
 #[tokio::main]
 async fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = match parse_args(std::env::args().skip(1)) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("hushd: {e}\nusage: {USAGE}");
+            std::process::exit(2);
+        }
+    };
     if args.iter().any(|a| a == "-h" || a == "--help") {
-        println!("hushd [--data-dir DIR] [--name NAME] [--listen ADDR:PORT] [--profile NAME] [--no-mdns] [--no-clipboard] [--ble|--no-ble] [--keystore file|os] [--extra-socket PATH]");
+        println!("{USAGE}");
         return;
     }
     let data_dir = arg(&args, "--data-dir").map(Into::into).unwrap_or_else(paths::default_data_dir);
@@ -52,7 +85,14 @@ async fn main() {
                 }
             }
         }
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(windows)]
+        {
+            // DPAPI needs nothing installed, so it is used even with `--keystore file`; it reads
+            // the plain files older versions wrote and rewrites them protected (M8).
+            let _ = want_file;
+            Arc::new(hush_keystore::windows::DpapiStore::new(data_dir.join("keys")).expect("create key directory"))
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             let _ = want_file;
             eprintln!("note: using a file-based key store; a native OS store is not implemented on this platform yet");
@@ -64,11 +104,27 @@ async fn main() {
     cfg.profile = profile;
     cfg.device_name = arg(&args, "--name").unwrap_or_else(system_device_name);
     cfg.listen = arg(&args, "--listen").map(|a| a.parse().expect("--listen expects ADDR:PORT")).unwrap_or_else(|| "0.0.0.0:4433".parse().unwrap());
+    // Daily backups only the recovery phrase opens. By default inside the data folder, which needs no permission
+    // prompt and which system backups (Time Machine and the like) cover; the settings can point it elsewhere.
+    cfg.backup_dir = if args.iter().any(|a| a == "--no-backups") { None } else { Some(arg(&args, "--backup-dir").map(std::path::PathBuf::from).unwrap_or_else(|| data_dir.join("backups"))) };
     cfg.mdns = !args.iter().any(|a| a == "--no-mdns");
     cfg.clipboard = !args.iter().any(|a| a == "--no-clipboard");
     // Bluetooth: on by default. On macOS only inside Hush.app, whose Info.plist explains the permission (macOS ends
     // a process that touches Bluetooth without one); a bare hushd needs --ble.
     let in_app_bundle = std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/Contents/MacOS/")).unwrap_or(false);
+    // Lock after 5 minutes without a sensitive request; unlocking asks for Touch ID or the login password (macOS),
+    // Windows Hello (Windows) or the user's password through polkit (Linux). Where the machine has no such means
+    // (no Hello set up, the polkit action not installed), hushd says so and does not lock (H2, H6).
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    if !args.iter().any(|a| a == "--no-lock") && !hush_daemon::presence::available() {
+        eprintln!("hushd: no way to confirm it is you on this machine (Windows Hello not set up, or the polkit action not installed): passwords stay unlocked");
+    }
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    if !args.iter().any(|a| a == "--no-lock") && hush_daemon::presence::available() {
+        let secs = arg(&args, "--lock-after").map(|s| s.parse::<u64>().expect("--lock-after expects seconds")).unwrap_or(300);
+        cfg.lock_after = Some(std::time::Duration::from_secs(secs.max(10)));
+        cfg.presence = Some(std::sync::Arc::new(hush_daemon::presence::verify));
+    }
     cfg.ble = if args.iter().any(|a| a == "--no-ble") { false } else { args.iter().any(|a| a == "--ble") || !cfg!(target_os = "macos") || in_app_bundle };
 
     let d = match Daemon::start(cfg).await {
@@ -115,4 +171,25 @@ fn system_device_name() -> String {
         run("hostnamectl", &["--pretty"]).or_else(|| std::fs::read_to_string("/etc/hostname").ok().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()))
     };
     pick.or_else(|| std::env::var("HOSTNAME").ok()).or_else(|| std::env::var("HOST").ok()).unwrap_or_else(|| "device".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_args;
+    fn p(a: &[&str]) -> Result<Vec<String>, String> { parse_args(a.iter().map(|s| s.to_string())) }
+
+    #[test]
+    fn equals_form_is_the_same_as_two_arguments() {
+        assert_eq!(p(&["--data-dir=/tmp/x", "--no-mdns"]).unwrap(), ["--data-dir", "/tmp/x", "--no-mdns"]);
+        assert_eq!(p(&["--data-dir", "/tmp/x"]).unwrap(), ["--data-dir", "/tmp/x"]);
+        assert_eq!(p(&["--name=a=b"]).unwrap(), ["--name", "a=b"]);
+    }
+
+    #[test]
+    fn unknown_or_incomplete_arguments_are_refused() {
+        assert!(p(&["--datadir", "/tmp/x"]).is_err());
+        assert!(p(&["--data-dir"]).is_err());
+        assert!(p(&["--no-mdns=1"]).is_err());
+        assert!(p(&["stray"]).is_err());
+    }
 }

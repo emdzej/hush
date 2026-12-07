@@ -75,7 +75,18 @@ fn resolve_entry(d: &Daemon, q: &str) -> Result<hush_core::oplog::EntryId> {
 
 pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
     use IpcReq::*;
+    if req.needs_unlock() {
+        d.require_unlocked()?;
+    }
     Ok(match req {
+        Unlock { reason } => {
+            d.unlock(reason.as_deref().unwrap_or("")).await?;
+            json!({})
+        }
+        Lock => {
+            d.lock();
+            json!({})
+        }
         Status => serde_json::to_value(d.status()).unwrap(),
         Init { name } => json!({ "phrase": d.init_named(name.as_deref().unwrap_or(""))? }),
         SetIdentityName { name } => {
@@ -87,19 +98,25 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             json!({})
         }
         Devices => json!(d.devices()?.iter().map(|c| json!({"name": c.name, "key": hex::encode(c.device), "issued_ms": c.issued_at_ms, "this": c.device == d.device_key()})).collect::<Vec<_>>()),
-        DeviceRemove { target } => {
+        DeviceRemove { target, phrase } => {
             let t = target.to_lowercase();
-            let certs = d.devices()?;
+            let certs = if phrase.is_some() { d.all_devices() } else { d.devices()? };
             let m: Vec<_> = certs.iter().filter(|c| c.name.to_lowercase() == t || hex::encode(c.device).starts_with(&t)).collect();
             match m.len() {
                 0 => return Err(Error::msg(format!("no device matches '{target}'"))),
-                1 => d.remove_device(&m[0].device).await?,
+                1 => match &phrase {
+                    Some(p) => d.remove_device_with_phrase(p, &m[0].device).await?,
+                    None => {
+                        d.confirm(&format!("remove “{}” from your Hush network", m[0].name)).await?;
+                        d.remove_device(&m[0].device).await?
+                    }
+                },
                 _ => return Err(Error::msg("several devices match; use the key prefix from `hush devices`")),
             }
             json!({})
         }
         Peers => json!(d.peers().into_iter().map(|(name, key, connected, addrs)| json!({"name": name, "key": key, "connected": connected, "addrs": addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>()})).collect::<Vec<_>>()),
-        Discovered => json!(d.discovered().into_iter().map(|x| json!({"name": x.name, "identity_name": x.identity_name, "key": x.key, "net": x.net, "addrs": x.addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>(), "ours": d.status().net_id.as_deref() == Some(x.net.as_str())})).collect::<Vec<_>>()),
+        Discovered => json!(d.discovered().into_iter().map(|x| json!({"name": x.name, "identity_name": x.identity_name, "key": x.key, "net": x.net, "addrs": x.addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>(), "ours": x.ours})).collect::<Vec<_>>()),
         PeerAdd { addr } => {
             d.add_peer(addr.parse().map_err(|_| Error::msg("expected host:port as an IP address and port"))?);
             json!({})
@@ -118,8 +135,16 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             };
             json!({ "code": d.join_start(addrs).await? })
         }
+        JoinConfirm { same_code } => {
+            d.join_confirm(same_code)?;
+            json!({})
+        }
         Pending => json!(d.pending().into_iter().map(|(code, name, key)| json!({"code": code, "name": name, "key": key})).collect::<Vec<_>>()),
         Approve { code } => {
+            // The person confirms this approval itself, named and with its code (M14).
+            let digits = |s: &str| s.chars().filter(|c| c.is_ascii_digit()).collect::<String>();
+            let name = d.pending().into_iter().find(|(c, _, _)| digits(c) == digits(&code)).map(|(_, n, _)| n).ok_or_else(|| Error::msg("no pending join with that code"))?;
+            d.confirm(&format!("approve “{name}” ({code}) joining your Hush network")).await?;
             d.resolve_join(&code, true)?;
             json!({})
         }
@@ -159,6 +184,16 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
         Pause { paused } => {
             d.inner.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
             json!({ "paused": paused })
+        }
+        SameSite { urls, service } => json!(urls.iter().map(|u| hush_vault::site::same_site(u, &service)).collect::<Vec<_>>()),
+        Previews { on } => {
+            d.set_previews(on)?;
+            json!({ "previews": on })
+        }
+        ClipboardSecret { text, clear_after_secs } => {
+            let secs = clear_after_secs.unwrap_or(30).clamp(1, 300);
+            crate::clipboard::set_secret(&text, std::time::Duration::from_secs(secs)).map_err(Error::msg)?;
+            json!({ "clears_after_secs": secs })
         }
         VaultList => json!(d.vault_list()?),
         VaultGet { query } => {
@@ -202,7 +237,11 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             }
             json!({ "imported": n })
         }
-        VaultExport { passphrase } => json!({ "data": B64.encode(hush_vault::export_encrypted(&d.vault_all()?, &passphrase)?) }),
+        VaultExport { passphrase } => {
+            hush_vault::check_passphrase(&passphrase)?;
+            d.confirm("export every password to a file").await?;
+            json!({ "data": B64.encode(hush_vault::export_encrypted(&d.vault_all()?, &passphrase)?) })
+        }
         VaultImportEncrypted { data, passphrase } => {
             let entries = hush_vault::import_encrypted(&B64.decode(data).map_err(|_| Error::msg("bad base64"))?, &passphrase)?;
             let n = entries.len();
@@ -210,6 +249,26 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
                 d.vault_put(None, e)?;
             }
             json!({ "imported": n })
+        }
+        BackupNow { path } => {
+            let p = match path {
+                Some(p) => {
+                    let p = std::path::PathBuf::from(p);
+                    d.backup_to(&p)?;
+                    p
+                }
+                None => d.backup_now()?,
+            };
+            json!({ "path": p.display().to_string() })
+        }
+        BackupData => json!({ "data": B64.encode(d.backup_bytes()?) }),
+        BackupDir { path } => {
+            d.set_backup_dir(path.as_deref().map(std::path::Path::new))?;
+            json!({})
+        }
+        RestoreBackup { phrase, data } => {
+            let bytes = B64.decode(data).map_err(|_| Error::msg("bad base64"))?;
+            json!({ "restored": d.restore_backup(&phrase, &bytes)? })
         }
         Shutdown => {
             tokio::spawn(async {
@@ -222,7 +281,7 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
 }
 
 /// Serve one client: one JSON request per line in, one JSON reply per line out.
-async fn serve_stream<S>(d: Daemon, stream: S)
+async fn serve_stream<S>(d: Daemon, stream: S, peer: Option<u32>)
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
 {
@@ -231,7 +290,10 @@ where
     let mut lines = BufReader::new(r).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         let resp = match serde_json::from_str::<IpcReq>(&line) {
-            Ok(req) => match handle(&d, req).await {
+            Ok(req) => match {
+                crate::presence::set_requester(peer);
+                handle(&d, req).await
+            } {
                 Ok(data) => IpcResp { ok: true, data, error: None },
                 Err(e) => IpcResp { ok: false, data: Value::Null, error: Some(e.to_string()) },
             },
@@ -252,14 +314,34 @@ pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
     use tokio::net::UnixListener;
 
     let _ = std::fs::remove_file(path);
-    let listener = UnixListener::bind(path)?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
-    }
+    // Bound inside the owner-only data folder, made 0600, then moved into place, so the socket is never reachable by
+    // others, even briefly. A socket elsewhere (`--extra-socket`) leaves its folder's permissions alone.
+    let staging = d.data_dir().join(format!(".sock-{}", std::process::id()));
+    let _ = std::fs::remove_file(&staging);
+    let listener = match UnixListener::bind(&staging) {
+        Ok(l) => {
+            std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o600))?;
+            if std::fs::rename(&staging, path).is_ok() {
+                l
+            } else {
+                // Another file system: bind in place instead.
+                drop(l);
+                let _ = std::fs::remove_file(&staging);
+                let l = UnixListener::bind(path)?;
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+                l
+            }
+        }
+        Err(_) => {
+            let l = UnixListener::bind(path)?;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+            l
+        }
+    };
     loop {
         let (stream, _) = listener.accept().await?;
-        tokio::spawn(serve_stream(d.clone(), stream));
+        let peer = stream.peer_cred().ok().and_then(|c| c.pid()).and_then(|p| u32::try_from(p).ok());
+        tokio::spawn(serve_stream(d.clone(), stream, peer));
     }
 }
 
@@ -269,12 +351,19 @@ pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
 pub async fn serve(d: Daemon, path: &Path) -> Result<()> {
     use tokio::net::windows::named_pipe::ServerOptions;
     let name = path.to_string_lossy().into_owned();
-    let mut server = ServerOptions::new().first_pipe_instance(true).reject_remote_clients(true).create(&name)?;
+    // Owner-only: this user is the owner, and the DACL lets nobody else open it (M8). Clients check the owner (M24).
+    let mut sec = hush_client::winsec::OwnerOnly::new()?;
+    fn create(sec: &mut hush_client::winsec::OwnerOnly, name: &str, first: bool) -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeServer> {
+        let attrs = &mut sec.attrs as *mut _ as *mut std::ffi::c_void;
+        // SAFETY: the attributes and the descriptor they point to live in `sec`, which outlives the call.
+        unsafe { ServerOptions::new().first_pipe_instance(first).reject_remote_clients(true).create_with_security_attributes_raw(name, attrs) }
+    }
+    let mut server = create(&mut sec, &name, true)?;
     loop {
         server.connect().await?;
         let connected = server;
-        server = ServerOptions::new().reject_remote_clients(true).create(&name)?;
-        tokio::spawn(serve_stream(d.clone(), connected));
+        server = create(&mut sec, &name, false)?;
+        tokio::spawn(serve_stream(d.clone(), connected, None));
     }
 }
 

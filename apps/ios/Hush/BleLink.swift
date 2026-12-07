@@ -47,7 +47,8 @@ final class BleLink: NSObject, CBPeripheralManagerDelegate, LinkSink, @unchecked
 
     func send(link: UInt32, frame: Data) {
         q.async {
-            self.pending.append((link, frame))
+            // Bounded: if the radio stalls, frames are dropped rather than queued without end; QUIC resends.
+            if self.pending.count < 4096 { self.pending.append((link, frame)) }
             self.flush()
         }
     }

@@ -184,29 +184,14 @@ async fn create(r: &Run) {
         }
     }
     r.ok("every word is numbered");
+    // For the CI log check only (a throwaway test identity): ci-ui.sh reads these to make sure no log holds them.
+    let _ = std::fs::write(r.dir.join("test-words.txt"), words.iter().map(|w| format!("{w}\n")).collect::<String>());
     let cont = find_any("phrase-continue").unwrap();
     if cont.is_sensitive() {
         r.fail("Continue is enabled before the box is ticked");
     }
     r.ok("Continue is disabled until \"I wrote it down\" is ticked");
     r.shot(&format!("{tag}02-phrase")).await;
-
-    // "Save to file…": the file dialog itself is not driven, but the code behind it is.
-    let file = r.dir.join("Hush recovery phrase.txt");
-    if let Err(e) = r.m.write_phrase_file(&file) {
-        r.fail(&format!("saving the phrase failed: {e}"));
-    }
-    let text = std::fs::read_to_string(&file).unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
-    if mode != 0o600 {
-        r.fail(&format!("phrase file mode is {mode:o}, expected 600"));
-    }
-    let head = format!("{}\n{}\n\n1. ", crate::i18n::tr("Hush recovery phrase"), crate::i18n::tr("Anyone with these words can rebuild your identity. Keep this file offline."));
-    if !text.starts_with(&head) || text.lines().count() != 3 + 24 {
-        r.fail("phrase file content is not in the agreed format");
-    }
-    r.ok("phrase file has the agreed format and mode 0600");
 
     find_any("wrote-it-down").unwrap().downcast::<gtk::CheckButton>().unwrap().set_active(true);
     r.until("Continue enabled after ticking", 5, || find_any("phrase-continue").map(|w| w.is_sensitive()).unwrap_or(false)).await;
@@ -240,6 +225,8 @@ async fn join(r: &Run) {
     std::fs::write(r.dir.join("join-code.txt"), &code).unwrap();
     r.ok(&format!("the joining code is shown ({} chars)", code.len()));
     r.shot("10-joining").await;
+    // The person checks the code here as well; the join finishes only then.
+    r.click("join-same");
 
     // The script compares the code with the other device and approves.
     r.until("approved by the other device: main window", 120, || r.m.page() == "main").await;
@@ -324,6 +311,13 @@ async fn join(r: &Run) {
     r.ok("the pending code matches the joining device's code");
     r.shot("14-devices-pending").await;
     r.click("approve");
+    // Approve asks first, repeating the code (M14).
+    r.until("approve asks first", 10, || find_any("approve-confirm").is_some()).await;
+    if crate::model::digits(&r.text_of("approve-confirm-code")) != crate::model::digits(&theirs) {
+        r.fail("the approval question does not repeat the joining device's code");
+    }
+    r.ok("the approval question repeats the code");
+    r.click("approve-confirm");
     r.until("approval removes the request and lists the new device", 60, || find_any("pending-code").is_none() && any_label_contains("Device C")).await;
     r.shot("15-devices").await;
 

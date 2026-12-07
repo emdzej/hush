@@ -6,7 +6,7 @@ To przewodnik po codziennym używaniu Hush, od pierwszego urządzenia po odzyski
 
 Otwórz Hush. Za pierwszym razem okno pokazuje ekran powitalny: nadaj tożsamości nazwę (zwykle własne imię; pozostałe urządzenia zobaczą ją przy dołączaniu) i wybierz **Utwórz tożsamość**.
 
-Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze albo użyj **Zapisz do pliku…** i trzymaj plik poza siecią. Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska.
+Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze; Hush nie zapisuje ich do pliku. Odtwarzają Twoją tożsamość, jeśli kiedykolwiek stracisz wszystkie urządzenia; nikt inny jej za Ciebie nie odzyska.
 
 <div class="shots">
 <figure><img src="/screens/mac-welcome.png" alt="Ekran powitalny Hush w macOS" /><figcaption>Ekran powitalny na Macu.</figcaption></figure>
@@ -20,7 +20,7 @@ Hush pokaże wtedy **24 słowa odzyskiwania, tylko raz**. Zapisz je na papierze 
 ::: details Z wiersza poleceń
 ```sh
 hushd &
-hush init --name "Alex"            # --save slowa.txt zapisze też słowa do nowego pliku tylko dla Ciebie
+hush init --name "Alex"            # zapisz 24 słowa na papierze
 ```
 :::
 
@@ -38,14 +38,17 @@ Na nowym urządzeniu wybierz **Dołącz do moich urządzeń**. Pobliskie tożsam
 <figure><img src="/screens/mac-window-devices.png" alt="Zatwierdzanie prośby o dołączenie w macOS" /><figcaption>Zatwierdź na urządzeniu, które już masz, tylko jeśli kod się zgadza.</figcaption></figure>
 </div>
 
-Zatwierdzaj tylko wtedy, gdy kody są identyczne. Inny kod oznacza, że coś stoi między urządzeniami, więc odrzuć prośbę. Urządzenia w jednej sieci znajdują się same; przez VPN, np. Tailscale, wpisz adres drugiego urządzenia (strona **Urządzenia** pokazuje adresy tego urządzenia w sieci lokalnej i w Tailscale).
+Zatwierdzaj tylko wtedy, gdy kody są identyczne, i potwierdź to na nowym urządzeniu. Inny kod oznacza, że coś stoi między urządzeniami, więc odrzuć tam prośbę, a na nowym urządzeniu odpowiedz **Nie**. Urządzenia w jednej sieci znajdują się same; przez VPN, np. Tailscale, wpisz adres drugiego urządzenia (strona **Urządzenia** pokazuje adresy tego urządzenia w sieci lokalnej i w Tailscale).
 
 ::: details Z wiersza poleceń
 ```text
 $ hush join "MacBook Pro"             # albo adres: hush join 100.64.0.7:4433
-Check that the other device shows this code, then approve it there:
+This device shows the code
 
     847 045
+
+The other device shows a code too. Approve there only if it is this one.
+Does the other device show 847 045? [yes/no] yes
 
 $ hush pending                        # na urządzeniu, któremu ufasz
 847 045  iPhone  (2e019019aa31f0c7)
@@ -81,8 +84,8 @@ Warto wiedzieć:
 
 - Historia trwa domyślnie **24 godziny**. Przypnij element, by go zachować.
 - Działają tekst, obrazy i pliki, do 100 MB każdy. Zapiszesz plik przez `hush paste --remote -o plik`.
-- `hush secret "tok_abc"` wysyła coś bez podglądu, co znika po 60 sekundach.
-- W macOS to, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane. Gdzie indziej włącz **Wstrzymaj zapisywanie tego, co kopiuję** w Ustawieniach (albo `hush pause`) przed pracą z wrażliwymi danymi.
+- `hush secret` wysyła coś bez podglądu, co znika po 60 sekundach. Wpisz to po znaku zachęty albo przekaż potokiem; nigdy nie jest brane z wiersza poleceń, gdzie zobaczyłyby to inne programy i historia powłoki.
+- To, co menedżer haseł oznaczy jako poufne, nigdy nie jest zapisywane (w macOS, Windowsie i KDE). Przy innych wrażliwych danych najpierw włącz **Wstrzymaj zapisywanie tego, co kopiuję** w Ustawieniach (albo `hush pause`).
 - Element z innego urządzenia nigdy nie trafia do Twojego schowka, dopóki go nie wybierzesz.
 
 <div class="shots phones">
@@ -105,7 +108,9 @@ Potem używaj ich bez kopiowania:
 
 - **Enter** wpisuje hasło w pole. Jest wysyłane jako naciśnięcia klawiszy, więc nigdy nie dotyka schowka.
 - **Tab** wpisuje nazwę użytkownika, Tab, a potem hasło.
-- Lista zawęża się do witryny lub aplikacji, w której jesteś; wyczyść ten filtr, by zobaczyć wszystko.
+- Lista zawęża się do witryny lub aplikacji, w której jesteś; wyczyść ten filtr, by zobaczyć wszystko. Gdy dopasowanie pochodzi tylko z tytułu okna, który może ustawić każda strona, pierwszy Enter tylko o tym mówi, a drugi wpisuje.
+- Hush wpisuje tylko do okna, nad którym otworzył się wybór. Jeśli w trakcie wpisywania na wierzch wyjdzie inne okno, przerywa.
+- Klawisze cyfr wybierają schowki; hasło nigdy nie jest wpisywane jednym klawiszem.
 - Aby pokazać lub skopiować, użyj klawiszy pokazania i kopiowania. Skopiowane hasło znika ze schowka po 30 sekundach.
 - Na iPhonie włącz Hush w Ustawienia > Ogólne > Autouzupełnianie i hasła: pola logowania zaproponują dane z Hush po Face ID.
 
@@ -123,7 +128,7 @@ Strona **Urządzenia** pokazuje wszystkie urządzenia tożsamości i to, czy są
 <figure><img src="/screens/mac-window-settings.png" alt="Ustawienia w macOS z nazwą tożsamości" /><figcaption>Ustawienia na Macu: nazwa tożsamości, wstrzymywanie, skróty.</figcaption></figure>
 </div>
 
-Aby wycofać urządzenie, które zgubiłeś lub sprzedałeś, wybierz przy nim **Usuń…**. Pozostałe urządzenia przestają mu ufać, a hasła przechodzą na nowy klucz, którego ono nie dostanie. Zachowuje to, co zdążyło zsynchronizować, więc po utracie urządzenia zmień też ważne hasła.
+Aby wycofać urządzenie, które zgubiłeś lub sprzedałeś, wybierz przy nim **Usuń…**. Pozostałe urządzenia przestają mu ufać, a hasła przechodzą na nowy klucz, którego ono nie dostanie. Jeśli znów połączy się z siecią, skasuje swoje hasła i schowek; urządzenie w cudzych rękach może tego nie zrobić, więc po utracie urządzenia zmień też ważne hasła.
 
 ::: details Z wiersza poleceń
 ```text
@@ -138,14 +143,15 @@ $ hush rename "Alex"
 
 ## 6. Kopia zapasowa i odzyskiwanie
 
-Kopia to plik zaszyfrowany frazą: **Eksportuj zaszyfrowaną kopię…** na stronie Hasła (albo `hush vault export kopia.hush`). Rób ją od czasu do czasu.
+Twoje komputery codziennie zapisują kopię haseł i trzymają siedem ostatnich. Otworzą ją tylko 24 słowa, więc można ją trzymać na wspólnym dysku albo pendrivie. Gdzie trafiają, opisuje [Kopie zapasowe](/pl/guide/identity#kopie-zapasowe). Możesz też wyeksportować plik zaszyfrowany frazą: **Eksportuj zaszyfrowaną kopię…** na stronie Hasła (albo `hush vault export kopia.hush`).
 
-Jeśli stracisz **wszystkie** urządzenia, potrzebujesz 24 słów i kopii. Na świeżej instalacji wybierz **Nie mam już żadnego urządzenia**, wpisz słowa, a potem **Importuj kopię Hush…**.
+Jeśli skonfigurujesz nowe urządzenie 24 słowami, gdy inne Twoje urządzenie wciąż działa, dostanie od niego wszystko z powrotem. Jeśli stracisz **wszystkie** urządzenia, potrzebujesz 24 słów i kopii. Na świeżej instalacji wybierz **Nie mam już żadnego urządzenia**, wpisz słowa, a potem **Importuj kopię Hush…**.
 
 ::: details Z wiersza poleceń
 ```sh
 hush restore                              # pyta o 24 słowa
-hush vault import-encrypted kopia.hush
+hush restore-backup "Hush backup 2026-12-05 1430.hushbackup"
+hush vault import-encrypted kopia.hush    # eksport zaszyfrowany frazą
 ```
 :::
 

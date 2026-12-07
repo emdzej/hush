@@ -46,6 +46,20 @@ pub struct ClipMeta {
     /// Sent as a secret: no preview, short lifetime.
     #[serde(default)]
     pub secret: bool,
+    /// The origin device's signature over everything above (`signing_bytes`), so no other device can announce a
+    /// clip in its name or alter one on the way (M11).
+    #[serde(default)]
+    pub sig: Vec<u8>,
+}
+
+impl ClipMeta {
+    /// What the origin signs: a domain label and the announcement without its signature.
+    pub fn signing_bytes(&self) -> Vec<u8> {
+        let unsigned = ClipMeta { sig: Vec::new(), ..self.clone() };
+        let mut buf = b"hush/clip-announce/v1".to_vec();
+        ciborium::into_writer(&unsigned, &mut buf).expect("encoding to memory");
+        buf
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +94,10 @@ CREATE TABLE IF NOT EXISTS clips (
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS revoked (device BLOB PRIMARY KEY, rec BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS certs (device BLOB PRIMARY KEY, cert BLOB NOT NULL);
+-- Every device certificate (kind 0) and removal (kind 1) ever accepted, keyed by its statement hash. Only
+-- grows: which ones count is worked out from all of them (hush_core::membership). Replaces `certs` and
+-- `revoked`, which held one record per device.
+CREATE TABLE IF NOT EXISTS membership (hash BLOB PRIMARY KEY, kind INTEGER NOT NULL, rec BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS clips_created ON clips (created_ms DESC);
 ";
 
@@ -103,8 +121,44 @@ impl Store {
         // WAL and a busy timeout let a second process (an iOS extension) read while the app writes.
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        // Deleted clips and entries are overwritten with zeros rather than left in free pages (L7).
+        db.pragma_update(None, "secure_delete", "ON")?;
         db.execute_batch(SCHEMA)?;
-        Ok(Self { db })
+        let s = Self { db };
+        s.migrate_membership()?;
+        Ok(s)
+    }
+
+    /// Move records from the one-per-device tables into `membership`, once.
+    fn migrate_membership(&self) -> Result<()> {
+        let n: i64 = self.db.query_row("SELECT count(*) FROM certs", [], |r| r.get(0))?;
+        let m: i64 = self.db.query_row("SELECT count(*) FROM revoked", [], |r| r.get(0))?;
+        if n == 0 && m == 0 {
+            return Ok(());
+        }
+        let certs: Vec<Vec<u8>> = self.db.prepare("SELECT cert FROM certs")?.query_map([], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?;
+        for b in certs {
+            if let Ok(c) = ciborium::from_reader::<hush_core::identity::DeviceCert, _>(b.as_slice()) {
+                self.put_cert(&c)?;
+            }
+        }
+        let revs: Vec<Vec<u8>> = self.db.prepare("SELECT rec FROM revoked")?.query_map([], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?;
+        for b in revs {
+            if let Ok(r) = ciborium::from_reader::<hush_core::identity::Revocation, _>(b.as_slice()) {
+                self.put_revocation(&r)?;
+            }
+        }
+        self.db.execute_batch("DELETE FROM certs; DELETE FROM revoked;")?;
+        Ok(())
+    }
+
+    /// Erase the vault and clips, for a device that was removed from its identity. Membership records stay,
+    /// so the device can tell whether it was let back in (and then sync again).
+    pub fn wipe_data(&self) -> Result<()> {
+        self.db.execute_batch("DELETE FROM ops; DELETE FROM clips;")?;
+        // Overwrite freed pages rather than leaving the content in the file.
+        let _ = self.db.execute_batch("VACUUM;");
+        Ok(())
     }
 
     // ---- ops -----------------------------------------------------------
@@ -145,41 +199,39 @@ impl Store {
         Ok(())
     }
 
-    pub fn put_cert(&self, cert: &hush_core::identity::DeviceCert) -> Result<()> {
+    pub fn meta_delete(&self, k: &str) -> Result<()> {
+        self.db.execute("DELETE FROM meta WHERE k = ?1", [k])?;
+        Ok(())
+    }
+
+    fn put_membership(&self, kind: i64, hash: &[u8], rec: &impl serde::Serialize) -> Result<bool> {
         let mut buf = Vec::new();
-        ciborium::into_writer(cert, &mut buf).map_err(|_| Error::Encoding)?;
-        self.db.execute(
-            "INSERT INTO certs (device, cert) VALUES (?1, ?2) ON CONFLICT(device) DO UPDATE SET cert = ?2",
-            params![&cert.device[..], buf],
-        )?;
-        Ok(())
+        ciborium::into_writer(rec, &mut buf).map_err(|_| Error::Encoding)?;
+        Ok(self.db.execute("INSERT OR IGNORE INTO membership (hash, kind, rec) VALUES (?1, ?2, ?3)", params![hash, kind, buf])? > 0)
     }
 
-    pub fn remove_cert(&self, device: &[u8; 32]) -> Result<()> {
-        self.db.execute("DELETE FROM certs WHERE device = ?1", [&device[..]])?;
-        Ok(())
-    }
-
-    pub fn certs(&self) -> Result<Vec<hush_core::identity::DeviceCert>> {
-        let mut stmt = self.db.prepare("SELECT cert FROM certs ORDER BY rowid")?;
-        let rows = stmt.query_map([], |r| r.get::<_, Vec<u8>>(0))?;
+    fn membership<T: serde::de::DeserializeOwned>(&self, kind: i64) -> Result<Vec<T>> {
+        let mut stmt = self.db.prepare("SELECT rec FROM membership WHERE kind = ?1 ORDER BY rowid")?;
+        let rows = stmt.query_map([kind], |r| r.get::<_, Vec<u8>>(0))?;
         rows.map(|b| ciborium::from_reader(b?.as_slice()).map_err(|_| Error::Encoding)).collect()
     }
 
-    pub fn put_revocation(&self, r: &hush_core::identity::Revocation) -> Result<()> {
-        let mut buf = Vec::new();
-        ciborium::into_writer(r, &mut buf).map_err(|_| Error::Encoding)?;
-        self.db.execute(
-            "INSERT INTO revoked (device, rec) VALUES (?1, ?2) ON CONFLICT(device) DO UPDATE SET rec = ?2",
-            params![&r.device[..], buf],
-        )?;
-        Ok(())
+    /// Keep a device certificate. Returns false if it was already here.
+    pub fn put_cert(&self, cert: &hush_core::identity::DeviceCert) -> Result<bool> {
+        self.put_membership(0, &cert.hash(), cert)
+    }
+
+    /// Every certificate held, whether it counts or not (see `hush_core::membership`).
+    pub fn certs(&self) -> Result<Vec<hush_core::identity::DeviceCert>> {
+        self.membership(0)
+    }
+
+    pub fn put_revocation(&self, r: &hush_core::identity::Revocation) -> Result<bool> {
+        self.put_membership(1, &r.hash(), r)
     }
 
     pub fn revocations(&self) -> Result<Vec<hush_core::identity::Revocation>> {
-        let mut stmt = self.db.prepare("SELECT rec FROM revoked ORDER BY rowid")?;
-        let rows = stmt.query_map([], |r| r.get::<_, Vec<u8>>(0))?;
-        rows.map(|b| ciborium::from_reader(b?.as_slice()).map_err(|_| Error::Encoding)).collect()
+        self.membership(1)
     }
 
     // ---- clips ---------------------------------------------------------
@@ -256,10 +308,15 @@ impl Store {
 
     /// Delete expired, unpinned clips (metadata and cached content). Returns the count.
     pub fn prune(&self, now_ms: u64) -> Result<usize> {
-        Ok(self.db.execute(
+        let n = self.db.execute(
             "DELETE FROM clips WHERE pinned = 0 AND expires_ms <= ?1",
             [now_ms as i64],
-        )?)
+        )?;
+        if n > 0 {
+            // Copy the deletion out of the write-ahead log, so old pages holding the content do not linger there.
+            let _ = self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        }
+        Ok(n)
     }
 
     fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Result<ClipRow>> {
@@ -292,6 +349,7 @@ mod tests {
             snippet: None,
             name: None,
             secret: false,
+            sig: Vec::new(),
         }
     }
 
@@ -387,12 +445,53 @@ mod tests {
         assert_eq!(s.meta_get("name").unwrap().unwrap(), b"mac2");
 
         let (id, _) = Identity::generate();
-        let cert = id.issue_cert(DeviceKey::generate().public(), "pixel", 1);
-        s.put_cert(&cert).unwrap();
-        s.put_cert(&cert).unwrap();
-        assert_eq!(s.certs().unwrap(), vec![cert.clone()]);
-        s.remove_cert(&cert.device).unwrap();
-        assert!(s.certs().unwrap().is_empty());
+        let dev = DeviceKey::generate().public();
+        let cert = hush_core::identity::issue_cert(&id, id.public(), dev, "pixel", None, 1);
+        assert!(s.put_cert(&cert).unwrap());
+        assert!(!s.put_cert(&cert).unwrap(), "the same record twice is kept once");
+        // A second certificate for the same device (a rename) is kept beside the first: membership needs both.
+        let renamed = hush_core::identity::issue_cert(&id, id.public(), dev, "pixel 2", None, 2);
+        s.put_cert(&renamed).unwrap();
+        assert_eq!(s.certs().unwrap(), vec![cert.clone(), renamed]);
+        let r = hush_core::identity::revoke(&id, id.public(), dev, 3, vec![]);
+        assert!(s.put_revocation(&r).unwrap());
+        assert_eq!(s.revocations().unwrap(), vec![r]);
+    }
+
+    #[test]
+    fn one_per_device_records_move_to_the_membership_table() {
+        use hush_core::identity::{DeviceKey, Identity};
+        let dir = tempfile::tempdir().unwrap();
+        let key = SecretKey::generate();
+        let (id, _) = Identity::generate();
+        let cert = hush_core::identity::issue_cert(&id, id.public(), DeviceKey::generate().public(), "old", None, 1);
+        {
+            let s = Store::open(dir.path().join("db"), &key).unwrap();
+            let mut buf = Vec::new();
+            ciborium::into_writer(&cert, &mut buf).unwrap();
+            s.db.execute("INSERT INTO certs (device, cert) VALUES (?1, ?2)", params![&cert.device[..], buf]).unwrap();
+        }
+        let s = Store::open(dir.path().join("db"), &key).unwrap();
+        assert_eq!(s.certs().unwrap(), vec![cert]);
+        let left: i64 = s.db.query_row("SELECT count(*) FROM certs", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
+    }
+
+    #[test]
+    fn wiping_erases_entries_and_clips_but_not_membership() {
+        use hush_core::identity::{DeviceKey, Identity};
+        let s = Store::open_in_memory(&SecretKey::generate()).unwrap();
+        let (id, _) = Identity::generate();
+        let dev = DeviceKey::generate();
+        s.put_cert(&hush_core::identity::issue_cert(&id, id.public(), dev.public(), "d", None, 1)).unwrap();
+        let op = hush_core::oplog::SignedOp::sign(
+            hush_core::oplog::Op { entry: [1; 16], hlc: hush_core::hlc::Hlc { wall_ms: 1, counter: 0 }, device: dev.public(), kind: hush_core::oplog::OpKind::Delete },
+            &dev,
+        );
+        s.append_op(&op).unwrap();
+        s.wipe_data().unwrap();
+        assert!(s.load_ops().unwrap().is_empty());
+        assert_eq!(s.certs().unwrap().len(), 1);
     }
 
     #[test]
@@ -401,5 +500,26 @@ mod tests {
         let m = meta(1, 0, 100, b"x");
         assert!(s.put_clip(&m).unwrap());
         assert!(!s.put_clip(&m).unwrap());
+    }
+
+    #[test]
+    fn a_clip_announcement_is_bound_to_its_origin() {
+        use hush_core::identity::{verify_device_sig, DeviceKey};
+        let origin = DeviceKey::generate();
+        let mut m = meta(1, 10, 100, b"hello");
+        m.origin = origin.public();
+        m.snippet = Some("hello".into());
+        m.sig = origin.sign(&m.signing_bytes());
+        assert!(verify_device_sig(&m.origin, &m.signing_bytes(), &m.sig).is_ok());
+        // Another device naming the same origin, or a changed preview, does not verify.
+        let other = DeviceKey::generate();
+        let forged = ClipMeta { sig: other.sign(&m.signing_bytes()), ..m.clone() };
+        assert!(verify_device_sig(&forged.origin, &forged.signing_bytes(), &forged.sig).is_err());
+        let altered = ClipMeta { snippet: Some("pay here".into()), ..m.clone() };
+        assert!(verify_device_sig(&altered.origin, &altered.signing_bytes(), &altered.sig).is_err());
+        // The signature survives storage.
+        let s = Store::open_in_memory(&hush_core::crypto::SecretKey::generate()).unwrap();
+        s.put_clip(&m).unwrap();
+        assert_eq!(s.clip(&m.id).unwrap().unwrap().meta.sig, m.sig);
     }
 }

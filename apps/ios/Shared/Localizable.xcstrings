@@ -21,6 +21,16 @@
         }
       }
     },
+    "%lld passwords restored": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywrócone hasła: %lld"
+          }
+        }
+      }
+    },
     "%lld. %@": {
       "shouldTranslate": false
     },
@@ -76,6 +86,16 @@
         }
       }
     },
+    "%u passwords restored": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywrócone hasła: %u"
+          }
+        }
+      }
+    },
     "A backup plus your 24-word recovery phrase restores everything if you lose every device.": {
       "localizations": {
         "pl": {
@@ -112,6 +132,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dodaj hasło albo zaimportuj eksport z Haseł Apple (aplikacja Hasła → Plik → Eksportuj)."
+          }
+        }
+      }
+    },
+    "All logins": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystkie hasła"
           }
         }
       }
@@ -166,6 +196,26 @@
         }
       }
     },
+    "Approve “%@” joining your devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatwierdź dołączenie „%@” do Twoich urządzeń"
+          }
+        }
+      }
+    },
+    "At least 8 characters, typed twice. You will need it to import the backup. It cannot be recovered.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co najmniej 8 znaków, wpisanych dwa razy. Będzie potrzebne do zaimportowania kopii. Nie da się go odzyskać."
+          }
+        }
+      }
+    },
     "AutoFill and keyboard": {
       "localizations": {
         "pl": {
@@ -196,6 +246,16 @@
         }
       }
     },
+    "Check the address before filling anything here. A site that only looks like yours is how passwords get stolen.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zanim cokolwiek tu wpiszesz, sprawdź adres. Strona, która tylko wygląda jak twoja, to sposób na kradzież haseł."
+          }
+        }
+      }
+    },
     "Check this code on your other device": {
       "localizations": {
         "pl": {
@@ -212,6 +272,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schowek"
+          }
+        }
+      }
+    },
+    "Confirmed. Waiting for approval on the other device.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potwierdzone. Czekam na zatwierdzenie na drugim urządzeniu."
           }
         }
       }
@@ -262,6 +332,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skopiowano. Zniknie po 30 sekundach."
+          }
+        }
+      }
+    },
+    "Copy a password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skopiuj hasło"
           }
         }
       }
@@ -366,6 +446,26 @@
         }
       }
     },
+    "Delete from all devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń ze wszystkich urządzeń"
+          }
+        }
+      }
+    },
+    "Delete “%@”?": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunąć „%@”?"
+          }
+        }
+      }
+    },
     "Deny": {
       "localizations": {
         "pl": {
@@ -406,6 +506,16 @@
         }
       }
     },
+    "Does your other device show this code?": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czy Twoje drugie urządzenie pokazuje ten kod?"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "pl": {
@@ -426,12 +536,32 @@
         }
       }
     },
+    "Every day Hush keeps a backup on this iPhone that only your 24 recovery words open; the iPhone's own backup includes it. Save one elsewhere as well, in case you lose this iPhone. An encrypted export opens with a passphrase instead.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codziennie Hush zapisuje na tym iPhonie kopię, którą otwierają tylko Twoje 24 słowa odzyskiwania; kopia zapasowa iPhone'a ją obejmuje. Zapisz ją także gdzie indziej, na wypadek utraty iPhone'a. Zaszyfrowany eksport otwiera się zamiast tego hasłem."
+          }
+        }
+      }
+    },
     "Export": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Eksportuj"
+          }
+        }
+      }
+    },
+    "Export every password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyeksportuj wszystkie hasła"
           }
         }
       }
@@ -505,6 +635,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Słowa są zapisane"
+          }
+        }
+      }
+    },
+    "I have written them down": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisałem je"
           }
         }
       }
@@ -693,12 +833,12 @@
         }
       }
     },
-    "It keeps what it already had, but cannot sync new data. New passwords will use a new key.": {
+    "It is removed from every device. It cannot be undone, unless you have a backup.": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zachowa to, co już ma, ale nie zsynchronizuje nowych danych. Nowe hasła użyją nowego klucza."
+            "value": "Zostanie usunięte ze wszystkich urządzeń. Nie da się tego cofnąć, chyba że masz kopię zapasową."
           }
         }
       }
@@ -749,6 +889,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Epoka klucza"
+          }
+        }
+      }
+    },
+    "Last backup": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ostatnia kopia"
           }
         }
       }
@@ -853,6 +1003,16 @@
         }
       }
     },
+    "New passwords will use a key it never gets, and it erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowe hasła użyją klucza, którego ono nie dostanie, a gdy znów połączy się z siecią, skasuje swoje hasła i schowek. Jeśli zostało zgubione lub skradzione, zmień też ważne hasła."
+          }
+        }
+      }
+    },
     "No Wi-Fi QR code to paste. Copy a screenshot of it, then try again.": {
       "localizations": {
         "pl": {
@@ -879,6 +1039,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schowek jest pusty"
+          }
+        }
+      }
+    },
+    "No login is saved for %@.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dla %@ nie zapisano żadnego hasła."
+          }
+        }
+      }
+    },
+    "No login is saved for this site.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dla tej strony nie zapisano żadnego hasła."
           }
         }
       }
@@ -919,6 +1099,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bez podglądu na innych urządzeniach, wygasa po 60 sekundach."
+          }
+        }
+      }
+    },
+    "No, a different code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie, inny kod"
+          }
+        }
+      }
+    },
+    "None of these is saved for %@.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żadne z nich nie jest zapisane dla %@."
+          }
+        }
+      }
+    },
+    "None yet": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeszcze nie"
           }
         }
       }
@@ -1086,6 +1296,16 @@
         }
       }
     },
+    "Passwords that are missing come back; those you still have, or deleted since, are left as they are.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
+          }
+        }
+      }
+    },
     "Paste QR screenshot": {
       "localizations": {
         "pl": {
@@ -1196,12 +1416,62 @@
         }
       }
     },
+    "Remove “%@” from your devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń „%@” z Twoich urządzeń"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Zmień nazwę"
+          }
+        }
+      }
+    },
+    "Repeat it": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powtórz je"
+          }
+        }
+      }
+    },
+    "Restore": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywróć"
+          }
+        }
+      }
+    },
+    "Restore from a backup": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywracanie z kopii"
+          }
+        }
+      }
+    },
+    "Restore from a backup…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przywróć z kopii…"
           }
         }
       }
@@ -1232,6 +1502,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zapisz"
+          }
+        }
+      }
+    },
+    "Save a backup of every password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz kopię wszystkich haseł"
+          }
+        }
+      }
+    },
+    "Save a backup…": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz kopię…"
           }
         }
       }
@@ -1282,6 +1572,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Szukaj haseł"
+          }
+        }
+      }
+    },
+    "Secret": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sekret"
           }
         }
       }
@@ -1418,6 +1718,46 @@
         }
       }
     },
+    "Show All Logins": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż wszystkie hasła"
+          }
+        }
+      }
+    },
+    "Show QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż kod QR"
+          }
+        }
+      }
+    },
+    "Show a password": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż hasło"
+          }
+        }
+      }
+    },
+    "Show the network's QR code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż kod QR sieci"
+          }
+        }
+      }
+    },
     "Skipped %lld items Hush does not store, such as passkeys or cards.": {
       "localizations": {
         "en": {
@@ -1490,12 +1830,32 @@
         }
       }
     },
+    "The other device approved. Confirm the code here to finish.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drugie urządzenie zatwierdziło. Potwierdź kod tutaj, by dokończyć."
+          }
+        }
+      }
+    },
     "The pasteboard is empty": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Schowek jest pusty"
+          }
+        }
+      }
+    },
+    "The screen is being recorded or shared, so the words are hidden. Stop it to see them.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran jest nagrywany lub udostępniany, więc słowa są ukryte. Zatrzymaj to, aby je zobaczyć."
           }
         }
       }
@@ -1536,6 +1896,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nazwa"
+          }
+        }
+      }
+    },
+    "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: usuń to, któremu już nie ufasz."
+          }
+        }
+      }
+    },
+    "Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwa Twoje urządzenia usunęły się nawzajem. Wpisz 24 słowa odzyskiwania, aby to rozstrzygnąć: to usunięcie zostanie nimi podpisane, a urządzenie, które zostawiasz, wróci do Twojej sieci."
           }
         }
       }
@@ -1660,6 +2040,16 @@
         }
       }
     },
+    "Write these 24 words down on paper and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz te 24 słowa na papierze i trzymaj je w bezpiecznym miejscu. Są pokazywane tylko raz i bez nich nikt nie odzyska Twoich danych."
+          }
+        }
+      }
+    },
     "Write these 24 words down or save them to a file, and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.": {
       "localizations": {
         "pl": {
@@ -1680,12 +2070,32 @@
         }
       }
     },
+    "Yes, the same code": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak, ten sam kod"
+          }
+        }
+      }
+    },
     "You will need it to import the backup. It cannot be recovered.": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Będzie potrzebne do importu kopii. Nie da się go odzyskać."
+          }
+        }
+      }
+    },
+    "Your 24 recovery words": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje 24 słowa odzyskiwania"
           }
         }
       }

@@ -42,4 +42,11 @@ class BleFramesTest {
         o.pop()
         assertNull(o.peek())
     }
+
+    @Test fun outboxIsBounded() {
+        val o = Outbox(max = 3)
+        repeat(10) { o.add(1u, byteArrayOf(it.toByte())) }
+        assertEquals(3, o.size)
+        assertArrayEquals(byteArrayOf(0), o.peek()!!.second)
+    }
 }

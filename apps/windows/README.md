@@ -19,10 +19,9 @@ as the app icon and as an accent on join codes and the badge on Devices.
 
 - **Create identity.** Explains the recovery words, then shows the **24 numbered words**. The words appear in a window
   that is excluded from screen capture and recording (`WDA_EXCLUDEFROMCAPTURE`) for as long as they are on screen.
-  They are shown **once**; there is no way back from that screen. **Save to file…** (native save dialog, default name
-  `Hush recovery phrase.txt`) writes a plain text file: a title, one warning line (*Anyone with these words can
-  rebuild your identity. Keep this file offline.*) and the 24 numbered words. **Continue** stays disabled until the
-  user ticks "I wrote all 24 words down, or saved them somewhere safe". The words are not kept by the window afterwards.
+  They are shown **once**; there is no way back from that screen. There is no copy button and no "Save to file":
+  the words go on paper, because a file can be copied or synced unnoticed (L11). **Continue** stays disabled until the
+  user ticks "I wrote all 24 words down". The words are not kept by the window afterwards.
 - **Join my other devices.** Devices found on the network (mDNS, refreshed every 2 s; only devices that already have
   an identity are offered) plus an address field for another network or a VPN. It then shows the **6-digit code** in
   large type with the instruction to approve only if the other device shows exactly that code, and watches for the
@@ -41,8 +40,8 @@ as the app icon and as an accent on join codes and the badge on Devices.
   (asks first); **Import CSV…** (reminds the user to delete the plain-text file); **Export backup…** (passphrase typed
   twice, at least 8 characters, encrypted by the daemon); **Import backup…** (wrong passphrase is refused with a reason).
 - **Devices**: this device and the others, connected or offline; **join requests** with name, code and
-  Approve / Deny; **Remove** asks first and says what removal does and does not do (the removed device keeps what it
-  already had). A request that arrives while another page is open raises a notice in the window; the tray icon gets a
+  Approve / Deny; **Remove** asks first and says what removal does and does not do (a removed device erases its data when it next
+  comes online, and one that never does keeps it). A request that arrives while another page is open raises a notice in the window; the tray icon gets a
   dot and its tooltip says how many devices are waiting. There is no Windows toast notification.
 - **Settings**: pause / resume recording copies, **Start Hush when I sign in** (per-user `Run` registry key), the
   shortcuts (fixed in this version) and the version.
@@ -84,7 +83,10 @@ already taken by another program the app says so on stderr and carries on withou
 
 ## Permissions and limits
 
-No special permission is needed on Windows. Limits that come from the platform:
+No special permission is needed on Windows. hushd keeps the keys encrypted with DPAPI under your account, and after
+5 minutes idle asks for Windows Hello (face, fingerprint or PIN) before a password is typed, shown or exported, or a
+device is approved or removed. Without Windows Hello set up it warns and stays unlocked. Limits that come from the
+platform:
 
 - **UIPI**: input cannot be injected into windows of programs running as administrator unless Hush does too.
 - Apps that draw their own text (some games, remote desktops, some Electron/Chromium builds) do not report a caret,
@@ -185,9 +187,7 @@ controller methods the buttons call.
   the "I wrote all 24 words down" checkbox and Continue. 24 words appear and are a valid BIP-39 phrase (checksum
   checked), and the daemon has an identity afterwards. The window is excluded from capture
   (`WDA_EXCLUDEFROMCAPTURE`, affinity 17) while the words are on screen and capturable again once they are gone.
-  Continue does nothing before the box is ticked, by real click and by callback. **Save to file** writes
-  `Hush recovery phrase.txt` with the title, the warning line and the same 24 numbered words (read back), and a
-  notice says to keep it offline.
+  Continue does nothing before the box is ticked, by real click and by callback.
 - **Passwords:** an empty form is refused with a reason. Add, CSV import (with the "delete the plain-text file"
   reminder), select, masked password, Reveal/Hide, and Copy, which marks the clipboard with the three exclusion
   formats and clears it after the timeout (3 s in the test, 30 s by default). Edit replaces the login without a

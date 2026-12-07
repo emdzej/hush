@@ -1,6 +1,14 @@
 import XCTest
 
 final class FormattingTests: XCTestCase {
+    func testSafeFileNameStaysInItsFolder() {
+        XCTAssertEqual(Fmt.safeFileName("../../Library/evil.txt", fallback: "x"), "evil.txt")
+        XCTAssertEqual(Fmt.safeFileName("..", fallback: "clip-1"), "clip-1")
+        XCTAssertEqual(Fmt.safeFileName(".hidden", fallback: "x"), "hidden")
+        XCTAssertEqual(Fmt.safeFileName(nil, fallback: "clip-2"), "clip-2")
+        XCTAssertEqual(Fmt.safeFileName("Report.pdf", fallback: "x"), "Report.pdf")
+    }
+
     func testBytes() {
         XCTAssertEqual(Fmt.bytes(0), "0 B")
         XCTAssertEqual(Fmt.bytes(1023), "1023 B")
@@ -24,13 +32,6 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(w.map(\.1), ["hour", "fatal", "emotion"])
     }
 
-    func testRecoveryFileHasWarningThenNumberedWords() {
-        let f = Fmt.recoveryFile("hour fatal emotion")
-        XCTAssertTrue(f.hasPrefix("Hush recovery phrase\n"))
-        XCTAssertTrue(f.contains("Keep this file offline."))
-        XCTAssertTrue(f.hasSuffix("1. hour\n2. fatal\n3. emotion\n"))
-    }
-
     func testJoinCodesCompareIgnoringSpaces() {
         XCTAssertEqual(Fmt.digits("109 991"), "109991")
         XCTAssertEqual(Fmt.digits("109-991 "), "109991")
@@ -39,8 +40,10 @@ final class FormattingTests: XCTestCase {
     func testClipTitlePrefersNameThenSnippet() {
         XCTAssertEqual(Fmt.clipTitle(name: "a.pdf", snippet: "x", mime: "application/pdf", size: 10), "a.pdf")
         XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: "two\nlines", mime: "text/plain", size: 9), "two lines")
-        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "image/png", size: 2048), "image/png · 2.0 KB")
-        XCTAssertEqual(Fmt.clipTitle(name: "", snippet: "", mime: "text/plain", size: 0), "text/plain · 0 B", "empty strings count as absent")
+        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "image/png", size: 2048), "Image, 2.0 KB")
+        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "text/plain", size: 27), "Text, 27 B", "no preview: kind and size")
+        XCTAssertEqual(Fmt.clipTitle(name: nil, snippet: nil, mime: "application/pdf", size: 10), "File, 10 B")
+        XCTAssertEqual(Fmt.clipTitle(name: "", snippet: "", mime: "text/plain", size: 0), "Text, 0 B", "empty strings count as absent")
     }
 
     func testHostNormalisation() {
@@ -57,6 +60,10 @@ final class FormattingTests: XCTestCase {
         XCTAssertFalse(Fmt.matches(entryURL: "https://github.com", service: "notgithub.com"), "a suffix is not a subdomain")
         XCTAssertFalse(Fmt.matches(entryURL: "https://evil-github.com", service: "github.com"))
         XCTAssertFalse(Fmt.matches(entryURL: "", service: "github.com"))
+        // Public suffixes: one user's site is not another's.
+        XCTAssertFalse(Fmt.matches(entryURL: "https://alice.github.io", service: "mallory.github.io"))
+        XCTAssertFalse(Fmt.matches(entryURL: "https://bbc.co.uk", service: "evil.co.uk"))
+        XCTAssertFalse(Fmt.matches(entryURL: "https://bank.com:x@evil.example/", service: "bank.com"), "user info is not the host")
     }
 }
 

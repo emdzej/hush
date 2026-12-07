@@ -3,10 +3,19 @@ import SwiftUI
 struct DevicesView: View {
     @EnvironmentObject var model: AppModel
     @State private var removing: DeviceInfo?
+    @State private var words = ""
+    /// Two devices removed each other: only a removal the recovery words sign settles it (H1).
+    private var conflict: Bool { model.status?.removalConflict == true }
 
     var body: some View {
         NavigationStack {
             List {
+                if conflict {
+                    Section {
+                        Label("Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
                 if !model.pending.isEmpty {
                     Section("Waiting for your approval") {
                         ForEach(model.pending) { p in
@@ -42,9 +51,21 @@ struct DevicesView: View {
             }
             .navigationTitle("Devices")
             .alert("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
-                Button("Remove", role: .destructive) { if let d = removing { Task { await model.remove(d) } } }
-                Button("Cancel", role: .cancel) {}
-            } message: { Text("It keeps what it already had, but cannot sync new data. New passwords will use a new key.") }
+                if conflict {
+                    TextField("Your 24 recovery words", text: $words).autocorrectionDisabled().textInputAutocapitalization(.never)
+                }
+                Button("Remove", role: .destructive) {
+                    let w = words; words = ""
+                    if let d = removing { Task { if conflict { await model.remove(d, phrase: w) } else { await model.remove(d) } } }
+                }
+                Button("Cancel", role: .cancel) { words = "" }
+            } message: {
+                if conflict {
+                    Text("Two of your devices removed each other. Type your 24 recovery words to settle it: this removal is then signed with them, and the device you keep is back in your network.")
+                } else {
+                    Text("New passwords will use a key it never gets, and it erases its passwords and clips when it next comes online. If it was lost or stolen, also change the passwords that mattered.")
+                }
+            }
         }
     }
 }

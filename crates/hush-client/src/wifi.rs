@@ -2,8 +2,9 @@
 //! `networksetup` on macOS, NetworkManager's `nmcli` on Linux, `netsh wlan` on Windows. They run as the user;
 //! nothing here needs administrator rights except reading a saved password on macOS, which the system asks for.
 //!
-//! Passwords go to the tools on their command line (macOS, Linux) or in a profile file that is removed right
-//! after (Windows); the phones use their platform APIs instead.
+//! Passwords never go on a command line, where other users can read them from the process list (M16): `nmcli`
+//! reads it on standard input, macOS joins through CoreWLAN, and Windows profiles go through the WLAN API in
+//! memory. The phones use their platform APIs.
 
 use crate::protocol::WifiDto;
 use std::process::Command;
@@ -35,6 +36,27 @@ fn run(cmd: &mut Command) -> Result<String, String> {
     }
 }
 
+/// Run with `input` written to standard input (a password the tool asks for), never on the command line.
+#[cfg(target_os = "linux")]
+fn run_with_input(cmd: &mut Command, input: &str) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let name = cmd.get_program().to_string_lossy().into_owned();
+    let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("cannot run {name}: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+        let _ = stdin.write_all(b"\n");
+    }
+    let out = child.wait_with_output().map_err(|e| format!("cannot run {name}: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    if out.status.success() {
+        Ok(stdout)
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr);
+        Err(format!("{name}: {}", if err.trim().is_empty() { stdout.trim() } else { err.trim() }))
+    }
+}
+
 #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
 fn is_open(w: &WifiDto) -> bool {
     matches!(w.security.to_ascii_lowercase().as_str(), "none" | "nopass" | "open")
@@ -44,6 +66,14 @@ fn is_open(w: &WifiDto) -> bool {
 pub fn join(w: &WifiDto, password: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
+        // CoreWLAN takes the password in memory. It needs to see the network to join it; when macOS hides network
+        // names (Location Services off for Hush), it cannot, and only then is `networksetup` used, which takes the
+        // password on its command line.
+        match mac_associate(&w.ssid, w.hidden, (!is_open(w)).then_some(password)) {
+            Ok(()) => return Ok(()),
+            Err(MacJoin::Failed(e)) => return Err(e),
+            Err(MacJoin::NotVisible) => {}
+        }
         let iface = mac_wifi_interface()?;
         let mut c = Command::new("networksetup");
         c.args(["-setairportnetwork", &iface, &w.ssid]);
@@ -59,25 +89,21 @@ pub fn join(w: &WifiDto, password: &str) -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     {
+        // `--ask` makes nmcli prompt for the missing password, which it then reads from standard input.
         let mut c = Command::new("nmcli");
-        c.args(["device", "wifi", "connect", &w.ssid]);
         if !is_open(w) {
-            c.args(["password", password]);
+            c.arg("--ask");
         }
+        c.args(["device", "wifi", "connect", &w.ssid]);
         if w.hidden {
             c.args(["hidden", "yes"]);
         }
-        run(&mut c).map(drop)
+        if is_open(w) { run(&mut c).map(drop) } else { run_with_input(&mut c, password).map(drop) }
     }
     #[cfg(windows)]
     {
-        let dir = std::env::temp_dir().join(format!("hush-wifi-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let file = dir.join("profile.xml");
-        std::fs::write(&file, windows_profile(w, password)).map_err(|e| e.to_string())?;
-        let added = run(Command::new("netsh").args(["wlan", "add", "profile"]).arg(format!("filename={}", file.display())).arg("user=current"));
-        let _ = std::fs::remove_dir_all(&dir);
-        added?;
+        // The profile, password included, goes to Windows in memory; only the connect command runs `netsh`.
+        crate::wlan_win::set_profile(&windows_profile(w, password))?;
         run(Command::new("netsh").args(["wlan", "connect"]).arg(format!("name={}", w.ssid)).arg(format!("ssid={}", w.ssid))).map(drop)
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
@@ -126,28 +152,45 @@ pub fn saved(only: Option<&str>) -> Result<Vec<Saved>, String> {
     }
     #[cfg(windows)]
     {
-        // Export as XML: unlike `netsh wlan show`, the files are the same in every Windows language.
-        let dir = std::env::temp_dir().join(format!("hush-wifi-export-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let r = run(Command::new("netsh").args(["wlan", "export", "profile", "key=clear"]).arg(format!("folder={}", dir.display())));
+        // Profiles as XML from the WLAN API, in memory: unlike `netsh wlan export key=clear`, nothing with a
+        // password is written to disk (M16). The XML is the same in every Windows language.
         let mut out = Vec::new();
-        if r.is_ok() {
-            for f in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
-                if let Some(s) = std::fs::read_to_string(f.path()).ok().and_then(|x| parse_windows_profile(&x)) {
-                    if only.map_or(true, |o| o == s.wifi.ssid) {
-                        out.push(s);
-                    }
+        for x in crate::wlan_win::profiles()? {
+            if let Some(s) = parse_windows_profile(&x) {
+                if only.map_or(true, |o| o == s.wifi.ssid) {
+                    out.push(s);
                 }
             }
         }
-        let _ = std::fs::remove_dir_all(&dir);
-        r?;
         Ok(out)
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     {
         let _ = only;
         Err("reading saved Wi-Fi is not supported here".into())
+    }
+}
+
+#[cfg(target_os = "macos")]
+enum MacJoin {
+    /// CoreWLAN does not see the network (names hidden without Location Services, or out of range).
+    NotVisible,
+    Failed(String),
+}
+
+/// Join through CoreWLAN: scan for the network by name, then associate with the password, all in this process.
+#[cfg(target_os = "macos")]
+fn mac_associate(ssid: &str, hidden: bool, password: Option<&str>) -> Result<(), MacJoin> {
+    use objc2_core_wlan::CWWiFiClient;
+    use objc2_foundation::NSString;
+    let name = NSString::from_str(ssid);
+    // SAFETY: plain CoreWLAN calls on the shared client; every object is retained for the duration.
+    unsafe {
+        let iface = CWWiFiClient::sharedWiFiClient().interface().ok_or(MacJoin::NotVisible)?;
+        let found = iface.scanForNetworksWithName_includeHidden_error(Some(&name), hidden).map_err(|_| MacJoin::NotVisible)?;
+        let net = found.anyObject().ok_or(MacJoin::NotVisible)?;
+        let pw = password.map(NSString::from_str);
+        iface.associateToNetwork_password_error(&net, pw.as_deref()).map_err(|e| MacJoin::Failed(e.localizedDescription().to_string()))
     }
 }
 

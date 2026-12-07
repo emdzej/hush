@@ -64,8 +64,14 @@ struct MainView: View {
             }
         } detail: {
             VStack(spacing: 0) {
+                if model.status?.removalConflict == true {
+                    Label("Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: in Devices, remove the one you no longer trust.", systemImage: "exclamationmark.triangle.fill")
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.12)).foregroundStyle(.orange)
+                        .testID("conflict-banner")
+                }
                 if model.status?.revoked == true {
-                    Label("This device was removed from the network. It keeps what it had, but no longer syncs.", systemImage: "exclamationmark.triangle.fill")
+                    Label("This device was removed from the network, and erased its passwords and clips.", systemImage: "exclamationmark.triangle.fill")
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.red.opacity(0.12)).foregroundStyle(.red)
                         .testID("revoked-banner")

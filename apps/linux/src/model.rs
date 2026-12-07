@@ -43,6 +43,39 @@ pub fn clip_title(c: &Clip) -> String {
     }
 }
 
+/// A tray menu label for a clip: its kind, device and age, never its text or file name. Tray menus are published on
+/// the session bus, where any program can read them (L23).
+pub fn clip_tray_label(c: &Clip, now_ms: u64) -> String {
+    let kind = if c.secret {
+        tr("Secret")
+    } else if c.mime.starts_with("image/") {
+        tr("Image")
+    } else if c.mime.starts_with("text/") {
+        tr("Text")
+    } else {
+        tr("File")
+    };
+    format!("{kind} · {} · {}", c.origin_name, relative_time(now_ms, c.created_ms))
+}
+
+/// A path as one argument of a desktop entry's `Exec=` line: quoted, with `"`, `` ` ``, `$` and `\` escaped, so a
+/// path with spaces still starts the right program (L18).
+pub fn desktop_exec_arg(path: &str) -> String {
+    if !path.chars().any(|c| c.is_whitespace() || "\"'\\><~|&;$*?#()`".contains(c)) {
+        return path.to_owned();
+    }
+    let mut out = String::from("\"");
+    for c in path.chars() {
+        if matches!(c, '"' | '`' | '$' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('"');
+    // The desktop entry format unescapes `\\` once before the Exec rules apply.
+    out.replace('\\', "\\\\")
+}
+
 pub fn clip_matches(c: &Clip, query: &str) -> bool {
     let q = query.trim().to_lowercase();
     if q.is_empty() {
@@ -97,15 +130,6 @@ pub fn numbered_words(phrase: &str) -> Vec<(usize, String)> {
     phrase.split_whitespace().enumerate().map(|(i, w)| (i + 1, w.to_string())).collect()
 }
 
-/// The text of the "Save to file" export of the recovery phrase.
-pub fn recovery_file_text(phrase: &str) -> String {
-    let mut s = format!("{}\n{}\n\n", tr("Hush recovery phrase"), tr("Anyone with these words can rebuild your identity. Keep this file offline."));
-    for (n, w) in numbered_words(phrase) {
-        s.push_str(&format!("{n}. {w}\n"));
-    }
-    s
-}
-
 /// A recovery phrase has exactly 24 words (the engine validates the words themselves).
 pub fn phrase_looks_complete(s: &str) -> bool {
     s.split_whitespace().count() == 24
@@ -122,6 +146,21 @@ mod tests {
 
     fn clip(snippet: Option<&str>, secret: bool) -> Clip {
         Clip { id: "a".into(), origin_name: "mac".into(), created_ms: 0, mime: "text/plain".into(), size: 2048, name: None, secret, snippet: snippet.map(Into::into), cached: true, pinned: false, online: true, origin: String::new() }
+    }
+
+    #[test]
+    fn tray_labels_never_carry_clip_text() {
+        crate::i18n::force(crate::i18n::Lang::En);
+        let l = clip_tray_label(&clip(Some("my bank pin 4821"), false), 60_000);
+        assert!(!l.contains("4821") && l.contains("mac"), "{l}");
+        assert!(clip_tray_label(&clip(None, true), 0).starts_with("Secret"));
+    }
+
+    #[test]
+    fn autostart_exec_quotes_a_path_with_spaces() {
+        assert_eq!(desktop_exec_arg("/usr/bin/hush-gtk"), "/usr/bin/hush-gtk");
+        assert_eq!(desktop_exec_arg("/home/zoe/My Apps/hush-gtk"), "\"/home/zoe/My Apps/hush-gtk\"");
+        assert_eq!(desktop_exec_arg("/opt/a$b"), "\"/opt/a\\\\$b\"");
     }
     fn entry(t: &str, u: &str, n: &str) -> EntrySummary {
         EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into(), has_otp: false, wifi: false }
@@ -186,10 +225,9 @@ mod tests {
     }
 
     #[test]
-    fn recovery_file_has_title_warning_and_numbered_words() {
+    fn recovery_words_are_numbered_and_counted() {
         crate::i18n::force(crate::i18n::Lang::En);
-        let t = recovery_file_text("hour fatal");
-        assert_eq!(t, "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n\n1. hour\n2. fatal\n");
+        assert_eq!(numbered_words("hour fatal"), vec![(1, "hour".to_string()), (2, "fatal".to_string())]);
         assert!(phrase_looks_complete(&vec!["a"; 24].join(" ")));
         assert!(!phrase_looks_complete("a b c"));
         assert_eq!(digits("109 991"), digits("109991"));

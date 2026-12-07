@@ -6,8 +6,8 @@ msgstr ""
 msgid "A copied password is removed from the clipboard after 30 seconds."
 msgstr "Skopiowane hasło znika ze schowka po 30 sekundach."
 
-msgid "A plain text copy with the 24 numbered words. Keep it offline, for example on a USB stick."
-msgstr "Kopia tekstowa z 24 ponumerowanymi słowami. Trzymaj ją poza siecią, np. na pendrivie."
+msgid "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are."
+msgstr "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
 
 msgid "Add Wi-Fi network"
 msgstr "Dodaj sieć Wi-Fi"
@@ -27,8 +27,14 @@ msgstr "Zatwierdź to na drugim urządzeniu"
 msgid "Back"
 msgstr "Wstecz"
 
+msgid "Back up now"
+msgstr "Utwórz kopię teraz"
+
 msgid "Backup passphrase"
 msgstr "Hasło kopii"
+
+msgid "Backups"
+msgstr "Kopie zapasowe"
 
 msgid "Cancel"
 msgstr "Anuluj"
@@ -41,6 +47,9 @@ msgstr "Wybierz, gdzie zapisać…"
 
 msgid "Clips"
 msgstr "Schowek"
+
+msgid "Confirmed. Waiting for approval on the other device."
+msgstr "Potwierdzone. Czekam na zatwierdzenie na drugim urządzeniu."
 
 msgid "Continue"
 msgstr "Dalej"
@@ -75,11 +84,17 @@ msgstr "Dołączające urządzenia widzą tę nazwę. Nowa nazwa trafi do pozost
 msgid "Dismiss"
 msgstr "Zamknij"
 
+msgid "Does your other device show this code?"
+msgstr "Czy Twoje drugie urządzenie pokazuje ten kod?"
+
 msgid "Edit"
 msgstr "Edytuj"
 
 msgid "Enter the 24 words you wrote down when you created your identity. This brings back your identity, not your passwords: after this you can import a backup."
 msgstr "Wpisz 24 słowa zapisane przy tworzeniu tożsamości. Przywracają tożsamość, nie hasła: potem możesz zaimportować kopię."
+
+msgid "Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it."
+msgstr "Codziennie Hush zapisuje kopię Twoich haseł i zachowuje siedem ostatnich. Otwierają ją tylko Twoje 24 słowa odzyskiwania."
 
 msgid "Export an encrypted backup"
 msgstr "Eksportuj zaszyfrowaną kopię"
@@ -89,6 +104,9 @@ msgstr "Eksportuj kopię…"
 
 msgid "File: "
 msgstr "Plik: "
+
+msgid "Folder: {}"
+msgstr "Folder: {}"
 
 msgid "Have a pen and paper ready. Do not take a screenshot or save them on this computer."
 msgstr "Przygotuj kartkę i długopis. Nie rób zrzutu ekranu i nie zapisuj ich na tym komputerze."
@@ -108,8 +126,8 @@ msgstr "Używam już Hush na innym urządzeniu"
 msgid "I lost all my devices"
 msgstr "Nie mam już żadnego urządzenia"
 
-msgid "I wrote all 24 words down, or saved them somewhere safe"
-msgstr "Wszystkie 24 słowa są zapisane w bezpiecznym miejscu"
+msgid "I wrote all 24 words down"
+msgstr "Wszystkie 24 słowa są zapisane"
 
 msgid "Identity name"
 msgstr "Nazwa tożsamości"
@@ -153,6 +171,9 @@ msgstr "Dołącz do swojej sieci. Drugie urządzenie musi zatwierdzić to."
 msgid "Join your other devices"
 msgstr "Dołącz do swoich urządzeń"
 
+msgid "Last backup: {}"
+msgstr "Ostatnia kopia: {}"
+
 msgid "Looking for devices on this network…"
 msgstr "Szukam urządzeń w tej sieci…"
 
@@ -170,6 +191,9 @@ msgstr "Nowa nazwa"
 
 msgid "Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."
 msgstr "Za chwilę zobaczysz 24 słowa odzyskiwania. To jedyny sposób na powrót, jeśli stracisz wszystkie urządzenia, i nikt, łącznie z nami, nie odzyska ich za Ciebie."
+
+msgid "No, a different code"
+msgstr "Nie, inny kod"
 
 msgid "Notes"
 msgstr "Notatki"
@@ -216,6 +240,12 @@ msgstr "Zmień nazwę"
 msgid "Repeat the passphrase"
 msgstr "Powtórz hasło kopii"
 
+msgid "Restore from a backup"
+msgstr "Przywracanie z kopii"
+
+msgid "Restore from a backup…"
+msgstr "Przywróć z kopii…"
+
 msgid "Restore from your recovery words"
 msgstr "Przywróć ze słów odzyskiwania"
 
@@ -230,9 +260,6 @@ msgstr "Pokaż"
 
 msgid "Save"
 msgstr "Zapisz"
-
-msgid "Save to file…"
-msgstr "Zapisz do pliku…"
 
 msgid "Search clips"
 msgstr "Szukaj w schowku"
@@ -261,8 +288,14 @@ msgstr "Skróty"
 msgid "Show"
 msgstr "Pokaż"
 
+msgid "Show QR code"
+msgstr "Pokaż kod QR"
+
 msgid "Show my recovery words"
 msgstr "Pokaż moje słowa odzyskiwania"
+
+msgid "Show previews on my other devices"
+msgstr "Pokazuj podgląd na moich innych urządzeniach"
 
 msgid "Start Hush when I sign in to Windows"
 msgstr "Uruchamiaj Hush po zalogowaniu do Windows"
@@ -288,6 +321,9 @@ msgstr "Aby dodać urządzenie, zainstaluj na nim Hush i wybierz „Dołącz do 
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
+msgid "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust."
+msgstr "Dwa Twoje urządzenia usunęły się nawzajem, więc oba są poza siecią. Rozstrzygnij to słowami odzyskiwania: usuń to, któremu już nie ufasz."
+
 msgid "Unnamed"
 msgstr "Bez nazwy"
 
@@ -296,9 +332,6 @@ msgstr "Odepnij"
 
 msgid "Username"
 msgstr "Nazwa użytkownika"
-
-msgid "Waiting for approval…"
-msgstr "Czekam na zatwierdzenie…"
 
 msgid "Waiting for your approval"
 msgstr "Czeka na Twoje zatwierdzenie"
@@ -309,11 +342,23 @@ msgstr "Strona"
 msgid "Welcome to Hush"
 msgstr "Witaj w Hush"
 
+msgid "When on, your other devices see the first 80 characters of text you copy here as soon as you copy it. When off, they see only that it is text and its size until you paste it there."
+msgstr "Gdy włączone, Twoje inne urządzenia widzą pierwsze 80 znaków tekstu skopiowanego tutaj od razu po skopiowaniu. Gdy wyłączone, widzą tylko, że to tekst, i jego rozmiar, dopóki go tam nie wkleisz."
+
 msgid "While paused, nothing you copy on this device is recorded or sent."
 msgstr "Po wstrzymaniu nic, co skopiujesz na tym urządzeniu, nie jest zapisywane ani wysyłane."
 
 msgid "Write down your recovery words"
 msgstr "Zapisz swoje słowa odzyskiwania"
+
+msgid "Write them on paper and keep it somewhere safe. Hush does not save them to a file: a file can be copied or synced without you noticing."
+msgstr "Zapisz je na papierze i trzymaj w bezpiecznym miejscu. Hush nie zapisuje ich do pliku: plik można skopiować lub zsynchronizować bez Twojej wiedzy."
+
+msgid "Yes, the same code"
+msgstr "Tak, ten sam kod"
+
+msgid "Your 24 recovery words"
+msgstr "Twoje 24 słowa odzyskiwania"
 
 msgid "Your clipboard and passwords, shared between your own devices. No server, no account."
 msgstr "Twój schowek i hasła, współdzielone między Twoimi urządzeniami. Bez serwera, bez konta."

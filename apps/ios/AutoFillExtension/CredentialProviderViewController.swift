@@ -30,7 +30,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         do {
             let all = try openReader().vaultList().filter { !$0.wifi && (!codes || $0.hasOtp) }
             let matching = all.filter { e in services.contains { Fmt.matches(entryURL: e.url, service: $0) } }
-            show(CredentialList(entries: matching.isEmpty ? all : matching, filtered: !matching.isEmpty, site: services.first.map(Fmt.host) ?? "",
+            show(CredentialList(matching: matching, all: all, site: services.first.map(Fmt.host) ?? "",
                                 codes: codes,
                                 pick: { [weak self] id in self?.authenticate { ok in if ok { codes ? self?.chooseCode(id) : self?.choose(id) } } },
                                 cancel: { [weak self] in self?.cancel() }))
@@ -228,29 +228,45 @@ private struct Message: View {
 }
 
 private struct CredentialList: View {
-    let entries: [EntrySummary]
-    let filtered: Bool
+    /// The logins saved for this site, and every login (offered only on request, M23).
+    let matching: [EntrySummary]
+    let all: [EntrySummary]
     let site: String
     var codes = false
     let pick: (String) -> Void
     let cancel: () -> Void
     @State private var query = ""
     @State private var showAll = false
-    @State private var unlocked = false
+
+    private var entries: [EntrySummary] { showAll ? all : matching }
 
     var body: some View {
         NavigationStack {
             List {
-                if filtered && !site.isEmpty { Section { Text(codes ? "One-time codes for \(site)" : "Logins for \(site)").font(.footnote).foregroundStyle(.secondary) } }
-                ForEach(entries.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.username.localizedCaseInsensitiveContains(query) }) { e in
-                    Button { pick(e.id) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.title.isEmpty ? Fmt.host(e.url) : e.title).foregroundStyle(.primary)
-                            Text(e.username).font(.caption).foregroundStyle(.secondary)
+                if matching.isEmpty && !showAll {
+                    // The moment a look-alike site asks is when nothing matches: say so, and list nothing by default.
+                    Section {
+                        Text(site.isEmpty ? String(localized: "No login is saved for this site.") : String(localized: "No login is saved for \(site)."))
+                        Text("Check the address before filling anything here. A site that only looks like yours is how passwords get stolen.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("Show All Logins") { showAll = true }
+                    }
+                } else {
+                    if showAll && !site.isEmpty {
+                        Section { Text("None of these is saved for \(site).").font(.footnote).foregroundStyle(.orange) }
+                    } else if !site.isEmpty {
+                        Section { Text(codes ? "One-time codes for \(site)" : "Logins for \(site)").font(.footnote).foregroundStyle(.secondary) }
+                    }
+                    ForEach(entries.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.username.localizedCaseInsensitiveContains(query) }) { e in
+                        Button { pick(e.id) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(e.title.isEmpty ? Fmt.host(e.url) : e.title).foregroundStyle(.primary)
+                                Text(e.username).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
+                    if entries.isEmpty { Text(codes ? "No logins with a one-time code yet." : "No passwords yet.").foregroundStyle(.secondary) }
                 }
-                if entries.isEmpty { Text(codes ? "No logins with a one-time code yet." : "No passwords yet.").foregroundStyle(.secondary) }
             }
             .searchable(text: $query)
             .navigationTitle("Hush")

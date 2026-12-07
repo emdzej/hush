@@ -14,12 +14,13 @@ Native apps for macOS, Windows, Linux, iOS/iPadOS and Android, on one Rust engin
 - **Clips:** copies are announced at once; content (text, images, files up to 100 MB) moves only when you paste, checked against its hash. 24 h retention, pinning, 60 s secrets, pause.
 - **Passwords:** an encrypted, synced vault with one-time codes (TOTP) and **Wi-Fi networks** (QR codes to join, join from the app, import the networks a computer knows). Import from Apple Passwords (CSV, or *Export Data to Another App* on iOS 26+ / macOS); passphrase-encrypted export.
 - **Filling and saving:** desktop pickers at the caret that *type* passwords (never via the clipboard); AutoFill on iOS and Android; saving typed logins on iOS 26.2+ and Android.
-- **Keys** live in the macOS/iOS Keychain, the Linux Secret Service (tested with KDE's wallet only) or the Android Keystore; on Windows, and where no Secret Service runs, an owner-only file store.
+- **Keys** live in the macOS/iOS Keychain, the Linux Secret Service (tested with KDE's wallet only), the Android Keystore or, on Windows, DPAPI; where no Secret Service runs, an owner-only file store.
+- **Lock:** after 5 minutes idle the engine asks for you (Touch ID, Windows Hello, or your password through polkit on Linux) before a password is shown, typed, copied or exported and before a device is approved or removed; the phones ask for Face ID or the screen lock at the same points.
 - **Install scripts** for release packages (`scripts/install`): per user, no root, with uninstall.
 
 CI covers the engine on Linux, macOS and Windows, and drives the Linux (X11), Windows and Android (emulator) apps end to end. Not verified anywhere: Bluetooth between real radios, real Wi-Fi joins, saving from a real browser, Wayland portals.
 
-Not done yet (see [BRIEF.md](BRIEF.md)): a browser extension (saving passwords on desktops), a native Windows key store (DPAPI), Bluetooth between two phones or two computers, peer-address gossip, published and signed release builds, and the post-quantum decision.
+Not done yet (see [BRIEF.md](BRIEF.md)): a browser extension (saving passwords on desktops), Bluetooth between two phones or two computers, peer-address gossip, published release builds (the release workflow signs the Android app and attests every file, but needs the release key; macOS notarisation needs a Developer ID), and the post-quantum decision. The security review and what is left of it are in [SECURITY-REVIEW.md](SECURITY-REVIEW.md).
 
 ## Try it
 
@@ -28,12 +29,12 @@ cargo build --release          # produces target/release/hushd and target/releas
 
 # On the first device
 hushd &                        # or: hushd --keystore file   (skip the macOS Keychain)
-hush init                      # write down the 24 words
+hush init                      # write the 24 words on paper
 
 # On a second device on the same network
 hushd &
 hush discover                  # find the first device
-hush join laptop               # prints a code
+hush join laptop               # prints a code, then asks you to confirm it
 # back on the first device:
 hush pending                   # shows the same code
 hush approve "123 456"
@@ -64,10 +65,17 @@ hush vault get github -p
 
 ## Security notes
 
-- Every trusted device holds the identity signing key and the vault key (both in the OS key store),
-  so any device can approve a new one. A compromised device compromises the identity.
-- Removing a device (`hush remove`) revokes it and rotates the vault key, but a removed device keeps what it had already synced and still knows the identity signing key. It cannot rejoin without an approval, yet if a device is lost, also change the passwords that mattered.
-- Clip announcements are authenticated by the connection, not individually signed, and are not relayed.
+- No device stores the identity key: it is derived from the recovery phrase when the identity is created or
+  restored, and dropped. Devices vouch for the devices they approve, and every device decides membership from
+  the same signed records. Each device holds the vault keys, sealed to it, in the OS key store.
+- Removing a device (`hush remove`) revokes it and starts a new vault key sealed to the remaining devices only.
+  A removed device erases its passwords and clips when it next comes online; one under someone else's control
+  will not, so also change the passwords that mattered. Two devices that remove each other are both out until
+  the recovery phrase settles it (Remove in any app, then the words; or `hush remove --with-phrase`).
+- Daily backups are sealed to a key derived from the recovery phrase: any device writes them, only the phrase
+  opens them.
+- Clip announcements are signed by the device they came from and are not relayed.
+- Release files carry build provenance: `gh attestation verify FILE --repo emdzej/hush` checks which commit and workflow run built them.
 - TLS uses `ring`, which has no post-quantum key exchange (see BRIEF.md).
 
 ## Develop

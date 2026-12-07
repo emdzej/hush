@@ -15,6 +15,11 @@ impl Error {
     pub fn msg(s: impl Into<String>) -> Self {
         Error::Msg(s.into())
     }
+
+    /// hushd refused because it is locked: unlock (`Client::unlock`) and send the request again.
+    pub fn is_locked(&self) -> bool {
+        matches!(self, Error::Msg(m) if m.starts_with(crate::LOCKED_ERROR))
+    }
 }
 
 /// Send one request over any stream and read the reply.
@@ -65,6 +70,15 @@ pub async fn call(path: &Path, req: &IpcReq) -> Result<Value, Error> {
             Err(e) => return Err(unreachable_msg(path, e)),
         }
     };
+    // Only talk to a pipe this user's hushd made: one created first by another account gets nothing (M24).
+    {
+        use std::os::windows::io::AsRawHandle;
+        match crate::winsec::owned_by_current_user(client.as_raw_handle() as _) {
+            Ok(true) => {}
+            Ok(false) => return Err(Error::msg(format!("{name} belongs to another account; not sending anything to it"))),
+            Err(e) => return Err(Error::msg(format!("cannot check who owns {name}: {e}"))),
+        }
+    }
     call_stream(client, req).await
 }
 

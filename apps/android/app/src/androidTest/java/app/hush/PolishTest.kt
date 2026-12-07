@@ -15,6 +15,7 @@ import java.io.File
  * set up, walks the four tabs and checks Polish text is on screen. Screenshots go to the same folder.
  */
 class PolishTest {
+    init { Capture.allowedForTests = true } // screenshots of the debug build (never possible in a release)
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(inst)
     private val shots = File(inst.targetContext.getExternalFilesDir(null), "screens").apply { mkdirs() }

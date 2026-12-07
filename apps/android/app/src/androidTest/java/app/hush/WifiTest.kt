@@ -12,6 +12,7 @@ import uniffi.hush_ffi.WifiInfo
 /** The Wi-Fi code round trip on the device: the engine's code, drawn as a picture, read back like a photo would be. */
 @RunWith(AndroidJUnit4::class)
 class WifiTest {
+    init { Capture.allowedForTests = true } // screenshots of the debug build (never possible in a release)
     @Test fun codeSurvivesBeingDrawnAndRead() {
         val info = WifiInfo("Café; Net", "wpa", true)
         val qr = uniffi.hush_ffi.wifiQr(info, "pa:ss;word-123")

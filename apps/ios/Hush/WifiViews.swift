@@ -8,6 +8,8 @@ struct WifiDetailView: View {
     let detail: EntryDetail
     let wifi: WifiInfo
     @State private var reveal = false
+    /// The QR encodes the password: drawn only when asked for, and for a minute (M18).
+    @State private var showQR = false
 
     private var qr: QrCode? { try? wifiQr(wifi: wifi, password: detail.password) }
 
@@ -30,8 +32,8 @@ struct WifiDetailView: View {
                             .font(.system(.body, design: .monospaced))
                     }
                     Spacer()
-                    Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }.buttonStyle(.borderless)
-                    Button { model.copySecret(detail.password) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
+                    Button { if reveal { reveal = false } else { Task { reveal = await model.authenticate(String(localized: "Show a password")) } } } label: { Image(systemName: reveal ? "eye.slash" : "eye") }.buttonStyle(.borderless)
+                    Button { Task { await model.copyGated(detail.password) } } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless)
                 }
             }
             LabeledContent("Security", value: WifiSecurity.label(wifi.security))
@@ -42,12 +44,17 @@ struct WifiDetailView: View {
         }
         if let q = qr {
             Section {
-                VStack(spacing: 10) {
-                    QRView(size: Int(q.size), modules: q.modules).frame(width: 220, height: 220)
-                        .accessibilityLabel(String(localized: "QR code to join \(wifi.ssid)"))
-                    Text("Point a phone's camera at this code to join.").font(.footnote).foregroundStyle(Brand.secondaryText)
+                if showQR {
+                    VStack(spacing: 10) {
+                        QRView(size: Int(q.size), modules: q.modules).frame(width: 220, height: 220)
+                            .accessibilityLabel(String(localized: "QR code to join \(wifi.ssid)"))
+                        Text("Point a phone's camera at this code to join.").font(.footnote).foregroundStyle(Brand.secondaryText)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+                    .task { try? await Task.sleep(for: .seconds(60)); showQR = false }
+                } else {
+                    Button { Task { showQR = await model.authenticate(String(localized: "Show the network's QR code")) } } label: { Label("Show QR code", systemImage: "qrcode") }
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 6)
             }
         }
     }

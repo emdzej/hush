@@ -25,6 +25,8 @@ const MAIN_SCREEN: i32 = 0;
 enum Confirm {
     DeleteLogin { id: String },
     RemoveDevice { key: String, name: String },
+    /// Approving a join, held by its code (not its row, which can move while the sheet is open: M19).
+    Approve { code: String, name: String },
 }
 
 /// Everything one refresh of the window needs from the daemon.
@@ -55,6 +57,8 @@ pub struct Manage {
     revealed_login: Option<String>,
     /// Bumped whenever the shown login changes, so an old one-time-code ticker stops.
     otp_ticket: u64,
+    /// `otp_ticket`, readable from the code task, so it stops when the login changes or goes (L18).
+    otp_live: std::sync::Arc<std::sync::atomic::AtomicU64>,
     pending: Vec<PendingJoin>,
     device_rows: Vec<logic::DeviceRow>,
     confirm: Option<Confirm>,
@@ -108,7 +112,9 @@ fn s(x: &str) -> SharedString {
 
 /// How long a copied password stays on the clipboard (30 s; the self-test shortens it).
 fn copy_clear_after() -> Duration {
-    Duration::from_secs(std::env::var("HUSH_COPY_CLEAR_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(30))
+    // Only test builds let the environment shorten (or turn off) clearing (L16).
+    let secs = if cfg!(feature = "test-hooks") { std::env::var("HUSH_COPY_CLEAR_SECS").ok().and_then(|v| v.parse().ok()) } else { None };
+    Duration::from_secs(secs.unwrap_or(30))
 }
 
 impl Manage {
@@ -131,6 +137,7 @@ impl Manage {
             selected_login: None,
             revealed_login: None,
             otp_ticket: 0,
+            otp_live: Default::default(),
             pending: vec![],
             device_rows: vec![],
             confirm: None,
@@ -225,7 +232,13 @@ impl Manage {
     /// The recovery words are on screen: keep the window out of screen capture and recordings meanwhile.
     fn apply_capture(&self) {
         if let Some(h) = self.hwnd() {
-            let secret = self.onboarding.is_secret_on_screen() && !self.capturable;
+            // Kept out of screen capture and recordings while any secret is up: the recovery words, a revealed
+            // password, a one-time code or a Wi-Fi QR (M18, L22).
+            let shown = self.onboarding.is_secret_on_screen()
+                || self.revealed_login.is_some()
+                || self.win.get_detail_qr_shown()
+                || self.win.get_detail_has_otp();
+            let secret = shown && !self.capturable;
             unsafe { SetWindowDisplayAffinity(h, if secret { WDA_EXCLUDEFROMCAPTURE } else { 0 }) };
         }
     }
@@ -345,6 +358,7 @@ impl Manage {
                 }
                 self.own_key = st.device_key.clone();
                 self.win.set_paused(st.paused);
+                self.win.set_previews(st.previews);
                 self.win.set_service_text(s(&if st.initialized {
                     trf!("{device} · {connected} of {total} devices connected", device = st.device_name, connected = st.connected + 1, total = st.devices.max(1))
                 } else {
@@ -356,6 +370,7 @@ impl Manage {
                     self.sync_screen();
                 }
                 if matches!(self.onboarding.screen, Screen::JoinWaiting { .. }) {
+                    self.win.set_join_confirmed(st.join_confirmed);
                     match self.onboarding.join_poll(&st, now_ms()) {
                         JoinProgress::Joined => {
                             self.sync_screen();
@@ -366,6 +381,9 @@ impl Manage {
                     }
                 }
                 self.win.set_identity_name(s(st.identity_name.as_deref().unwrap_or("")));
+                self.win.set_removal_conflict(st.removal_conflict);
+                self.win.set_backup_dir(s(st.backup_dir.as_deref().unwrap_or(tr("Off"))));
+                self.win.set_backup_last(s(&st.last_backup_ms.map(logic::date_ymd).unwrap_or_else(|| tr("None yet").to_owned())));
                 self.status = Some(st);
             }
             None => {}
@@ -480,30 +498,6 @@ impl Manage {
                 }
             }
             Err(e) => self.error(trf!("Could not create the identity: {error}", error = e)),
-        }
-    }
-
-    /// "Save to file…" on the words screen: a native save dialog, then a plain text file with a title, a warning
-    /// and the 24 numbered words.
-    fn save_phrase(&mut self) {
-        if !matches!(self.onboarding.screen, Screen::Phrase { .. }) {
-            return;
-        }
-        let owner = self.hwnd();
-        if let Some(p) = dialogs::save_file(owner, tr("Save your recovery phrase"), &[(tr("Text files"), "*.txt")], tr(phrase::FILE_NAME), "txt") {
-            self.save_phrase_to(p);
-        }
-    }
-
-    /// The part of "Save to file…" after the dialog (the self-test calls this with a path).
-    pub fn save_phrase_to(&mut self, path: std::path::PathBuf) {
-        let text = match &self.onboarding.screen {
-            Screen::Phrase { words, .. } => phrase::file_text(words),
-            _ => return self.error(tr("The recovery words are not on screen.")),
-        };
-        match std::fs::write(&path, text.as_bytes()) {
-            Ok(()) => self.info(trf!("Saved to {path}. Anyone with this file can rebuild your identity: keep it offline.", path = path.display())),
-            Err(e) => self.error(trf!("Could not save the file: {error}", error = e)),
         }
     }
 
@@ -720,7 +714,10 @@ impl Manage {
         self.win.set_detail_wifi(row.wifi);
         self.win.set_detail_ssid(s(""));
         self.win.set_detail_qr(slint::Image::default());
+        self.win.set_detail_qr_shown(false);
         self.otp_ticket += 1;
+        self.otp_live.store(self.otp_ticket, std::sync::atomic::Ordering::Relaxed);
+        self.apply_capture();
         // The password comes along but is dropped at once: only what is not secret is kept for display.
         let client = self.client.clone();
         let id = row.id;
@@ -738,24 +735,38 @@ impl Manage {
                         m.win.set_detail_wifi_security(s(logic::wifi_security_label(&w.security)));
                         m.win.set_detail_wifi_open(w.security == "none");
                         m.win.set_detail_wifi_hidden(w.hidden);
-                        m.show_wifi_qr(cred.id.clone());
                     }
                 }
             }
         });
     }
 
-    /// The network's join QR code, drawn from the modules hushd computes.
-    fn show_wifi_qr(&mut self, id: String) {
+    /// The network's join QR code, drawn from the modules hushd computes, on request only (it encodes the password),
+    /// and taken down again after a minute (M18).
+    fn show_wifi_qr(&mut self) {
+        let Some(id) = self.selected_login.clone() else { return };
         let client = self.client.clone();
-        self.spawn(async move { client.vault_wifi(&id).await.map_err(|e| e.to_string()) }, |m, r| {
-            if let Ok(share) = r {
-                if m.selected_login.as_deref() == Some(share.id.as_str()) {
-                    let (side, px) = logic::qr_rgba(share.qr_size, &share.qr_modules, 6);
-                    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px, side as u32, side as u32);
-                    m.win.set_detail_qr(slint::Image::from_rgba8(buf));
-                }
+        self.spawn(async move { client.vault_wifi(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
+            Ok(share) if m.selected_login.as_deref() == Some(share.id.as_str()) => {
+                let (side, px) = logic::qr_rgba(share.qr_size, &share.qr_modules, 6);
+                let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px, side as u32, side as u32);
+                m.win.set_detail_qr(slint::Image::from_rgba8(buf));
+                m.win.set_detail_qr_shown(true);
+                m.apply_capture();
+                let id = share.id.clone();
+                m.rt.spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    on_ui(move |m| {
+                        if m.selected_login.as_deref() == Some(id.as_str()) && m.win.get_detail_qr_shown() {
+                            m.win.set_detail_qr(slint::Image::default());
+                            m.win.set_detail_qr_shown(false);
+                            m.apply_capture();
+                        }
+                    });
+                });
             }
+            Ok(_) => {}
+            Err(e) => m.error(e),
         });
     }
 
@@ -866,13 +877,24 @@ impl Manage {
     /// Show the login's one-time code and count it down; fetch the next one when it runs out.
     fn start_otp(&mut self, id: String) {
         self.otp_ticket += 1;
+        self.otp_live.store(self.otp_ticket, std::sync::atomic::Ordering::Relaxed);
         let ticket = self.otp_ticket;
         let client = self.client.clone();
+        let live = self.otp_live.clone();
         self.rt.spawn(async move {
+            let current = || live.load(std::sync::atomic::Ordering::Relaxed) == ticket;
+            let mut failures = 0;
             loop {
+                if !current() { return; }
                 let c = match client.vault_code(&id).await {
-                    Ok(c) => c,
-                    Err(_) => { tokio::time::sleep(Duration::from_secs(5)).await; continue; }
+                    Ok(c) => { failures = 0; c }
+                    Err(_) => {
+                        // The login was deleted or its code removed: stop after a few tries rather than forever.
+                        failures += 1;
+                        if failures >= 3 { return; }
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        continue;
+                    }
                 };
                 let mut left = c.remaining;
                 let code = display_code(&c.code);
@@ -882,7 +904,10 @@ impl Manage {
                     let a = alive.clone();
                     on_ui(move |m| {
                         if m.otp_ticket != ticket { a.store(false, std::sync::atomic::Ordering::Relaxed); return; }
-                        m.win.set_detail_has_otp(true);
+                        if !m.win.get_detail_has_otp() {
+                            m.win.set_detail_has_otp(true);
+                            m.apply_capture();
+                        }
                         m.win.set_detail_otp_code(s(&code));
                         m.win.set_detail_otp_left(left as i32);
                         m.win.set_detail_otp_period(period as i32);
@@ -909,13 +934,16 @@ impl Manage {
     fn detail_copy_code(&mut self) {
         let Some(id) = self.selected_login.clone() else { return };
         let client = self.client.clone();
-        self.spawn(async move { client.vault_code(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
-            Ok(c) => match clipboard::copy_secret(&c.code, copy_clear_after()) {
+        self.spawn(
+            async move {
+                let c = client.vault_code(&id).await.map_err(|e| e.to_string())?;
+                crate::clipboard::copy_secret_via(&client, &c.code, copy_clear_after()).await
+            },
+            |m, r| match r {
                 Ok(()) => m.info(trf!("Code copied. It is removed from the clipboard in {seconds} seconds.", seconds = copy_clear_after().as_secs())),
                 Err(e) => m.error(e),
             },
-            Err(e) => m.error(e),
-        });
+        );
     }
 
     fn detail_reveal(&mut self) {
@@ -924,12 +952,14 @@ impl Manage {
             self.revealed_login = None;
             self.win.set_detail_revealed(false);
             self.win.set_detail_pass(s(&display::mask(10)));
+            self.apply_capture();
             return;
         }
         let client = self.client.clone();
         self.spawn(async move { client.credential(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
             Ok(cred) if m.selected_login.as_deref() == Some(cred.id.as_str()) => {
                 m.revealed_login = Some(cred.id.clone());
+                m.apply_capture(); // before the password is drawn
                 m.win.set_detail_pass(s(&cred.password));
                 m.win.set_detail_revealed(true);
                 // Hide it again after 10 s, like the picker does.
@@ -941,6 +971,7 @@ impl Manage {
                             m.revealed_login = None;
                             m.win.set_detail_revealed(false);
                             m.win.set_detail_pass(s(&display::mask(10)));
+                            m.apply_capture();
                         }
                     });
                 });
@@ -953,13 +984,16 @@ impl Manage {
     fn detail_copy_pass(&mut self) {
         let Some(id) = self.selected_login.clone() else { return };
         let client = self.client.clone();
-        self.spawn(async move { client.credential(&id).await.map_err(|e| e.to_string()) }, |m, r| match r {
-            Ok(cred) => match clipboard::copy_secret(&cred.password, copy_clear_after()) {
+        self.spawn(
+            async move {
+                let cred = client.credential(&id).await.map_err(|e| e.to_string())?;
+                crate::clipboard::copy_secret_via(&client, &cred.password, copy_clear_after()).await
+            },
+            |m, r| match r {
                 Ok(()) => m.info(trf!("Password copied. It is removed from the clipboard in {seconds} seconds.", seconds = copy_clear_after().as_secs())),
                 Err(e) => m.error(e),
             },
-            Err(e) => m.error(e),
-        });
+        );
     }
 
     fn detail_copy_user(&mut self) {
@@ -1076,6 +1110,10 @@ impl Manage {
     fn confirm_remove(&mut self, key: String, name: String) {
         self.win.set_confirm_title(s(&format!("Remove {name}?")));
         self.win.set_confirm_text(s(&logic::removal_text(&name)));
+        // Two devices removed each other: only a removal the recovery words sign settles it (H1).
+        let conflict = self.status.as_ref().map(|st| st.removal_conflict).unwrap_or(false);
+        self.win.set_confirm_needs_phrase(conflict);
+        self.win.set_confirm_phrase(s(""));
         self.win.set_confirm_button(s("Remove device"));
         self.confirm = Some(Confirm::RemoveDevice { key, name });
         self.win.set_sheet(2);
@@ -1099,7 +1137,34 @@ impl Manage {
                     m.poll();
                 });
             }
+            Confirm::Approve { code, name } => {
+                self.spawn(async move { client.approve(&code).await.map_err(|e| e.to_string()) }, move |m, r| {
+                    m.close_sheet();
+                    match r {
+                        Ok(()) => m.info(trf!("{name} was added to your network.", name = name)),
+                        Err(e) => m.error(e),
+                    }
+                    m.poll();
+                });
+            }
             Confirm::RemoveDevice { key, name } => {
+                let phrase = self.win.get_confirm_phrase().split_whitespace().collect::<Vec<_>>().join(" ");
+                if self.win.get_confirm_needs_phrase() {
+                    if phrase.split(' ').count() != 24 {
+                        self.confirm = Some(Confirm::RemoveDevice { key, name });
+                        return self.win.set_sheet_error(s(tr("Type all 24 recovery words.")));
+                    }
+                    self.win.set_confirm_phrase(s(""));
+                    self.spawn(async move { client.remove_device_with_phrase(&key, &phrase).await.map_err(|e| e.to_string()) }, move |m, r| {
+                        m.close_sheet();
+                        match r {
+                            Ok(()) => m.info(trf!("{name} was removed.", name = name)),
+                            Err(e) => m.error(e),
+                        }
+                        m.poll();
+                    });
+                    return;
+                }
                 self.spawn(async move { client.remove_device(&key).await.map_err(|e| e.to_string()) }, move |m, r| {
                     m.close_sheet();
                     match r {
@@ -1113,6 +1178,8 @@ impl Manage {
     }
 
     fn close_sheet(&mut self) {
+        self.win.set_confirm_needs_phrase(false);
+        self.win.set_confirm_phrase(s(""));
         self.win.set_sheet(0);
         self.confirm = None;
         self.editing = None;
@@ -1176,7 +1243,8 @@ impl Manage {
         self.spawn(
             async move {
                 let bytes = client.export_backup(&passphrase).await.map_err(|e| e.to_string())?;
-                tokio::fs::write(&path, bytes).await.map_err(|e| e.to_string())
+                // Owner-only, like the recovery phrase (L16).
+                tokio::task::spawn_blocking(move || hush_client::winsec::write_private(&path, &bytes)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
             },
             move |m, r| match r {
                 Ok(()) => {
@@ -1188,9 +1256,21 @@ impl Manage {
         );
     }
 
+    /// Write a backup now, into the backup folder (H3).
+    fn backup_now(&mut self) {
+        let client = self.client.clone();
+        self.spawn(async move { client.backup_now(None).await.map_err(|e| e.to_string()) }, |m, r| match r {
+            Ok(path) => {
+                m.info(trf!("Backed up to {path}.", path = path));
+                m.poll();
+            }
+            Err(e) => m.error(e),
+        });
+    }
+
     fn import_backup(&mut self) {
         let owner = self.hwnd();
-        if let Some(p) = dialogs::open_file(owner, tr("Import a Hush backup"), &[(tr("Hush backups"), "*.hush")]) {
+        if let Some(p) = dialogs::open_file(owner, tr("Import a Hush backup"), &[(tr("Hush backups"), "*.hush;*.hushbackup")]) {
             self.open_backup_sheet(p);
         }
     }
@@ -1198,6 +1278,12 @@ impl Manage {
     pub fn open_backup_sheet(&mut self, path: std::path::PathBuf) {
         self.close_sheet();
         self.win.set_backup_file(s(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        // A daily backup (opened with the recovery words) or an export (with its passphrase), told apart by its start.
+        let daily = std::fs::File::open(&path).ok().and_then(|mut f| {
+            let mut head = [0u8; 8];
+            std::io::Read::read_exact(&mut f, &mut head).ok().map(|_| &head == b"HUSHBK01")
+        });
+        self.win.set_backup_is_phrase(daily.unwrap_or(false));
         self.backup_to_import = Some(path);
         self.win.set_sheet(4);
     }
@@ -1209,6 +1295,27 @@ impl Manage {
             return self.win.set_sheet_error(s("Enter the backup's passphrase."));
         }
         let client = self.client.clone();
+        if self.win.get_backup_is_phrase() {
+            let phrase = pass.split_whitespace().collect::<Vec<_>>().join(" ");
+            if phrase.split(' ').count() != 24 {
+                return self.win.set_sheet_error(s(tr("Type all 24 recovery words.")));
+            }
+            self.win.set_backup_pass(s(""));
+            return self.spawn(
+                async move {
+                    let bytes = tokio::fs::read(&path).await.map_err(|e| e.to_string())?;
+                    client.restore_backup(&phrase, &bytes).await.map_err(|e| e.to_string())
+                },
+                |m, r| match r {
+                    Ok(n) => {
+                        m.close_sheet();
+                        m.info(trf!("Restored {n} logins from the backup.", n = n));
+                        m.poll();
+                    }
+                    Err(e) => m.win.set_sheet_error(s(&e)),
+                },
+            );
+        }
         self.spawn(
             async move {
                 let bytes = tokio::fs::read(&path).await.map_err(|e| e.to_string())?;
@@ -1227,12 +1334,27 @@ impl Manage {
 
     // ---- devices ---------------------------------------------------------------------------------
 
+    /// Approve asks first, repeating the name and the code, and then acts on that code (M14, M19).
     fn approve(&mut self, i: usize) {
         let Some(p) = self.pending.get(i).cloned() else { return };
+        self.win.set_confirm_title(s(&trf!("Approve “{name}”?", name = p.name)));
+        self.win.set_confirm_text(s(&trf!(
+            "Approve only if “{name}” shows exactly {code}. Approving gives it every password and clip.",
+            name = p.name,
+            code = p.code
+        )));
+        self.win.set_confirm_button(s(tr("Approve")));
+        self.confirm = Some(Confirm::Approve { code: p.code, name: p.name });
+        self.win.set_sheet(2);
+    }
+
+    /// On this (joining) device: the other device shows the same code, or not.
+    fn join_confirm(&mut self, same: bool) {
         let client = self.client.clone();
-        self.spawn(async move { client.approve(&p.code).await.map_err(|e| e.to_string()).map(|_| p.name) }, |m, r| {
+        self.spawn(async move { client.join_confirm(same).await.map_err(|e| e.to_string()) }, move |m, r| {
             match r {
-                Ok(name) => m.info(trf!("{name} was added to your network.", name = name)),
+                Ok(()) if same => m.win.set_join_confirmed(true),
+                Ok(()) => m.info(tr("Join cancelled. If a code appeared that you did not expect, another device may be posing as yours.")),
                 Err(e) => m.error(e),
             }
             m.poll();
@@ -1256,6 +1378,16 @@ impl Manage {
     fn pause_toggled(&mut self, paused: bool) {
         let client = self.client.clone();
         self.spawn(async move { client.set_paused(paused).await.map_err(|e| e.to_string()) }, |m, r| {
+            if let Err(e) = r {
+                m.error(e);
+            }
+            m.poll();
+        });
+    }
+
+    fn previews_toggled(&mut self, on: bool) {
+        let client = self.client.clone();
+        self.spawn(async move { client.set_previews(on).await.map_err(|e| e.to_string()) }, |m, r| {
             if let Err(e) = r {
                 m.error(e);
             }
@@ -1291,7 +1423,6 @@ impl Manage {
         w.on_back(|| on_ui(|m| m.go_back()));
         w.on_show_phrase(|| on_ui(|m| m.show_phrase()));
         w.on_finish_create(|| on_ui(|m| m.finish_create()));
-        w.on_save_phrase(|| on_ui(|m| m.save_phrase()));
         w.on_join_selected(|i| on_ui(move |m| m.join_selected(i.max(0) as usize)));
         w.on_join_address(|t| {
             let t = t.to_string();
@@ -1334,7 +1465,10 @@ impl Manage {
         w.on_import_csv(|| on_ui(|m| m.import_csv()));
         w.on_export_backup(|| on_ui(|m| m.export_backup()));
         w.on_import_backup(|| on_ui(|m| m.import_backup()));
+        w.on_restore_backup(|| on_ui(|m| m.import_backup()));
+        w.on_backup_now(|| on_ui(|m| m.backup_now()));
         w.on_detail_reveal(|| on_ui(|m| m.detail_reveal()));
+        w.on_detail_show_qr(|| on_ui(|m| m.show_wifi_qr()));
         w.on_detail_copy_pass(|| on_ui(|m| m.detail_copy_pass()));
         w.on_detail_copy_user(|| on_ui(|m| m.detail_copy_user()));
         w.on_detail_copy_code(|| on_ui(|m| m.detail_copy_code()));
@@ -1350,9 +1484,11 @@ impl Manage {
 
         w.on_approve(|i| on_ui(move |m| m.approve(i.max(0) as usize)));
         w.on_deny(|i| on_ui(move |m| m.deny(i.max(0) as usize)));
+        w.on_join_confirm(|b| on_ui(move |m| m.join_confirm(b)));
         w.on_remove_device(|i| on_ui(move |m| m.remove_device_row(i.max(0) as usize)));
 
         w.on_pause_toggled(|b| on_ui(move |m| m.pause_toggled(b)));
+        w.on_previews_toggled(|b| on_ui(move |m| m.previews_toggled(b)));
         w.on_autostart_toggled(|b| on_ui(move |m| m.autostart_toggled(b)));
     }
 
@@ -1378,9 +1514,6 @@ impl Manage {
     pub fn t_finish_create(&mut self) {
         self.finish_create()
     }
-    pub fn t_save_phrase_to(&mut self, p: std::path::PathBuf) {
-        self.save_phrase_to(p)
-    }
     pub fn t_set_wrote_down(&mut self, yes: bool) {
         self.win.set_wrote_down(yes)
     }
@@ -1394,6 +1527,10 @@ impl Manage {
     pub fn t_restore_finish(&mut self) {
         self.restore_finish()
     }
+    pub fn t_join_confirm(&mut self, same: bool) {
+        self.join_confirm(same)
+    }
+
     pub fn t_join_address(&mut self, text: &str) {
         self.win.set_manual_address(s(text));
         self.join_address(text.to_owned())
@@ -1416,6 +1553,9 @@ impl Manage {
             }
             None => false,
         }
+    }
+    pub fn t_show_qr(&mut self) {
+        self.show_wifi_qr()
     }
     pub fn t_reveal(&mut self) {
         self.detail_reveal()
@@ -1615,6 +1755,7 @@ impl Manage {
             found: w.get_found().iter().map(|f| f.name.to_string()).collect(),
             join_code: w.get_join_code().to_string(),
             join_failed: w.get_join_failed(),
+            join_confirmed: w.get_join_confirmed(),
             restore_status: w.get_restore_status().to_string(),
             restore_ok: w.get_restore_ok(),
             clips: w.get_clips().iter().map(|c| format!("{} | {} | {}", c.title, c.state, c.badge)).collect(),
@@ -1659,6 +1800,7 @@ pub struct UiState {
     pub found: Vec<String>,
     pub join_code: String,
     pub join_failed: bool,
+    pub join_confirmed: bool,
     pub restore_status: String,
     pub restore_ok: bool,
     pub clips: Vec<String>,

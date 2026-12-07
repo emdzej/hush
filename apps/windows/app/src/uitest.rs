@@ -307,21 +307,6 @@ fn first_run_create(r: &mut Report, env: &Env, words_out: &mut Vec<String>, net_
     let s2 = state().unwrap();
     r.check("exclusion is back on after the screenshot", s2.display_affinity == Some(0x11), format!("{:?}", s2.display_affinity));
 
-    // "Save to file…": a plain text file with a title, a warning and the 24 numbered words.
-    let saved = env.root.join(phrase::FILE_NAME);
-    let _ = std::fs::remove_file(&saved);
-    let s3 = saved.clone();
-    let _ = ui_call(move |m| m.t_save_phrase_to(s3));
-    let written = wait_until(4_000, || saved.exists());
-    r.check("Save to file writes the recovery phrase file", written, format!("{}", saved.display()));
-    let text = std::fs::read_to_string(&saved).unwrap_or_default();
-    let mut lines = text.lines();
-    r.check("...starting with a title and the warning", lines.next() == Some("Hush recovery phrase") && lines.next() == Some("Anyone with these words can rebuild your identity. Keep this file offline."), format!("{:?}", text.lines().take(2).collect::<Vec<_>>()));
-    r.check("...then the same 24 numbered words as the screen", phrase::from_file_text(&text) == s.words && text.contains(" 1. ") && text.contains("24. "), format!("{} words read back", phrase::from_file_text(&text).len()));
-    r.check("...and the default name offered is \"Hush recovery phrase.txt\"", phrase::FILE_NAME == "Hush recovery phrase.txt", "");
-    r.check("a notice tells the user to keep it offline", state().map(|s| s.banner.contains("keep it offline")).unwrap_or(false), "");
-    let _ = std::fs::remove_file(&saved); // holds a throwaway CI identity's words; not left behind
-    let _ = ui_call(|m| m.t_clear_banner());
 
     // Gating: nothing lets the user past the words until they say they wrote them down.
     let _ = ui_call(|m| m.t_finish_create());
@@ -402,6 +387,7 @@ fn passwords(r: &mut Report, env: &Env, out: &Path) {
     let _ = ui_call(|m| m.t_reveal());
     let s = wait_ui(5_000, |s| s.detail_pass_revealed);
     r.check("Reveal shows the password", s.as_ref().map(|s| s.detail_pass == "Gh-demo-1").unwrap_or(false), "");
+    r.check("...with the window kept out of screen capture (M18)", s.as_ref().map(|s| s.display_affinity == Some(0x11)).unwrap_or(false), format!("{:?}", s.as_ref().map(|s| s.display_affinity)));
     let _ = ui_call(|m| m.t_reveal());
     let s = wait_ui(3_000, |s| !s.detail_pass_revealed);
     r.check("Hide masks it again", s.map(|s| !s.detail_pass.contains("Gh-demo-1")).unwrap_or(false), "");
@@ -483,7 +469,10 @@ fn passwords(r: &mut Report, env: &Env, out: &Path) {
     let s = wait_ui(8_000, |s| s.sheet == 0 && contains_any(&s.logins, "Demo Wi-Fi"));
     r.check("a Wi-Fi network added in its form appears in the list", s.is_some(), "");
     let _ = ui_call(|m| m.t_select_login_titled("Demo Wi-Fi"));
-    let s = wait_ui(6_000, |s| s.detail_ssid == "Demo Wi-Fi" && s.detail_qr_px > 0).unwrap_or_else(|| state().unwrap());
+    let s = wait_ui(6_000, |s| s.detail_ssid == "Demo Wi-Fi").unwrap_or_else(|| state().unwrap());
+    r.check("the QR (which holds the password) is not drawn until asked for", s.detail_qr_px == 0, format!("qr {}px", s.detail_qr_px));
+    let _ = ui_call(|m| m.t_show_qr());
+    let s = wait_ui(6_000, |s| s.detail_qr_px > 0).unwrap_or_else(|| state().unwrap());
     r.check("its detail shows the network and a QR code", s.detail_wifi && s.detail_ssid == "Demo Wi-Fi" && s.detail_qr_px > 0, format!("wifi {} ssid {:?} qr {}px", s.detail_wifi, s.detail_ssid, s.detail_qr_px));
     shot(r, "05b-wifi");
     let share = env.rt.block_on(env.client(C).vault_wifi("Demo Wi-Fi"));
@@ -524,6 +513,8 @@ fn join_approved_in_the_app(r: &mut Report, env: &Env) {
     };
     let code = code.unwrap_or_default();
     r.check("the joining device prints a code", code.len() == 7, code.clone());
+    // The person checks the code on the joining device as well; the grant is taken only then.
+    let _ = env.hush(D, &["confirm", "yes"]);
     let s = wait_ui(10_000, |s| s.pending.iter().any(|p| p.contains(&code)));
     r.check("the app shows the request with the identical code", s.is_some(), format!("pending {:?}", s.map(|s| s.pending)));
     pause(600);
@@ -535,6 +526,13 @@ fn join_approved_in_the_app(r: &mut Report, env: &Env) {
         r.skip("a real click on Approve", "the button did not report its position");
         let _ = ui_call(|m| m.t_approve_first());
     }
+    // Approve asks first, naming the code (M14).
+    let c2 = code.clone();
+    let s = wait_ui(5_000, move |s| s.sheet == 2 && s.confirm_text.contains(&c2));
+    r.check("Approve asks first, repeating the code", s.is_some(), format!("{:?}", state().map(|s| s.confirm_text)));
+    pause(400);
+    shot(r, "06b-approve-confirm");
+    let _ = ui_call(|m| m.t_confirm());
     let joined = wait_until(15_000, || env.status(D).map(|s| s.initialized).unwrap_or(false));
     r.check("approving in the app makes the second daemon a member", joined, "");
     let same = env.status(C).and_then(|c| c.net_id) == env.status(D).and_then(|d| d.net_id);
@@ -553,6 +551,9 @@ fn join_approved_in_the_app(r: &mut Report, env: &Env) {
 // ---- 4. clips and removing a device -------------------------------------------------------------------------
 
 fn clips_and_devices(r: &mut Report, env: &Env) {
+    // Previews are off by default; this part reads clip text on the device that did not copy it.
+    let _ = env.hush(C, &["previews", "on"]);
+    let _ = env.hush(D, &["previews", "on"]);
     let _ = env.hush(D, &["send", "https://example.com/pricing"]);
     let _ = env.hush(D, &["send", "Meeting moved to Thursday, see the calendar invite"]);
     let file = env.root.join("invoice-2026-11.pdf");
@@ -600,7 +601,7 @@ fn clips_and_devices(r: &mut Report, env: &Env) {
     let found = ui_call(|m| m.t_remove_device_named("iPad")).unwrap_or(false);
     r.check("Remove finds the device", found, "");
     let s = wait_ui(3_000, |s| s.sheet == 2);
-    r.check("...and says what it does and does not do", s.map(|s| s.confirm_text.contains("stop trusting iPad") && s.confirm_text.contains("keeps everything it already had")).unwrap_or(false), "");
+    r.check("...and says what it does and does not do", s.map(|s| s.confirm_text.contains("stop trusting iPad") && s.confirm_text.contains("change the passwords that mattered")).unwrap_or(false), "");
     pause(300);
     shot(r, "09-remove-device");
     let _ = ui_call(|m| m.t_cancel_sheet());
@@ -663,6 +664,10 @@ fn app_joins_another_network(r: &mut Report, env: &Env) {
     let app_code = s.map(|s| s.join_code).unwrap_or_default();
     let theirs = env.hush(C, &["pending"]).unwrap_or_default();
     r.check("trying again shows a new code, matching on the other device", !app_code.is_empty() && theirs.contains(&app_code), format!("app {app_code}"));
+    // The window asks whether the other device shows the same code; answering yes lets the approval through.
+    let _ = ui_call(|m| m.t_join_confirm(true));
+    let s = wait_ui(5_000, |s| s.join_confirmed);
+    r.check("answering the code question in the window confirms the join", s.is_some(), "");
     let _ = env.hush(C, &["approve", &app_code]);
     let s = wait_ui(25_000, |s| s.screen == 0);
     r.check("approval takes the window into the app", s.is_some(), "");

@@ -1,4 +1,5 @@
-//! Make sure a `hushd` is running for this user: start the one next to this exe (or on PATH) if not.
+//! Make sure a `hushd` is running for this user: start the one next to this exe if not. Only debug builds fall
+//! back to PATH; a release never starts some other `hushd` (or one in the current folder) it happens to find (L13).
 
 use hush_client::Client;
 use std::os::windows::process::CommandExt;
@@ -16,7 +17,11 @@ pub fn find_hushd() -> std::path::PathBuf {
             }
         }
     }
-    "hushd".into() // resolved through PATH
+    if cfg!(debug_assertions) {
+        return "hushd".into(); // resolved through PATH, for development
+    }
+    // Nothing next to the exe: name the expected place, so the error says where it was looked for.
+    std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("hushd.exe"))).unwrap_or_else(|| "hushd.exe".into())
 }
 
 pub async fn ensure_daemon(client: &Client) -> Result<(), String> {

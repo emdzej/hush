@@ -31,9 +31,18 @@ pub struct Status {
     pub pending_joins: usize,
     #[serde(default)]
     pub paused: bool,
+    /// Text clips are announced with a preview of their first characters (off by default).
+    #[serde(default)]
+    pub previews: bool,
     /// Set while this device waits for another device to approve its join.
     #[serde(default)]
     pub joining_code: Option<String>,
+    /// While joining: the other device approved; this one takes the grant once the code is confirmed here.
+    #[serde(default)]
+    pub join_granted: bool,
+    /// While joining: the code was confirmed here.
+    #[serde(default)]
+    pub join_confirmed: bool,
     #[serde(default)]
     pub listen: String,
     #[serde(default)]
@@ -41,6 +50,14 @@ pub struct Status {
     /// The name of the identity (shown to devices that join it).
     #[serde(default)]
     pub identity_name: Option<String>,
+    /// Two devices removed each other; a removal signed with the recovery phrase settles it.
+    #[serde(default)]
+    pub removal_conflict: bool,
+    /// Where hushd writes its daily backups, and when it last did.
+    #[serde(default)]
+    pub backup_dir: Option<String>,
+    #[serde(default)]
+    pub last_backup_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -141,7 +158,7 @@ pub struct EntrySummary {
     pub wifi: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct Entry {
     pub id: String,
     pub title: String,
@@ -155,6 +172,13 @@ pub struct Entry {
     pub otp: String,
     #[serde(default)]
     pub wifi: Option<Wifi>,
+}
+
+/// Without the password, notes or one-time-code setup, so a stray `{:?}` cannot print them.
+impl std::fmt::Debug for Entry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Entry").field("id", &self.id).field("title", &self.title).field("url", &self.url).field("username", &self.username).finish_non_exhaustive()
+    }
 }
 
 /// A Wi-Fi entry ready to join or share: `qr_modules` is `qr_size` rows of `qr_size` modules, true = dark.
@@ -206,9 +230,28 @@ impl Client {
         &self.sock
     }
 
+    /// Send a request. If hushd is locked, ask it to unlock (it asks the person to confirm, through polkit) and send
+    /// it once more. hushd may also ask before approving, removing or exporting, so replies can take a while.
     pub fn call(&self, req: Value) -> Result<Value, String> {
+        match self.call_once(&req) {
+            Err(e) if e.starts_with("locked:") => {
+                let reason = match req["cmd"].as_str().unwrap_or("") {
+                    "vault_code" => "show a one-time code",
+                    "vault_wifi" => "share a Wi-Fi password",
+                    "vault_rm" => "delete a password",
+                    _ => "show a password",
+                };
+                self.call_once(&json!({"cmd": "unlock", "reason": reason}))?;
+                self.call_once(&req)
+            }
+            r => r,
+        }
+    }
+
+    /// One request, no unlocking: a locked hushd answers "locked: …".
+    pub fn call_once(&self, req: &Value) -> Result<Value, String> {
         let mut s = UnixStream::connect(&self.sock).map_err(|e| format!("cannot reach hushd at {}: {e}", self.sock.display()))?;
-        s.set_read_timeout(Some(Duration::from_secs(60))).ok();
+        s.set_read_timeout(Some(Duration::from_secs(150))).ok();
         let mut line = req.to_string();
         line.push('\n');
         s.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
@@ -250,6 +293,16 @@ impl Client {
     pub fn pause(&self, paused: bool) -> Result<(), String> {
         self.call(json!({"cmd": "pause", "paused": paused})).map(|_| ())
     }
+
+    /// hushd puts a password or code on the clipboard, marked so no clipboard manager (its own watcher included)
+    /// records it, and clears it after `secs` unless something else was copied meanwhile.
+    pub fn copy_secret(&self, text: &str, secs: u64) -> Result<(), String> {
+        self.call(json!({"cmd": "clipboard_secret", "text": text, "clear_after_secs": secs})).map(|_| ())
+    }
+
+    pub fn set_previews(&self, on: bool) -> Result<(), String> {
+        self.call(json!({"cmd": "previews", "on": on})).map(|_| ())
+    }
     pub fn vault_list(&self) -> Result<Vec<EntrySummary>, String> {
         self.typed(json!({"cmd": "vault_list"}))
     }
@@ -271,12 +324,29 @@ impl Client {
     pub fn device_remove(&self, key: &str) -> Result<(), String> {
         self.call(json!({"cmd": "device_remove", "target": key})).map(|_| ())
     }
+    /// A removal the recovery phrase signs: settles two devices that removed each other (H1).
+    pub fn device_remove_with_phrase(&self, key: &str, phrase: &str) -> Result<(), String> {
+        self.call(json!({"cmd": "device_remove", "target": key, "phrase": phrase})).map(|_| ())
+    }
+    /// Write a backup into the backup folder now; returns where it went.
+    pub fn backup_now(&self) -> Result<String, String> {
+        Ok(self.call(json!({"cmd": "backup_now", "path": null}))?["path"].as_str().unwrap_or_default().to_owned())
+    }
+    /// Bring back the passwords in a daily backup, opened with the recovery phrase. Returns how many came back.
+    pub fn restore_backup(&self, phrase: &str, data: &[u8]) -> Result<u64, String> {
+        let d = base64::engine::general_purpose::STANDARD.encode(data);
+        Ok(self.call(json!({"cmd": "restore_backup", "phrase": phrase, "data": d}))?["restored"].as_u64().unwrap_or(0))
+    }
     pub fn discovered(&self) -> Result<Vec<Discovered>, String> {
         self.typed(json!({"cmd": "discovered"}))
     }
     /// Returns the code to compare with the other device's screen.
     pub fn join(&self, target: &str) -> Result<String, String> {
         self.call(json!({"cmd": "join", "target": target}))?["code"].as_str().map(String::from).ok_or_else(|| "no code returned".into())
+    }
+    /// While joining: whether the other device shows the same code. The join finishes only after `true`.
+    pub fn join_confirm(&self, same_code: bool) -> Result<(), String> {
+        self.call(json!({"cmd": "join_confirm", "same_code": same_code})).map(|_| ())
     }
     pub fn pending(&self) -> Result<Vec<Pending>, String> {
         self.typed(json!({"cmd": "pending"}))
@@ -316,6 +386,10 @@ impl Client {
     /// The password is requested only when the user chooses an entry, never to build the list.
     pub fn vault_code(&self, id: &str) -> Result<OtpCode, String> {
         self.typed(json!({"cmd": "vault_code", "query": id}))
+    }
+    /// The code for a display that refreshes by itself: never asks to unlock (a locked hushd just shows nothing).
+    pub fn vault_code_quiet(&self, id: &str) -> Result<OtpCode, String> {
+        serde_json::from_value(self.call_once(&json!({"cmd": "vault_code", "query": id}))?).map_err(|e| format!("unexpected reply: {e}"))
     }
     pub fn vault_wifi(&self, id: &str) -> Result<WifiShare, String> {
         let v = self.call(json!({"cmd": "vault_wifi", "query": id}))?;

@@ -16,7 +16,7 @@ struct OnboardingView: View {
                     if let phrase = model.recoveryPhrase {
                         RecoveryPhrase(phrase: phrase, confirmed: $wroteItDown) { model.recoveryPhrase = nil }
                     } else if let code = model.status?.joiningCode {
-                        JoiningCode(code: code)
+                        JoiningCode(model: model, code: code)
                     } else {
                         welcome
                     }
@@ -102,44 +102,54 @@ struct RecoveryPhrase: View {
     let phrase: String
     @Binding var confirmed: Bool
     let done: () -> Void
-    @State private var saving = false
+    /// The screen is being recorded, mirrored or shared: the words are hidden meanwhile (L29). There is no file to
+    /// save them to on iPhone, as the system's file picker offers iCloud Drive (L11, L29).
+    @State private var captured = UIScreen.main.isCaptured
     var body: some View {
-        Text("Write these 24 words down or save them to a file, and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.")
+        Text("Write these 24 words down on paper and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.")
             .foregroundStyle(Brand.secondaryText)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), spacing: 10) {
-            ForEach(Fmt.numberedWords(phrase), id: \.0) { n, w in
-                Text("\(n). \(w)").font(.system(.callout, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7)
+        Group {
+            if captured {
+                Text("The screen is being recorded or shared, so the words are hidden. Stop it to see them.")
+                    .foregroundStyle(.orange).frame(maxWidth: .infinity, minHeight: 180)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), spacing: 10) {
+                    ForEach(Fmt.numberedWords(phrase), id: \.0) { n, w in
+                        Text("\(n). \(w)").font(.system(.callout, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
             }
         }
         .padding().background(Brand.card, in: RoundedRectangle(cornerRadius: 14))
-        Button("Save to file…") { saving = true }
-            .fileExporter(isPresented: $saving, document: PhraseFile(text: Fmt.recoveryFile(phrase)),
-                          contentType: .plainText, defaultFilename: String(localized: "Hush recovery phrase")) { _ in }
-        Toggle("I have written it down or saved it", isOn: $confirmed)
+        .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in captured = UIScreen.main.isCaptured }
+        Toggle("I have written them down", isOn: $confirmed)
         Button("Continue", action: done).buttonStyle(.borderedProminent).disabled(!confirmed)
     }
 }
 
 struct JoiningCode: View {
+    @ObservedObject var model: AppModel
     let code: String
     var body: some View {
         VStack(spacing: 14) {
             Text("Check this code on your other device").font(.headline)
             Text(code).font(.system(size: 44, weight: .bold, design: .monospaced)).foregroundStyle(Brand.accent)
             Text("Approve this device there only if the code matches exactly.").font(.subheadline).foregroundStyle(Brand.secondaryText).multilineTextAlignment(.center)
-            ProgressView("Waiting for approval…")
+            // The same check from this side: a device posing as yours shows a different code, or none at all.
+            if model.status?.joinConfirmed == true {
+                ProgressView("Confirmed. Waiting for approval on the other device.")
+            } else {
+                Text("Does your other device show this code?").font(.headline)
+                if model.status?.joinGranted == true {
+                    Text("The other device approved. Confirm the code here to finish.").font(.subheadline).foregroundStyle(Brand.secondaryText)
+                }
+                Button("Yes, the same code") { Task { await model.joinConfirm(true) } }.buttonStyle(.borderedProminent)
+                Button("No, a different code") { Task { await model.joinConfirm(false) } }.buttonStyle(.bordered)
+            }
         }
         .frame(maxWidth: .infinity).padding(.top, 40)
     }
 }
 
 /// The recovery phrase as a plain-text document, for the system save sheet.
-struct PhraseFile: FileDocument {
-    static var readableContentTypes: [UTType] { [.plainText] }
-    let text: String
-    init(text: String) { self.text = text }
-    init(configuration: ReadConfiguration) throws { text = "" }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data(text.utf8))
-    }
-}
+

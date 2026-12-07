@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ class AutofillAuthActivity : ComponentActivity() {
     private var reader: HushReader? = null
     private var entries by mutableStateOf<List<EntrySummary>?>(null)
     private var problem by mutableStateOf<String?>(null)
+    private var showAll by mutableStateOf(false)
 
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == RESULT_OK) load() else { setResult(RESULT_CANCELED); finish() }
@@ -44,8 +46,8 @@ class AutofillAuthActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The list names accounts: keep it out of screenshots and the recents thumbnail (not in debug builds, so CI can screenshot).
-        if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // The list names accounts: keep it out of screenshots and the recents thumbnail, in every build (M26).
+        if (!Capture.allowedForTests) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val domain = intent.getStringExtra(EXTRA_DOMAIN)
         val pkg = intent.getStringExtra(EXTRA_PACKAGE)
         setContent {
@@ -60,17 +62,26 @@ class AutofillAuthActivity : ComponentActivity() {
                             list == null -> Text(stringResource(R.string.af_unlocking))
                             list.isEmpty() -> Text(stringResource(R.string.af_none))
                             else -> {
-                                // Entries for this site first, then the rest.
-                                val sorted = if (domain != null) list.sortedByDescending { Fmt.matches(it.url, domain) } else list
-                                LazyColumn(Modifier.testTag("autofillList")) {
-                                    items(sorted, key = { it.id }) { e ->
-                                        ListItem(
-                                            headlineContent = { Text(e.title.ifEmpty { Fmt.host(e.url) }) },
-                                            supportingContent = { Text(e.username) },
-                                            overlineContent = if (domain != null && Fmt.matches(e.url, domain)) ({ Text(stringResource(R.string.af_matches)) }) else null,
-                                            modifier = Modifier.clickable { choose(e) },
-                                        )
-                                        HorizontalDivider()
+                                // Only the logins saved for this site (or app). The moment a look-alike asks is when
+                                // nothing matches, so then nothing is listed until asked for, with a warning (M23).
+                                val service = domain ?: pkg?.let { "android://$it" }
+                                val matching = if (service != null) list.filter { Fmt.matches(it.url, service) } else emptyList()
+                                val where = domain ?: pkg ?: getString(R.string.af_this_app)
+                                if (matching.isEmpty() && !showAll) {
+                                    Text(stringResource(R.string.af_none_for_site, where))
+                                    Text(stringResource(R.string.af_check_address), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    OutlinedButton(onClick = { showAll = true }, modifier = Modifier.testTag("autofillShowAll")) { Text(stringResource(R.string.af_show_all)) }
+                                } else {
+                                    if (matching.isEmpty()) Text(stringResource(R.string.af_not_saved_here, where), color = MaterialTheme.colorScheme.error)
+                                    LazyColumn(Modifier.testTag("autofillList")) {
+                                        items(if (matching.isEmpty()) list else matching, key = { it.id }) { e ->
+                                            ListItem(
+                                                headlineContent = { Text(e.title.ifEmpty { Fmt.host(e.url) }) },
+                                                supportingContent = { Text(e.username) },
+                                                modifier = Modifier.clickable { choose(e) },
+                                            )
+                                            HorizontalDivider()
+                                        }
                                     }
                                 }
                             }

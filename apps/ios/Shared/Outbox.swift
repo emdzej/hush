@@ -34,8 +34,15 @@ struct Outbox {
         let tmp = root.appendingPathComponent(".tmp-" + id, isDirectory: true)
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         let dataURL = tmp.appendingPathComponent("data")
-        if let file { try fm.copyItem(at: file, to: dataURL) } else { try (data ?? Data()).write(to: dataURL) }
-        try JSONEncoder().encode(meta).write(to: tmp.appendingPathComponent("meta.json"))
+        // Moved, not copied: no second plain copy is left behind in the extension's temporary folder (L15).
+        if let file {
+            do { try fm.moveItem(at: file, to: dataURL) } catch { try fm.copyItem(at: file, to: dataURL); try? fm.removeItem(at: file) }
+        } else {
+            try (data ?? Data()).write(to: dataURL, options: [.completeFileProtection])
+        }
+        try JSONEncoder().encode(meta).write(to: tmp.appendingPathComponent("meta.json"), options: [.completeFileProtection])
+        // Readable only while the phone is unlocked; the app empties the outbox when it opens (L15).
+        try? fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: dataURL.path)
         let final = root.appendingPathComponent(id, isDirectory: true)
         try fm.moveItem(at: tmp, to: final)
         return final

@@ -40,7 +40,9 @@ try {
   Write-Host "daemons are up"
 
   Hush $A init | Out-Null
-  Hush $B join 127.0.0.1:44341 | Out-Null
+  # --json returns at once instead of asking about the code; the joining side confirms it separately.
+  Hush $B --json join 127.0.0.1:44341 | Out-Null
+  Hush $B confirm yes | Out-Null
   Start-Sleep -Seconds 1
   $pending = @(Hush $A --json pending | ConvertFrom-Json)
   $code = $pending[0].code
@@ -94,10 +96,11 @@ Netflix,https://netflix.com,alex@example.com,Nf-demo-6,,
   Write-Host "self-test exit code: $($p.ExitCode)"
   $selfExit = $p.ExitCode
 
-  # With no hushd running, the app must start one (found on PATH here, as it is not next to the exe).
+  # With no hushd running, the app must start one: the hushd.exe next to it, as an install lays them out (a
+  # release never looks on PATH, L13).
   $C = Join-Path $Work 'c'
   $env:HUSH_HOME = $C
-  $env:PATH = "$bin;$env:PATH"
+  Copy-Item (Join-Path $bin 'hushd.exe') (Join-Path (Split-Path $app) 'hushd.exe') -Force
   # Not `-Wait`: that also waits for the hushd the app starts and leaves running, i.e. forever.
   $lp = Start-Process -FilePath $app -ArgumentList @('--launch-test') -PassThru -NoNewWindow `
         -RedirectStandardOutput (Join-Path $Out 'launch-test.txt') -RedirectStandardError (Join-Path $Out 'launch-test.err.txt')

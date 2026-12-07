@@ -79,6 +79,31 @@ public struct HushClient {
 
     public func call<T: Decodable>(_ cmd: String, _ params: [String: Any] = [:], as: T.Type = T.self,
                                    timeout: TimeInterval = 20) async throws -> T {
+        do {
+            return try await send(cmd, params, as: T.self, timeout: timeout)
+        } catch HushError.engine(let msg) where msg.hasPrefix("locked:") {
+            // hushd is locked. It asks for Touch ID or the login password itself (an app saying it asked would prove
+            // nothing), then the request goes once more.
+            _ = try await send("unlock", ["reason": Self.unlockReason(cmd)], as: Empty.self, timeout: 130)
+            return try await send(cmd, params, as: T.self, timeout: timeout)
+        }
+    }
+
+    /// What the system prompt says hushd is trying to do.
+    public static func unlockReason(_ cmd: String) -> String {
+        switch cmd {
+        case "vault_get": return "show a password"
+        case "vault_code": return "show a one-time code"
+        case "vault_wifi": return "show a Wi-Fi password"
+        case "vault_export": return "export your passwords"
+        case "vault_rm": return "delete a password"
+        case "approve": return "approve a new device"
+        case "device_remove": return "remove a device"
+        default: return "unlock your passwords"
+        }
+    }
+
+    func send<T: Decodable>(_ cmd: String, _ params: [String: Any], as: T.Type, timeout: TimeInterval) async throws -> T {
         let line = try Self.encode(cmd, params)
         let path = socketPath
         let reply: Data = try await withCheckedThrowingContinuation { cont in
@@ -90,6 +115,20 @@ public struct HushClient {
         return try Self.decodeReply(reply, as: T.self)
     }
 
+    /// Write a backup only the recovery phrase opens: to `path`, or into the backup folder. Returns where it went.
+    public func backupNow(path: String? = nil) async throws -> String {
+        var p: [String: Any] = [:]
+        if let path { p["path"] = path }
+        return try await call("backup_now", p, as: PathResult.self, timeout: 120).path
+    }
+    /// Choose the folder for automatic backups (a full path), or nil to turn them off.
+    public func setBackupDir(_ path: String?) async throws {
+        _ = try await call("backup_dir", ["path": path.map { $0 as Any } ?? NSNull()], as: Empty.self)
+    }
+
+    /// Lock hushd now.
+    public func lock() async throws { _ = try await call("lock", as: Empty.self) }
+
     // MARK: typed helpers
 
     public func status() async throws -> HushStatus { try await call("status") }
@@ -97,7 +136,10 @@ public struct HushClient {
     public func quit() async throws { _ = try await call("shutdown", as: Empty.self) }
     public func peers() async throws -> [HushPeer] { try await call("peers") }
     public func pending() async throws -> [PendingJoin] { try await call("pending") }
-    public func approve(code: String) async throws { _ = try await call("approve", ["code": code], as: Empty.self) }
+    /// On the joining device: whether the other device shows the same code. The join finishes only after true.
+    public func joinConfirm(sameCode: Bool) async throws { _ = try await call("join_confirm", ["same_code": sameCode], as: Empty.self) }
+    /// hushd asks for Touch ID or the password itself before approving, so allow for the person to answer.
+    public func approve(code: String) async throws { _ = try await call("approve", ["code": code], as: Empty.self, timeout: 150) }
     public func deny(code: String) async throws { _ = try await call("deny", ["code": code], as: Empty.self) }
     public func clipList(limit: Int = 50) async throws -> [ClipSummary] { try await call("clip_list", ["limit": limit]) }
     public func clipGet(id: String) async throws -> ClipContent {
@@ -120,6 +162,16 @@ public struct HushClient {
 
     public struct PauseState: Codable, Equatable { public var paused: Bool }
 
+    /// Announce text clips with a preview of their first characters (off by default).
+    /// For each URL, whether a login saved for it belongs to `service` (the engine applies the Public Suffix List).
+    public func sameSite(urls: [String], service: String) async throws -> [Bool] {
+        try await call("same_site", ["urls": urls, "service": service], as: [Bool].self)
+    }
+
+    public func setPreviews(_ on: Bool) async throws { _ = try await call("previews", ["on": on], as: PreviewState.self) }
+
+    public struct PreviewState: Codable, Equatable { public var previews: Bool }
+
     // MARK: identity and devices
 
     /// Create a new identity. Returns the 24-word recovery phrase: show it once and let it go.
@@ -131,7 +183,15 @@ public struct HushClient {
     /// Ask a device (address, or name/key prefix from `discovered`) to let this one join. Returns the code to compare.
     public func join(target: String) async throws -> String { try await call("join", ["target": target], as: JoinResult.self, timeout: 40).code }
     public func devices() async throws -> [DeviceInfo] { try await call("devices") }
-    public func removeDevice(target: String) async throws { _ = try await call("device_remove", ["target": target], as: Empty.self, timeout: 30) }
+    public func removeDevice(target: String) async throws { _ = try await call("device_remove", ["target": target], as: Empty.self, timeout: 150) }
+    /// Remove a device with a removal the recovery phrase signs: settles two devices that removed each other (H1).
+    public func removeDevice(target: String, phrase: String) async throws {
+        _ = try await call("device_remove", ["target": target, "phrase": phrase], as: Empty.self, timeout: 150)
+    }
+    /// Bring back the passwords in a backup file, opened with the recovery phrase. Returns how many came back.
+    public func restoreBackup(phrase: String, data: Data) async throws -> Int {
+        try await call("restore_backup", ["phrase": phrase, "data": data.base64EncodedString()], as: RestoreResult.self, timeout: 120).restored
+    }
     public func addPeer(address: String) async throws { _ = try await call("peer_add", ["addr": address], as: Empty.self) }
 
     // MARK: clips
@@ -158,7 +218,7 @@ public struct HushClient {
     }
     /// Passphrase-encrypted backup of every login.
     public func exportEncrypted(passphrase: String) async throws -> Data {
-        let r = try await call("vault_export", ["passphrase": passphrase], as: ExportResult.self, timeout: 120)
+        let r = try await call("vault_export", ["passphrase": passphrase], as: ExportResult.self, timeout: 180)
         guard let d = Data(base64Encoded: r.data) else { throw HushError.decode("export was not base64") }
         return d
     }

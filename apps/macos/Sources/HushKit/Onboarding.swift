@@ -34,14 +34,6 @@ public enum RecoveryPhrase {
         check(text) == .valid ? words(text).joined(separator: " ") : nil
     }
 
-    /// Plain-text export: a warning and the numbered words, one per line.
-    public static func exportText(_ phrase: String) -> String {
-        let numbered = words(phrase).enumerated().map { String(format: "%2d. %@", $0.offset + 1, $0.element) }.joined(separator: "\n")
-        return String(localized: "Hush recovery phrase") + "\n"
-            + String(localized: "Anyone with these words can rebuild your identity. Keep this file offline.") + "\n\n"
-            + numbered + "\n"
-    }
-
     public static func message(_ c: Check) -> String? {
         switch c {
         case .valid, .empty: return nil
@@ -109,7 +101,8 @@ public struct PendingTracker {
 
     public mutating func newRequests(_ pending: [PendingJoin]) -> [PendingJoin] {
         let fresh = pending.filter { !seen.contains($0.code) }
-        seen.formUnion(fresh.map(\.code))
+        // Only the codes still waiting are remembered, so the set does not grow with every request ever seen (M14).
+        seen = Set(pending.map(\.code))
         return fresh
     }
 }

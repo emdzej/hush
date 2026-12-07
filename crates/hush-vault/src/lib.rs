@@ -9,6 +9,7 @@ use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+pub mod site;
 pub mod totp;
 pub mod wifi;
 
@@ -24,7 +25,12 @@ pub enum Error {
     BadExport,
     #[error("not a Hush export file")]
     NotAnExport,
+    #[error("the passphrase must be at least {MIN_PASSPHRASE} characters")]
+    WeakPassphrase,
 }
+
+/// The shortest passphrase an export accepts. The same rule as the apps; the engine enforces it so no client can skip it.
+pub const MIN_PASSPHRASE: usize = 8;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -110,40 +116,95 @@ pub fn import_csv(data: &[u8]) -> Result<Vec<Entry>> {
     Ok(out)
 }
 
-const MAGIC: &[u8; 8] = b"HUSHEXP1";
+const MAGIC_V1: &[u8; 8] = b"HUSHEXP1";
+const MAGIC: &[u8; 8] = b"HUSHEXP2";
 
-fn export_key(passphrase: &str, salt: &[u8; 16]) -> Result<SecretKey> {
-    let mut out = [0u8; 32];
-    argon2::Argon2::default()
-        .hash_password_into(passphrase.as_bytes(), salt, &mut out)
-        .map_err(|_| Error::BadExport)?;
-    let k = SecretKey::from_bytes(out);
-    out.zeroize();
-    Ok(k)
+/// Key derivation settings, written into each export so they can be raised later without breaking old files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Kdf {
+    m_kib: u32,
+    t: u32,
+    p: u32,
 }
 
-/// Passphrase-encrypted export of all entries: `MAGIC || salt || sealed(CBOR)`.
+impl Kdf {
+    /// 64 MiB, 3 passes: about a second on a phone, and far costlier to guess at than the library default.
+    const CURRENT: Kdf = Kdf { m_kib: 64 * 1024, t: 3, p: 1 };
+    /// What `HUSHEXP1` files used (the argon2 crate's defaults).
+    const V1: Kdf = Kdf { m_kib: 19 * 1024, t: 2, p: 1 };
+
+    fn bytes(&self) -> [u8; 12] {
+        let mut b = [0u8; 12];
+        b[..4].copy_from_slice(&self.m_kib.to_le_bytes());
+        b[4..8].copy_from_slice(&self.t.to_le_bytes());
+        b[8..].copy_from_slice(&self.p.to_le_bytes());
+        b
+    }
+
+    fn parse(b: &[u8]) -> Result<Kdf> {
+        let n = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap());
+        let k = Kdf { m_kib: n(0), t: n(4), p: n(8) };
+        // A file asking for absurd work is refused rather than allowed to exhaust memory or hang.
+        if !(8 * 1024..=1024 * 1024).contains(&k.m_kib) || !(1..=16).contains(&k.t) || !(1..=8).contains(&k.p) {
+            return Err(Error::NotAnExport);
+        }
+        Ok(k)
+    }
+
+    fn key(&self, passphrase: &str, salt: &[u8; 16]) -> Result<SecretKey> {
+        let params = argon2::Params::new(self.m_kib, self.t, self.p, Some(32)).map_err(|_| Error::BadExport)?;
+        let mut out = [0u8; 32];
+        argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+            .hash_password_into(passphrase.as_bytes(), salt, &mut out)
+            .map_err(|_| Error::BadExport)?;
+        let k = SecretKey::from_bytes(out);
+        out.zeroize();
+        Ok(k)
+    }
+}
+
+/// Whether a passphrase is long enough for an export. Counted in characters, not bytes.
+pub fn check_passphrase(passphrase: &str) -> Result<()> {
+    if passphrase.chars().count() < MIN_PASSPHRASE {
+        return Err(Error::WeakPassphrase);
+    }
+    Ok(())
+}
+
+/// Passphrase-encrypted export of all entries: `MAGIC || kdf(m_kib, t, p as u32 LE) || salt || sealed(CBOR)`, with the
+/// header as associated data.
 pub fn export_encrypted(entries: &[Entry], passphrase: &str) -> Result<Vec<u8>> {
+    check_passphrase(passphrase)?;
     let mut salt = [0u8; 16];
     OsRng.fill_bytes(&mut salt);
-    let key = export_key(passphrase, &salt)?;
+    let kdf = Kdf::CURRENT;
+    let key = kdf.key(passphrase, &salt)?;
+    let mut header = MAGIC.to_vec();
+    header.extend_from_slice(&kdf.bytes());
+    header.extend_from_slice(&salt);
     let mut buf = Vec::new();
     ciborium::into_writer(&entries, &mut buf).map_err(|_| Error::Malformed)?;
-    let sealed = crypto::seal(&key, MAGIC, &buf);
+    let sealed = crypto::seal(&key, &header, &buf);
     buf.zeroize();
-    let mut out = MAGIC.to_vec();
-    out.extend_from_slice(&salt);
+    let mut out = header;
     out.extend_from_slice(&sealed);
     Ok(out)
 }
 
+/// Reads exports in either format. The passphrase rule is not applied here, so older files with short passphrases
+/// still open.
 pub fn import_encrypted(data: &[u8], passphrase: &str) -> Result<Vec<Entry>> {
-    if data.len() < MAGIC.len() + 16 || &data[..8] != MAGIC {
+    let (key, ad, body) = if data.len() >= 24 && &data[..8] == MAGIC_V1 {
+        let salt: [u8; 16] = data[8..24].try_into().unwrap();
+        (Kdf::V1.key(passphrase, &salt)?, &MAGIC_V1[..], &data[24..])
+    } else if data.len() >= 36 && &data[..8] == MAGIC {
+        let kdf = Kdf::parse(&data[8..20])?;
+        let salt: [u8; 16] = data[20..36].try_into().unwrap();
+        (kdf.key(passphrase, &salt)?, &data[..36], &data[36..])
+    } else {
         return Err(Error::NotAnExport);
-    }
-    let salt: [u8; 16] = data[8..24].try_into().unwrap();
-    let key = export_key(passphrase, &salt)?;
-    let mut pt = crypto::open(&key, MAGIC, &data[24..]).map_err(|_| Error::BadExport)?;
+    };
+    let mut pt = crypto::open(&key, ad, body).map_err(|_| Error::BadExport)?;
     let e = ciborium::from_reader(pt.as_slice()).map_err(|_| Error::Malformed);
     pt.zeroize();
     e
@@ -198,5 +259,41 @@ mod tests {
         assert_eq!(import_encrypted(&blob, "correct horse").unwrap(), v);
         assert!(matches!(import_encrypted(&blob, "wrong"), Err(Error::BadExport)));
         assert!(matches!(import_encrypted(b"garbage-garbage-garbage-garbage", "x"), Err(Error::NotAnExport)));
+    }
+
+    #[test]
+    fn short_passphrases_are_refused_by_the_engine() {
+        assert!(matches!(export_encrypted(&[], ""), Err(Error::WeakPassphrase)));
+        assert!(matches!(export_encrypted(&[], "seven77"), Err(Error::WeakPassphrase)));
+        assert!(export_encrypted(&[], "zażółćgę").is_ok(), "counted in characters, not bytes");
+    }
+
+    #[test]
+    fn the_settings_are_in_the_header_and_bound_to_it() {
+        let v = vec![e("a", "one")];
+        let blob = export_encrypted(&v, "correct horse").unwrap();
+        assert_eq!(&blob[..8], MAGIC);
+        assert_eq!(Kdf::parse(&blob[8..20]).unwrap(), Kdf::CURRENT);
+        // Lowering the cost in the header breaks the seal instead of making guessing cheaper.
+        let mut weaker = blob.clone();
+        weaker[8..12].copy_from_slice(&(8 * 1024u32).to_le_bytes());
+        assert!(import_encrypted(&weaker, "correct horse").is_err());
+        // Absurd settings are refused before any work is done.
+        let mut huge = blob;
+        huge[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(matches!(import_encrypted(&huge, "correct horse"), Err(Error::NotAnExport)));
+    }
+
+    #[test]
+    fn older_exports_still_open() {
+        let v = vec![e("a", "one")];
+        let salt = [7u8; 16];
+        let key = Kdf::V1.key("pw", &salt).unwrap();
+        let mut buf = Vec::new();
+        ciborium::into_writer(&v, &mut buf).unwrap();
+        let mut old = MAGIC_V1.to_vec();
+        old.extend_from_slice(&salt);
+        old.extend_from_slice(&crypto::seal(&key, MAGIC_V1, &buf));
+        assert_eq!(import_encrypted(&old, "pw").unwrap(), v, "a short passphrase on an old file still opens it");
     }
 }

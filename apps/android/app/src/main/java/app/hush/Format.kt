@@ -32,32 +32,38 @@ object Fmt {
     /** "123456" as "123 456" (six digits split in two, eight as 4 4), as the other apps show it. */
     fun groupCode(c: String): String = if (c.length in 6..8) c.substring(0, c.length / 2) + " " + c.substring(c.length / 2) else c
 
-    /** The text of the "Save to file" recovery phrase export. */
-    fun recoveryFile(phrase: String, title: String = "Hush recovery phrase",
-                     note: String = "Anyone with these words can rebuild your identity. Keep this file offline."): String =
-        "$title\n$note\n\n" +
-            numberedWords(phrase).joinToString("\n") { "${it.first}. ${it.second}" } + "\n"
-
     fun digits(s: String): String = s.filter { it.isDigit() }
 
-    fun clipTitle(name: String?, snippet: String?, mime: String, size: Long): String = when {
+    /** The row's title: file name, else the preview, else the kind and size (`text`, `image`, `file` are "%1$s" formats). */
+    fun clipTitle(name: String?, snippet: String?, mime: String, size: Long,
+                  text: String = "Text, %1\$s", image: String = "Image, %1\$s", file: String = "File, %1\$s"): String = when {
         !name.isNullOrEmpty() -> name
         !snippet.isNullOrEmpty() -> snippet.replace("\n", " ")
-        else -> "$mime · ${bytes(size)}"
+        mime.startsWith("text/") -> text.format(bytes(size))
+        mime.startsWith("image/") -> image.format(bytes(size))
+        else -> file.format(bytes(size))
     }
 
+    /** The host of a URL or domain, for display: no scheme, user info, port, path or `www.`. */
     fun host(urlOrDomain: String): String {
         var s = urlOrDomain.trim().lowercase()
-        s = s.substringAfter("://", s).substringBefore('/').substringBefore('?').substringBefore(':')
-        return s.removePrefix("www.")
+        s = s.substringAfter("://", s).substringBefore('/').substringBefore('?').substringBefore('#')
+        s = s.substringAfterLast('@')
+        s = if (s.startsWith("[")) s.substringAfter('[').substringBefore(']') else s.substringBefore(':')
+        return s.trimEnd('.').removePrefix("www.")
     }
 
-    /** Whether a vault entry's URL belongs to the site Autofill asked about (same host or a subdomain). */
+    /**
+     * Whether a vault entry's URL belongs to the site Autofill asked about. The engine decides, by the Public Suffix
+     * List (M7): `alice.github.io` never fills on `mallory.github.io`. A form in an app (not a browser) is
+     * `android://package` and matches only an entry saved with that same address.
+     */
+    var siteRule: (String, String) -> Boolean = { a, b -> uniffi.hush_ffi.siteMatches(a, b) }
+
     fun matches(entryUrl: String, service: String): Boolean {
-        val a = host(entryUrl)
-        val b = host(service)
-        if (a.isEmpty() || b.isEmpty()) return false
-        return a == b || a.endsWith(".$b") || b.endsWith(".$a")
+        if (entryUrl.isBlank() || service.isBlank()) return false
+        if (service.startsWith("android://") || entryUrl.startsWith("android://")) return entryUrl.trim().equals(service.trim(), ignoreCase = true)
+        return siteRule(entryUrl, service)
     }
 }
 

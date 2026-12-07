@@ -3,14 +3,29 @@ import HushKit
 
 /// Makes sure hushd is there. The app is a thin client; the daemon does the work and keeps running without it.
 enum DaemonLauncher {
+    /// The `hushd` inside Hush.app. Only a development build (not a bundle) also looks on PATH and in the usual
+    /// install folders: the installed app never starts some other `hushd` it happens to find (L13).
     static func locate() -> URL? {
         let fm = FileManager.default
         var dirs: [URL] = []
         if let exe = Bundle.main.executableURL { dirs.append(exe.deletingLastPathComponent()) }
         if let res = Bundle.main.resourceURL { dirs.append(res) }
-        for p in (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":") { dirs.append(URL(fileURLWithPath: String(p))) }
-        dirs += ["/opt/homebrew/bin", "/usr/local/bin", NSString("~/.cargo/bin").expandingTildeInPath].map { URL(fileURLWithPath: $0) }
+        #if DEBUG
+        if Bundle.main.bundleURL.pathExtension != "app" {
+            for p in (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":") { dirs.append(URL(fileURLWithPath: String(p))) }
+            dirs += ["/opt/homebrew/bin", "/usr/local/bin", NSString("~/.cargo/bin").expandingTildeInPath].map { URL(fileURLWithPath: $0) }
+        }
+        #endif
         return dirs.map { $0.appendingPathComponent("hushd") }.first { fm.isExecutableFile(atPath: $0.path) }
+    }
+
+    /// Extra `hushd` arguments for tests; ignored in release builds.
+    static var extraArgs: [String] {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["HUSHMAC_HUSHD_ARGS"]?.split(separator: " ").map(String.init) ?? []
+        #else
+        return []
+        #endif
     }
 
     @discardableResult
@@ -21,7 +36,7 @@ enum DaemonLauncher {
         let p = Process()
         p.executableURL = exe
         p.arguments = ["--data-dir", dir] + (HushPaths.groupSocketPath().map { ["--extra-socket", $0] } ?? [])
-            + (ProcessInfo.processInfo.environment["HUSHMAC_HUSHD_ARGS"]?.split(separator: " ").map(String.init) ?? [])
+            + extraArgs
         let log = FileHandle(forWritingAtPath: dir + "/hushd.log") ?? {
             FileManager.default.createFile(atPath: dir + "/hushd.log", contents: nil)
             return FileHandle(forWritingAtPath: dir + "/hushd.log")

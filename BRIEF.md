@@ -19,12 +19,12 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - Passkeys and attachments in the vault (login entries, with optional one-time codes).
 
 ## Identity and trust
-- An **identity** is a root keypair created on the first (bootstrap) device. Each device has its own device key and a certificate signed by the identity.
+- An **identity** is a root keypair derived from the recovery phrase. It signs the first device's certificate and the charter (the public backup key), then is dropped: no device stores it. Each device has its own device key and a certificate signed by the device that approved it; membership is computed from all certificates and removals (`hush_core::membership`).
 - The identity has a human name, signed by it and renameable from any trusted device; joining devices list identities by that name. Each device is named after its OS computer name and re-certifies itself when that changes.
 - Joining: the new device requests to join; any already-trusted device approves after both sides confirm a short code. The bootstrap device need not be online afterwards.
-- Approving, removing devices, exporting, and revealing the recovery key always require re-authentication.
-- Removing a device rotates the vault key and re-wraps it for the remaining devices. A removed device keeps what it already synced.
-- **Recovery:** a 24-word recovery key shown once at identity creation, plus an encrypted export. No server-side recovery.
+- Approving, removing devices, exporting, and revealing the recovery key always require re-authentication. On macOS hushd enforces this itself (`Config::lock_after`, `presence.rs`): sensitive IPC requests (`IpcReq::needs_unlock`) fail with `locked:` until an `Unlock` that hushd confirms with LocalAuthentication; 5 minutes idle locks again. On Windows hushd asks with Windows Hello, on Linux through polkit (`pl.emdzej.hush.unlock`); the phones ask for Face ID, the passcode or the screen lock before reveal, copy, export, approve and remove.
+- Removing a device starts a new vault key sealed to each remaining device's encryption key. A removed device's later records are refused; it erases its vault and clips when it learns of its removal. Two devices that removed each other are both out until a removal signed with the recovery phrase settles it.
+- **Recovery:** a 24-word recovery key shown once at identity creation. A device restored from it presents its certificate and the other devices seal it the vault keys. Daily backups are sealed to the phrase-derived backup key. No server-side recovery.
 
 ## Data domains
 | | Vault | Clipboard history |
@@ -71,22 +71,24 @@ A decentralised clipboard manager and password manager with equal standing, for 
 1. Core: crypto, identity and device certs, key hierarchy, storage, signed op log with sync simulation tests. **Done.**
 2. Transport and discovery: QUIC mutual auth, mDNS, join/approval flow, CLI `peers|join|approve`. **Done.**
 3. Clips: capture, announce/fetch, retention, CLI `send|paste|clips|secret`. **Done (text only).**
-4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done (login entries). Recovery-phrase restore on a fresh device is not wired yet.**
+4. Vault: entries, sync, Apple Passwords import, encrypted export. **Done** (logins, one-time codes, Wi-Fi networks). The recovery phrase restores the identity on a fresh device, which then rejoins; daily backups sealed to the phrase.
 5. Popup spike: non-activating panel with caret placement. **Done on macOS (verified with TextEdit), Linux (X11, in CI) and Windows (in CI).**
 6. Desktop UIs: macOS **done** (`apps/macos`); Linux (`apps/linux`, GTK4) **done and verified in CI on X11**, Wayland parts compile-only; Windows (`apps/windows`, Slint) **done and verified on a Windows runner in CI** (56 checks).
-7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); keyboard extension verified inside Safari (Simulator); AutoFill extension built but never run (needs a real device); no device run. Android not started.
+7. iOS/iPadOS: app, keyboard and AutoFill extensions **built; app verified in the Simulator** (join, sync, lazy fetch); keyboard extension verified inside Safari (Simulator); AutoFill extension built but never run (needs a real device); no device run. Android (`apps/android`, Compose) **done and verified on an emulator in CI**.
 
 ### Known gaps
-- No Android app yet. Native key stores exist for macOS, iOS and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the owner-only file store.
+- Native key stores exist for macOS, iOS, Android (Keystore) and Linux (Secret Service, tested against KDE's only; falls back to an owner-only file); Windows uses the owner-only file store.
 - The Linux app is verified in CI on X11 only (Xvfb + openbox). The Wayland portal input and shortcuts, caret placement on Wayland, and GNOME are compile-only; see apps/linux/README.md.
-- "Concealed" clipboard flags are honoured on macOS only; elsewhere use `hush pause`. Copied files are read on macOS only.
-- A removed device keeps what it had synced and the identity signing key (every trusted device holds it so any can approve a join). Removal revokes it and rotates the vault key; it does not rotate the identity.
+- hushd places the passwords the apps copy, marked so clipboard managers skip them, and honours those markers from other apps. Concealed copies that carry no marker are still recorded; use `hush pause`. Copied files are read on macOS only.
+- A removed device that never comes online again keeps what it had synced; one that does wipes its keys, entries and clips. Removal refuses its later records and rotates the vault key; it does not rotate the identity (the recovery phrase stays valid).
+- A stolen device that reaches a device which has not heard of its removal can remove its remover too (both end up out): a denial of service, never access, settled with the recovery phrase.
 - Peers are found by mDNS or `hush peer add`; addresses are not gossiped between devices.
-- Clip announcements rely on the authenticated connection and are not individually signed or relayed.
-- No settings UI or configurable hotkeys; content moves through memory (100 MB cap), not streamed to disk.
+- Clip announcements are signed by the device they came from and are not relayed.
+- The global shortcuts are fixed; content moves through memory (100 MB cap), not streamed to disk.
+- The unlock prompts (Touch ID, Face ID, Windows Hello, polkit) have been tried in CI and the Simulator only, not on real devices. On Linux the lock needs the polkit policy (`install.sh --lock`); without it hushd warns and runs unlocked.
 
 ## Next
-- **One-time codes (TOTP):** done in the engine, CLI, macOS and iOS (detail view, picker ⌘O, AutoFill on code fields, QR from a screenshot or the camera, Apple Passwords import). Windows, Linux and Android UIs next.
+- **Security review follow-ups** (`SECURITY-REVIEW.md`, "Left open"): the Android release key in the repository secrets, Developer ID notarisation, the iOS export-compliance answer, and the device checks.
 - **Try on devices:** the iOS Share extension, the Credential Exchange import (iOS/macOS 26), and the macOS AutoFill provider and Share extension. All are built, signed and installed; none has been exercised by hand yet.
 - **More languages** (every app is in English and Polish; translations in `apps/l10n`, `apps/windows/i18n` and the Android `values-pl`).
 

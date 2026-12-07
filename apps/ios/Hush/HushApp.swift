@@ -18,7 +18,7 @@ struct HushApp: App {
                 }
                 .onChange(of: phase) { _, new in
                     // Hold no database lock while suspended (iOS kills apps that do in shared containers).
-                    if new == .background { model.stop() } else if new == .active { model.start() }
+                    if new == .background { model.stop(); model.endGrace() } else if new == .active { model.start() }
                 }
         }
     }

@@ -2,6 +2,8 @@ import SwiftUI
 import NetworkExtension
 import AuthenticationServices
 import UIKit
+import LocalAuthentication
+import UniformTypeIdentifiers
 
 
 /// Everything the UI shows, fetched together so a screen never mixes two moments in time.
@@ -50,6 +52,8 @@ final class AppModel: ObservableObject {
             do {
                 let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: false) }
                 hush = h
+                // The clips keyboard reads the database key from a group of its own (L33).
+                if let from = group, let to = HushShared.clipsGroup { try? publishClipKey(fromGroup: from, toGroup: to) }
                 startBonjour()
                 let link = BleLink(hush: h)
                 ble = link
@@ -241,7 +245,42 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    /// On this (joining) device: whether the other device shows the same code. The join finishes only after true.
+    func joinConfirm(_ same: Bool) async {
+        await attempt { try await engine { try $0.joinConfirm(sameCode: same) } }
+        await refresh()
+    }
+
+    // MARK: the gate
+
+    private var authenticatedAt: Date?
+
+    /// Asked before a password is shown or copied, before exporting, and before a device is approved or removed (H2,
+    /// H6): Face ID, Touch ID or the passcode, then not again for five minutes. A phone with no passcode has nothing
+    /// to ask for, so the action goes ahead, as on Android.
+    func authenticate(_ reason: String) async -> Bool {
+        if let t = authenticatedAt, Date().timeIntervalSince(t) < 300 { return true }
+        let ctx = LAContext()
+        var err: NSError?
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else { return true }
+        do {
+            let ok = try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            if ok { authenticatedAt = Date() }
+            return ok
+        } catch { return false }
+    }
+
+    /// The grace period ends when the app leaves the screen.
+    func endGrace() { authenticatedAt = nil }
+
+    /// Copies a password or code after the gate.
+    func copyGated(_ s: String) async {
+        guard await authenticate(String(localized: "Copy a password")) else { return }
+        copySecret(s)
+    }
+
     func approve(_ p: PendingInfo) async {
+        guard await authenticate(String(localized: "Approve “\(p.name)” joining your devices")) else { return }
         await attempt { try await engine { try $0.approve(code: p.code) } }
         await refresh()
     }
@@ -252,6 +291,7 @@ final class AppModel: ObservableObject {
     }
 
     func remove(_ d: DeviceInfo) async {
+        guard await authenticate(String(localized: "Remove “\(d.name)” from your devices")) else { return }
         await attempt { try await engine { try $0.removeDevice(key: d.key) } ; message = String(localized: "\(d.name) removed") }
         await refresh()
     }
@@ -262,15 +302,22 @@ final class AppModel: ObservableObject {
     func copy(_ c: ClipInfo) async -> URL? {
         do {
             let data = try await engine { try $0.clipContent(id: c.id) }
+            // On this iPhone only: Universal Clipboard would carry it through Apple's servers to the user's other
+            // Apple devices, which have Hush for that (L10).
             if c.mime.hasPrefix("text/"), let s = String(data: data, encoding: .utf8) {
-                UIPasteboard.general.string = s
+                UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: s]], options: [.localOnly: true])
                 message = String(localized: "Copied")
-            } else if c.mime.hasPrefix("image/"), let img = UIImage(data: data) {
-                UIPasteboard.general.image = img
+            } else if c.mime.hasPrefix("image/"), UIImage(data: data) != nil {
+                let type = UTType(mimeType: c.mime) ?? .png
+                UIPasteboard.general.setItems([[type.identifier: data]], options: [.localOnly: true])
                 message = String(localized: "Image copied")
             } else {
-                let url = FileManager.default.temporaryDirectory.appendingPathComponent(c.name ?? "clip-\(c.id.prefix(6))")
-                try data.write(to: url)
+                // Shared from a folder of their own, under a cleaned name, and removed after ten minutes (L29).
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("clips", isDirectory: true)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                Fmt.pruneOldFiles(in: dir)
+                let url = dir.appendingPathComponent(Fmt.safeFileName(c.name, fallback: "clip-\(c.id.prefix(6))"))
+                try data.write(to: url, options: [.completeFileProtection])
                 return url
             }
         } catch { failure = describe(error) }
@@ -365,12 +412,40 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    /// A backup that only the recovery phrase opens, to save somewhere else (H3). Hush also keeps one a day here.
+    func backupData() async -> Data? {
+        guard await authenticate(String(localized: "Save a backup of every password")) else { return nil }
+        do { return try await engine { try $0.backupData() } } catch { failure = describe(error); return nil }
+    }
+
+    /// Bring back the passwords in a backup, opened with the recovery phrase. Returns how many came back.
+    func restoreBackup(phrase: String, data: Data) async -> UInt32? {
+        do {
+            let n = try await engine { try $0.restoreBackup(phrase: phrase, data: data) }
+            await refresh()
+            return n
+        } catch { failure = describe(error); return nil }
+    }
+
+    /// Two devices removed each other: a removal the recovery phrase signs settles it (H1).
+    func remove(_ d: DeviceInfo, phrase: String) async {
+        guard await authenticate(String(localized: "Remove “\(d.name)” from your devices")) else { return }
+        await attempt { try await engine { try $0.removeDeviceWithPhrase(key: d.key, phrase: phrase) } ; message = String(localized: "\(d.name) removed") }
+        await refresh()
+    }
+
     func exportEncrypted(passphrase: String) async -> Data? {
+        guard await authenticate(String(localized: "Export every password")) else { return nil }
         do { return try await engine { try $0.exportEncrypted(passphrase: passphrase) } } catch { failure = describe(error); return nil }
     }
 
     func setPaused(_ p: Bool) async {
         await attempt { try await engine { $0.setPaused(paused: p) } }
+        await refresh()
+    }
+
+    func setPreviews(_ on: Bool) async {
+        await attempt { try await engine { try $0.setPreviews(on: on) } }
         await refresh()
     }
 

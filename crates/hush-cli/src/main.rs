@@ -31,23 +31,39 @@ enum Cmd {
         /// A name for the identity, shown to devices that join it (e.g. your name).
         #[arg(long)]
         name: Option<String>,
-        /// Also write the recovery phrase to this file (created new, owner-only).
-        #[arg(long, value_name = "FILE")]
+        /// Refused: the words go on paper, not in a file that can be copied or synced unnoticed (L11).
+        #[arg(long, value_name = "FILE", hide = true)]
         save: Option<std::path::PathBuf>,
     },
     /// Rebuild your identity from the 24-word recovery phrase on a fresh device (prompts for it).
-    /// Then bring your passwords back with `hush vault import-encrypted`.
+    /// Your other devices let it back in when it reaches them; if none is left, use `hush restore-backup`.
     Restore {
         /// Name the identity again (names are not part of the phrase).
         #[arg(long)]
         name: Option<String>,
     },
+    /// Write a backup of your passwords that only the recovery phrase opens (to FILE, or the backup folder).
+    Backup { file: Option<std::path::PathBuf> },
+    /// Choose the folder for automatic daily backups (a full path), or `off`.
+    BackupDir { dir: String },
+    /// Bring your passwords back from a backup file (prompts for the recovery phrase). On a fresh device this
+    /// also restores your identity.
+    RestoreBackup { file: std::path::PathBuf },
+    /// Lock hushd now: passwords stay hidden until you confirm it is you again.
+    Lock,
     /// Rename this identity; every device picks up the new name.
     Rename { name: String },
     /// List the devices in this identity.
     Devices,
-    /// Remove a device from this network (by name or key prefix). New passwords get a key it never sees.
-    Remove { device: String },
+    /// Remove a device from this network (by name or key prefix). New passwords get a key it never sees, and it
+    /// erases its passwords and clips when it next comes online.
+    Remove {
+        device: String,
+        /// Sign the removal with the recovery phrase (prompts for it). Use this when two devices removed each
+        /// other, for instance a stolen one removed yours back: the phrase settles it.
+        #[arg(long)]
+        with_phrase: bool,
+    },
     /// List devices in this identity and whether they are connected.
     Peers,
     /// List Hush devices seen on the local network.
@@ -60,6 +76,12 @@ enum Cmd {
     Wifi(WifiCmd),
     /// Ask a device to let this one join its identity (address, or a name from `hush discover`).
     Join { target: String },
+    /// While joining: say whether the other device shows the same code as this one. The join finishes only after
+    /// `yes`; `no` stops it. (`hush join` asks this itself when run in a terminal.)
+    Confirm {
+        #[arg(value_parser = ["yes", "no"])]
+        answer: String,
+    },
     /// Devices waiting for you to approve.
     Pending,
     /// Approve a pending device after checking the code matches on both screens.
@@ -73,8 +95,12 @@ enum Cmd {
         #[arg(short, long)]
         file: Option<PathBuf>,
     },
-    /// Send a secret: no preview, expires in 60 seconds.
-    Secret { text: Option<String> },
+    /// Send a secret: no preview, expires in 60 seconds. Typed at the prompt or piped on standard input.
+    Secret {
+        /// Refused: a secret on the command line ends up in the shell history and the process list.
+        #[arg(hide = true)]
+        text: Option<String>,
+    },
     /// List recent clips from all devices.
     Clips {
         #[arg(short, default_value_t = 20)]
@@ -103,6 +129,11 @@ enum Cmd {
     /// Stop recording local copies (for sensitive work).
     Pause,
     Resume,
+    /// Show the first characters of text clips to your other devices as soon as you copy (off by default).
+    Previews {
+        #[arg(value_parser = ["on", "off"])]
+        state: String,
+    },
     /// Passwords.
     #[command(subcommand)]
     Vault(VaultCmd),
@@ -184,29 +215,23 @@ enum VaultCmd {
     ImportEncrypted { file: PathBuf },
 }
 
-/// Write the recovery phrase as numbered words. Refuses to overwrite; owner-only on Unix.
-fn save_phrase(path: &std::path::Path, words: &[String]) -> std::io::Result<()> {
-    use std::io::Write;
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let mut f = o.open(path)?;
-    writeln!(f, "Hush recovery phrase\nAnyone with these words can rebuild your identity. Keep this file offline.\n")?;
-    for (i, w) in words.iter().enumerate() {
-        writeln!(f, "{:>2}. {w}", i + 1)?;
-    }
-    f.sync_all()
-}
-
+/// A secret typed at a prompt, or one line read from standard input when that is not a terminal (scripts). Never
+/// from the command line or the environment, where other processes and the shell history can see it.
 fn passphrase(prompt: &str, confirm: bool) -> Result<String, String> {
-    if let Ok(p) = std::env::var("HUSH_PASSPHRASE") {
-        return Ok(p);
+    if std::env::var_os("HUSH_PASSPHRASE").is_some() {
+        return Err("HUSH_PASSPHRASE is no longer read (the environment is visible to other processes); type it at the prompt or pipe it on standard input".into());
     }
-    let p = rpassword::prompt_password(prompt).map_err(|e| e.to_string())?;
-    if confirm && rpassword::prompt_password("Repeat: ").map_err(|e| e.to_string())? != p {
-        return Err("the two entries differ".into());
-    }
+    let p = if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        let p = rpassword::prompt_password(prompt).map_err(|e| e.to_string())?;
+        if confirm && rpassword::prompt_password("Repeat: ").map_err(|e| e.to_string())? != p {
+            return Err("the two entries differ".into());
+        }
+        p
+    } else {
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line).map_err(|e| e.to_string())?;
+        line.trim_end_matches(['\n', '\r']).to_owned()
+    };
     if p.is_empty() {
         return Err("empty passphrase".into());
     }
@@ -279,7 +304,18 @@ fn terminal_qr(n: usize, bits: &[bool]) -> String {
     out
 }
 
+/// A string field made safe to print: names, previews and titles come from other devices (or from mDNS, from any
+/// device on the network), and a control character there could drive the terminal. Shown as U+FFFD instead.
 fn s(v: &Value, k: &str) -> String {
+    shown(v[k].as_str().unwrap_or(""))
+}
+
+fn shown(t: &str) -> String {
+    t.chars().map(|c| if c.is_control() && c != '\n' && c != '\t' { '\u{FFFD}' } else { c }).collect()
+}
+
+/// The exact value, for output meant to be piped (`hush vault get --password`).
+fn raw(v: &Value, k: &str) -> String {
     v[k].as_str().unwrap_or("").to_owned()
 }
 
@@ -296,7 +332,19 @@ async fn run(cli: Cli) -> Result<(), String> {
     let sock = paths::socket_path(&cli.data_dir.clone().unwrap_or_else(paths::default_data_dir));
     let rpc = |req: IpcReq| {
         let sock = sock.clone();
-        async move { call(&sock, &req).await.map_err(|e| e.to_string()) }
+        async move {
+            // Locked: hushd asks the person to confirm (Touch ID or the login password), then the request goes again.
+            let again = serde_json::to_value(&req).ok();
+            match call(&sock, &req).await {
+                Err(e) if e.is_locked() => {
+                    eprintln!("hush: confirm it is you to continue");
+                    call(&sock, &IpcReq::Unlock { reason: Some("unlock your passwords for the hush command".into()) }).await.map_err(|e| e.to_string())?;
+                    let req: IpcReq = serde_json::from_value(again.ok_or("cannot repeat the request")?).map_err(|e| e.to_string())?;
+                    call(&sock, &req).await.map_err(|e| e.to_string())
+                }
+                r => r.map_err(|e| e.to_string()),
+            }
+        }
     };
     let json = cli.json;
     let out = |v: &Value| println!("{}", serde_json::to_string_pretty(v).unwrap());
@@ -320,22 +368,33 @@ async fn run(cli: Cli) -> Result<(), String> {
             if v["pending_joins"].as_u64().unwrap_or(0) > 0 {
                 println!("{} device(s) waiting for approval: `hush pending`", v["pending_joins"]);
             }
+            if v["revoked"].as_bool() == Some(true) {
+                println!("this device was removed from its identity");
+            }
+            if v["removal_conflict"].as_bool() == Some(true) {
+                println!("two of your devices removed each other. Remove the one you no longer trust with\n`hush remove <device> --with-phrase`: the recovery phrase settles it.");
+            }
+            match (v["backup_dir"].as_str(), v["last_backup_ms"].as_u64()) {
+                (Some(dir), Some(_)) => println!("backups: {dir}"),
+                (Some(dir), None) => println!("backups: {dir} (none written yet)"),
+                (None, _) => println!("automatic backups are off (`hush backup-dir <folder>`)"),
+            }
         }
         Cmd::Init { name, save } => {
+            if save.is_some() {
+                return Err("hush no longer writes the recovery words to a file: a file can be copied or synced without you noticing. Run `hush init` and write the words on paper".into());
+            }
             let v = rpc(IpcReq::Init { name }).await?;
             let words: Vec<_> = s(&v, "phrase").split_whitespace().map(str::to_owned).collect();
-            // Save before printing anything, so a failure is reported while the words are still on screen.
-            let saved = save.as_deref().map(|p| save_phrase(p, &words).map(|_| p.display().to_string()));
             if json { return Ok(out(&v)); }
             println!("Identity created. Write down this recovery phrase and keep it safe.\nIt is shown only once, and nobody can recover your data without it.\n");
             for (i, w) in words.chunks(4).enumerate() {
                 println!("  {}", w.iter().enumerate().map(|(j, w)| format!("{:>2}. {:<10}", i * 4 + j + 1, w)).collect::<String>());
             }
-            match saved {
-                Some(Ok(p)) => println!("\nSaved to {p}. Anyone with that file can rebuild your identity: keep it offline."),
-                Some(Err(e)) => eprintln!("\nCould not save the phrase ({e}). Write it down now."),
-                None => {}
-            }
+        }
+        Cmd::Lock => {
+            rpc(IpcReq::Lock).await?;
+            println!("locked");
         }
         Cmd::Rename { name } => {
             rpc(IpcReq::SetIdentityName { name }).await?;
@@ -344,7 +403,27 @@ async fn run(cli: Cli) -> Result<(), String> {
         Cmd::Restore { name } => {
             let phrase = passphrase("Recovery phrase (24 words): ", false)?;
             rpc(IpcReq::Restore { phrase, name }).await?;
-            println!("identity restored. Next: `hush vault import-encrypted <backup>` to bring your passwords back,\nthen `hush join` your other devices if they are still around.");
+            println!("identity restored. Your other devices let this one back in when it reaches them (they need to be\non the same network, or added with `hush peer add`). If none is left: `hush restore-backup <file>`.");
+        }
+        Cmd::Backup { file } => {
+            let path = match file {
+                Some(f) => Some(std::path::absolute(&f).map_err(|e| e.to_string())?.display().to_string()),
+                None => None,
+            };
+            let r = rpc(IpcReq::BackupNow { path }).await?;
+            println!("wrote {}\nOnly your recovery phrase opens it.", s(&r, "path"));
+        }
+        Cmd::BackupDir { dir } => {
+            let path = if dir == "off" { None } else { Some(std::path::absolute(&dir).map_err(|e| e.to_string())?.display().to_string()) };
+            let off = path.is_none();
+            rpc(IpcReq::BackupDir { path }).await?;
+            println!("{}", if off { "automatic backups are off" } else { "automatic backups go there from now on" });
+        }
+        Cmd::RestoreBackup { file } => {
+            let data = tokio::fs::read(&file).await.map_err(|e| format!("{}: {e}", file.display()))?;
+            let phrase = passphrase("Recovery phrase (24 words): ", false)?;
+            let r = rpc(IpcReq::RestoreBackup { phrase, data: B64.encode(data) }).await?;
+            println!("brought back {} entries", r["restored"]);
         }
         Cmd::Devices => {
             let v = rpc(IpcReq::Devices).await?;
@@ -353,9 +432,10 @@ async fn run(cli: Cli) -> Result<(), String> {
                 println!("{:<20} {}{}", s(d, "name"), &s(d, "key")[..16], if d["this"].as_bool() == Some(true) { "  (this device)" } else { "" });
             }
         }
-        Cmd::Remove { device } => {
-            rpc(IpcReq::DeviceRemove { target: device }).await?;
-            println!("removed. It keeps what it already had, but cannot sync new data, and new passwords use a new key.");
+        Cmd::Remove { device, with_phrase } => {
+            let phrase = if with_phrase { Some(passphrase("Recovery phrase (24 words): ", false)?) } else { None };
+            rpc(IpcReq::DeviceRemove { target: device, phrase }).await?;
+            println!("removed. New passwords use a key it never gets, and it erases its passwords and clips when it next\ncomes online. A device in someone else's hands may not: change the passwords that matter.");
         }
         Cmd::Peers => {
             let v = rpc(IpcReq::Peers).await?;
@@ -380,7 +460,39 @@ async fn run(cli: Cli) -> Result<(), String> {
         Cmd::Join { target } => {
             let v = rpc(IpcReq::Join { target }).await?;
             if json { return Ok(out(&v)); }
-            println!("Check that the other device shows this code, then approve it there:\n\n    {}\n\nWaiting for approval (run `hush status` to follow)...", s(&v, "code"));
+            let code = s(&v, "code");
+            println!("This device shows the code\n\n    {code}\n\nThe other device shows a code too. Approve there only if it is this one.");
+            if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                println!("Then confirm here: `hush confirm yes` (or `hush confirm no`).");
+                return Ok(());
+            }
+            let same = loop {
+                eprint!("Does the other device show {code}? [yes/no] ");
+                let mut line = String::new();
+                if std::io::stdin().read_line(&mut line).map_err(|e| e.to_string())? == 0 { break false; }
+                match line.trim().to_lowercase().as_str() {
+                    "y" | "yes" => break true,
+                    "n" | "no" => break false,
+                    _ => {}
+                }
+            };
+            rpc(IpcReq::JoinConfirm { same_code: same }).await?;
+            if !same {
+                println!("join cancelled. If a code appeared that you did not expect, another device may be posing as yours.");
+                return Ok(());
+            }
+            println!("waiting for approval on the other device...");
+            for _ in 0..600 {
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                let st = rpc(IpcReq::Status).await?;
+                if st["initialized"].as_bool() == Some(true) { println!("joined"); return Ok(()); }
+                if st["joining_code"].is_null() { return Err("the join ended without joining (denied or timed out)".into()); }
+            }
+            return Err("timed out waiting for approval".into());
+        }
+        Cmd::Confirm { answer } => {
+            rpc(IpcReq::JoinConfirm { same_code: answer == "yes" }).await?;
+            println!("{}", if answer == "yes" { "confirmed; the join finishes once the other device approves" } else { "join cancelled" });
         }
         Cmd::Pending => {
             let v = rpc(IpcReq::Pending).await?;
@@ -406,7 +518,10 @@ async fn run(cli: Cli) -> Result<(), String> {
             println!("sent {}", &s(&v, "id")[..8]);
         }
         Cmd::Secret { text } => {
-            let t = match text { Some(t) => t, None => passphrase("Secret: ", false)? };
+            if text.is_some() {
+                return Err("a secret on the command line is visible to other programs and kept in your shell history; run `hush secret` and type it, or pipe it in".into());
+            }
+            let t = passphrase("Secret: ", false)?;
             rpc(IpcReq::ClipSend { data: B64.encode(t), mime: "text/plain".into(), name: None, concealed: true }).await?;
             println!("sent; it expires in 60 seconds and has no preview");
         }
@@ -417,8 +532,8 @@ async fn run(cli: Cli) -> Result<(), String> {
             for c in v.as_array().unwrap() {
                 let size = human(c["size"].as_u64().unwrap_or(0));
                 let snippet = match (c["name"].as_str(), c["snippet"].as_str()) {
-                    (Some(n), _) => format!("{n} ({}, {size})", s(c, "mime")),
-                    (None, Some(t)) => t.replace('\n', " "),
+                    (Some(n), _) => format!("{} ({}, {size})", shown(n), s(c, "mime")),
+                    (None, Some(t)) => shown(&t.replace('\n', " ")),
                     _ => format!("({}, {size})", s(c, "mime")),
                 };
                 let state = if c["cached"].as_bool() == Some(true) { "" } else if c["online"].as_bool() == Some(true) { "  [on demand]" } else { "  [device offline]" };
@@ -438,7 +553,7 @@ async fn run(cli: Cli) -> Result<(), String> {
                 tokio::fs::write(&path, &bytes).await.map_err(|e| format!("{}: {e}", path.display()))?;
                 println!("wrote {} bytes to {}", bytes.len(), path.display());
             } else if !mime.starts_with("text/") && std::io::IsTerminal::is_terminal(&std::io::stdout()) {
-                let name = v["name"].as_str().unwrap_or("clip");
+                let name = shown(v["name"].as_str().unwrap_or("clip"));
                 return Err(format!("{name} is {mime} ({} bytes); use `-o FILE` to save it", bytes.len()));
             } else {
                 std::io::stdout().write_all(&bytes).map_err(|e| e.to_string())?;
@@ -449,6 +564,11 @@ async fn run(cli: Cli) -> Result<(), String> {
         Cmd::Unpin { id } => { rpc(IpcReq::ClipPin { id, pinned: false }).await?; println!("unpinned"); }
         Cmd::Pause => { rpc(IpcReq::Pause { paused: true }).await?; println!("not recording local copies"); }
         Cmd::Resume => { rpc(IpcReq::Pause { paused: false }).await?; println!("recording local copies"); }
+        Cmd::Previews { state } => {
+            let on = state == "on";
+            rpc(IpcReq::Previews { on }).await?;
+            println!("{}", if on { "text clips are announced with their first 80 characters" } else { "text clips are announced without a preview" });
+        }
         Cmd::Quit => { let _ = rpc(IpcReq::Shutdown).await?; println!("hushd stopped"); }
         Cmd::Wifi(w) => match w {
             WifiCmd::List => {
@@ -508,11 +628,11 @@ async fn run(cli: Cli) -> Result<(), String> {
             VaultCmd::Get { query, password, user } => {
                 let r = rpc(IpcReq::VaultGet { query }).await?;
                 if json { return Ok(out(&r)); }
-                if password { println!("{}", s(&r, "password")); }
+                if password { println!("{}", raw(&r, "password")); }
                 else if r["wifi"].is_object() {
                     println!("{}\n  Wi-Fi:    {}{}\n  password: {}", s(&r, "title"), s(&r["wifi"], "ssid"), if r["wifi"]["hidden"].as_bool() == Some(true) { " (hidden)" } else { "" }, s(&r, "password"));
                 }
-                else if user { println!("{}", s(&r, "username")); }
+                else if user { println!("{}", raw(&r, "username")); }
                 else {
                     println!("{}\n  url:      {}\n  username: {}\n  password: {}", s(&r, "title"), s(&r, "url"), s(&r, "username"), s(&r, "password"));
                     if !s(&r, "notes").is_empty() { println!("  notes:    {}", s(&r, "notes")); }
@@ -546,7 +666,9 @@ async fn run(cli: Cli) -> Result<(), String> {
                 println!("imported {} entries.\nThe CSV holds your passwords in plain text; delete it now: rm '{}'", r["imported"], file.display());
             }
             VaultCmd::Export { file } => {
-                let p = passphrase("Passphrase for the export: ", true)?;
+                let p = passphrase("Passphrase for the export (at least 8 characters): ", true)?;
+                // The engine refuses shorter ones too; saying so here saves the round trip.
+                if p.chars().count() < 8 { return Err("the passphrase must be at least 8 characters".into()); }
                 let r = rpc(IpcReq::VaultExport { passphrase: p }).await?;
                 tokio::fs::write(&file, B64.decode(s(&r, "data")).map_err(|e| e.to_string())?).await.map_err(|e| e.to_string())?;
                 println!("wrote {}", file.display());
@@ -560,4 +682,17 @@ async fn run(cli: Cli) -> Result<(), String> {
         },
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_from_the_network_cannot_drive_the_terminal() {
+        let v = serde_json::json!({"name": "iPad\u{1b}]0;owned\u{7}\u{9b}2J", "password": "p\u{1b}w"});
+        assert_eq!(s(&v, "name"), "iPad\u{FFFD}]0;owned\u{FFFD}\u{FFFD}2J");
+        assert_eq!(raw(&v, "password"), "p\u{1b}w", "piped values stay exact");
+        assert_eq!(shown("Zoë's Mac\tok"), "Zoë's Mac\tok");
+    }
 }

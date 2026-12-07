@@ -22,6 +22,7 @@ import java.io.File
  * Steps that need the host are marked; everything else runs entirely on the device.
  */
 class EndToEndTest {
+    init { Capture.allowedForTests = true } // screenshots of the debug build (never possible in a release)
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val inst = InstrumentationRegistry.getInstrumentation()
@@ -52,6 +53,8 @@ class EndToEndTest {
         val code = rule.onNodeWithTag("joinCode").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
         Log.i("HushTest", "HUSH_JOIN_CODE=$code")           // host script compares it with `hush pending`, then approves
         shot("02-join-code")
+        // The person checks the code here as well; the join finishes only after this.
+        rule.onNodeWithTag("joinSame").performClick()
 
         // HOST: approved. The tab bar appears once the device is a member.
         waitText("Clips", 180_000, substring = false)

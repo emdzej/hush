@@ -68,18 +68,19 @@ private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () 
     var image by remember(c.id, c.cached) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(c.id, c.cached) {
         if (c.mime.startsWith("image/")) {
-            model.imageBytes(c)?.let { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.let { image = it.asImageBitmap() } }
+            model.imageBytes(c)?.let { b -> thumbnail(b)?.let { image = it.asImageBitmap() } }
         }
     }
     Row(modifier.fillMaxWidth().alpha(if (c.cached || c.online) 1f else 0.55f).padding(16.dp, 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(when { c.mime.startsWith("image/") -> Icons.Default.Image; c.mime.startsWith("text/") -> Icons.Default.TextSnippet; else -> Icons.Default.Description },
             null, tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(Fmt.clipTitle(c.name, c.snippet, c.mime, c.size.toLong()), maxLines = 2)
+            Text(Fmt.clipTitle(c.name, c.snippet, c.mime, c.size.toLong(),
+                stringResource(R.string.clip_text_size), stringResource(R.string.clip_image_size), stringResource(R.string.clip_file_size)), maxLines = 2)
             image?.let { Image(it, null, Modifier.heightIn(max = 120.dp).clip(RoundedCornerShape(8.dp)).testTag("clipImage"), contentScale = ContentScale.Fit) }
             Text(buildString {
                 append(c.originName.ifEmpty { stringResource(R.string.clip_unknown) }); append(" · "); append(ageText(c.createdMs.toLong()))
-                if (c.size > 0u && c.snippet == null) append(" · ${Fmt.bytes(c.size.toLong())}")
+                if (c.size > 0u && c.snippet == null && !c.name.isNullOrEmpty()) append(" · ${Fmt.bytes(c.size.toLong())}")
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -90,4 +91,18 @@ private fun ClipRow(c: ClipInfo, model: AppModel, modifier: Modifier, onPin: () 
             if (!c.cached) Badge(if (c.online) stringResource(R.string.clip_on_demand) else stringResource(R.string.clip_offline), c.online)
         }
     }
+}
+
+/**
+ * A small preview of an image clip. The size is read first and the picture decoded at a fraction of it, so a huge
+ * image (clips go up to 100 MB) cannot exhaust memory (L27).
+ */
+internal fun thumbnail(b: ByteArray, target: Int = 256): android.graphics.Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+    val (w, h) = bounds.outWidth to bounds.outHeight
+    if (w <= 0 || h <= 0 || w.toLong() * h > 400_000_000L) return null
+    var sample = 1
+    while (w / (sample * 2) >= target && h / (sample * 2) >= target) sample *= 2
+    return BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }

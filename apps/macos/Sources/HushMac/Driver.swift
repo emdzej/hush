@@ -265,25 +265,7 @@ final class Driver {
         check("there is no copy-to-clipboard control on that screen", find { self.text($0).lowercased().contains("copy") && self.role($0) == "AXButton" } == nil)
         check("Continue is disabled until the box is ticked", enabled("phrase-continue") == false)
         await snap("02-recovery-phrase")
-        // Save to file…: plain text, numbered words, a warning line, owner-only permissions.
-        let phraseFile = (env["HUSHMAC_TEST_BACKUP"] ?? "/tmp/hushmac-backup.hush") + ".phrase.txt"
-        try? FileManager.default.removeItem(atPath: phraseFile)
-        setenv("HUSHMAC_TEST_SAVE_PATH", phraseFile, 1)
-        check("the phrase screen offers Save to file…", has("phrase-save"))
-        await press("phrase-save")
-        check("Save to file wrote the file", await waitFor({ FileManager.default.fileExists(atPath: phraseFile) }))
-        let pf = (try? String(contentsOfFile: phraseFile, encoding: .utf8)) ?? ""
-        let pl = pf.components(separatedBy: "\n")
-        check("…a title line, then the one-line warning", pl.count > 2 && pl[0] == "Hush recovery phrase" && pl[1] == "Anyone with these words can rebuild your identity. Keep this file offline.", pl.prefix(2).joined(separator: " | "))
-        let fileWords = pl.compactMap { l -> String? in
-            guard let r = l.range(of: #"^\s*\d+\. (\S+)$"#, options: .regularExpression) else { return nil }
-            return String(l[r]).split(separator: " ").last.map(String.init)
-        }
-        check("…then the 24 numbered words, the same ones as on screen", fileWords == words, "\(fileWords.count) words")
-        let pmode = ((try? FileManager.default.attributesOfItem(atPath: phraseFile))?[.posixPermissions] as? Int) ?? 0
-        check("…readable only by you (0600)", pmode == 0o600, String(pmode, radix: 8))
-        try? FileManager.default.removeItem(atPath: phraseFile)
-        unsetenv("HUSHMAC_TEST_SAVE_PATH")
+        check("the phrase screen offers no Save to file (L11)", !has("phrase-save"))
         await press("phrase-confirm")
         await sleep(300)
         check("…and enabled after ticking “I wrote it down”", enabled("phrase-continue") == true)
@@ -298,6 +280,7 @@ final class Driver {
         let c = dir("c")
         let joined = cli(c, ["join", "127.0.0.1:\(env["HUSHMAC_PORT_A"] ?? "44601")"])
         let theirs = code(in: joined.out)
+        _ = cli(c, ["confirm", "yes"]) // the person checks the code on the joining device as well
         check("the second device is waiting with a code", theirs != nil, joined.out.replacingOccurrences(of: "\n", with: " | "))
         await press("nav-devices")
         let shown = await wait("pending-code", timeout: 12)
@@ -347,6 +330,9 @@ final class Driver {
         await snap("07-waiting-for-approval")
         let ap = cli(b, ["approve", mine])
         check("the other device approved", ap.code == 0, ap.out.trimmingCharacters(in: .whitespacesAndNewlines))
+        check("approved there is not enough: the app asks to confirm the code here", await wait("join-same", timeout: 10) != nil)
+        check("still not a member before confirming", (try? await client.status().initialized) == false)
+        await press("join-same")
         check("the app moves on to the main window", await wait("nav-clips", timeout: 20) != nil)
         check("this device is now a member", (try? await client.status().initialized) == true)
         check("both devices are listed", await waitFor({ await self.model.refresh(); return self.model.devices.count == 2 }))
@@ -498,6 +484,7 @@ final class Driver {
             let name = URL(fileURLWithPath: png).lastPathComponent
             check("…and the image arrives with its name", await waitFor({ await self.model.refresh(); return self.model.clips.contains { $0.name == name } }))
         }
+        _ = cli(dir("c"), ["previews", "on"])   // off by default; this checks the text of a clip not fetched yet
         let remote = cli(dir("c"), ["send", "Meeting moved to Thursday, see the calendar invite"])
         check("another device sent a clip", remote.code == 0, remote.out.trimmingCharacters(in: .whitespacesAndNewlines))
         check("it appears here as on-demand", await waitFor({ await self.model.refresh(); return self.model.clips.contains { ($0.snippet ?? "").hasPrefix("Meeting moved") && !$0.cached } }))

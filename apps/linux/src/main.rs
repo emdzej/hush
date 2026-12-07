@@ -1,5 +1,8 @@
 //! Hush for Linux: tray, global shortcuts, pickers. A thin client of `hushd`.
 
+// Helpers only the test drivers call are unused without them.
+#![cfg_attr(not(feature = "test-hooks"), allow(dead_code, unused_imports))]
+
 mod caret;
 mod inject;
 mod i18n;
@@ -8,10 +11,12 @@ use i18n::{fmt, plural, tr};
 mod ipc;
 mod manage;
 mod model;
+#[cfg(feature = "test-hooks")]
 mod selftest;
 mod shortcuts;
 mod tray;
 mod ui;
+#[cfg(feature = "test-hooks")]
 mod uitest;
 
 use gtk4 as gtk;
@@ -95,6 +100,8 @@ struct App {
     tx: async_channel::Sender<Cmd>,
     tray: RefCell<Option<ksni::Handle<tray::HushTray>>>,
     open_picker: RefCell<Option<ui::Picker>>,
+    /// The window the open (or last) picker opened over.
+    front: RefCell<Option<caret::Front>>,
     paused: RefCell<bool>,
     manager: RefCell<Option<Rc<manage::Manager>>>,
     announced_pending: RefCell<usize>,
@@ -122,6 +129,26 @@ impl App {
         // Tell clipboard managers not to record this (KDE Klipper, GNOME, Clipman honour it).
         let hint = gdk::ContentProvider::for_bytes("x-kde-passwordManagerHint", &glib::Bytes::from_static(b"secret"));
         let _ = if transient { cb.set_content(Some(&gdk::ContentProvider::new_union(&[provider, hint]))) } else { cb.set_content(Some(&provider)) };
+    }
+
+    /// Copy a password or one-time code for 30 seconds. hushd places it, so its clipboard watcher never records it
+    /// as a clip; without a reachable hushd the app does it itself (nothing records it then either). Marked for
+    /// clipboard managers either way, and cleared after 30 s unless something else was copied meanwhile.
+    pub(crate) fn copy_secret(client: &ipc::Client, mut text: String) {
+        if client.copy_secret(&text, 30).is_ok() {
+            wipe(&mut text);
+            return;
+        }
+        Self::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: text.clone().into_bytes() }, true);
+        let expect = text.clone();
+        wipe(&mut text);
+        glib::spawn_future_local(async move {
+            glib::timeout_future(std::time::Duration::from_secs(30)).await;
+            let cb = Self::clipboard();
+            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
+                let _ = cb.set_content(None::<&gdk::ContentProvider>);
+            }
+        });
     }
 
     /// Put `content` on the clipboard, send Ctrl+V, then put back what was there (text only).
@@ -219,6 +246,7 @@ impl App {
                 let _ = tx.send(r).await;
             });
             let located = rx.recv().await.unwrap_or_default();
+            let front = caret::Front::capture(&this.tracker, display_is_x11());
             let (anchor, context) = this.placement(&located);
             let ctx = if kind == ui::Kind::Passwords { context } else { None };
             let backend: Rc<dyn ui::Backend> = Rc::new(IpcBackend(this.client.clone()));
@@ -226,6 +254,12 @@ impl App {
             let p = ui::Picker::open(&this.gtk, kind, backend, anchor, ctx, move |a| {
                 let _ = tx.try_send(Cmd::Act(a));
             });
+            let f = front.clone();
+            p.window.connect_close_request(move |_| {
+                f.picker_closing();
+                glib::Propagation::Proceed
+            });
+            *this.front.borrow_mut() = Some(front);
             *this.open_picker.borrow_mut() = Some(p);
         });
     }
@@ -261,17 +295,38 @@ impl App {
             }
             ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) | ui::Action::TypeCode(id) => {
                 let (c, inj, kind) = (self.client.clone(), self.injector.clone(), a.clone());
+                let front = self.front.borrow().clone();
                 glib::spawn_future_local(async move {
                     // The secret is requested now, used, and dropped inside the worker.
                     let r = gio::spawn_blocking(move || -> Result<Option<String>, String> {
+                        // Typed only into the window the picker opened over, checked before every part (M17, M22).
+                        let changed = || tr("Another window came to the front, so nothing was typed.").to_owned();
+                        let back = |wait: bool| front.as_ref().map(|f| if wait { f.wait_back() } else { f.is_back() }).unwrap_or(true);
+                        // Fetched first: hushd may ask to unlock, and its prompt takes the focus for a moment.
                         let mut e = c.vault_get(&id)?;
+                        if !matches!(kind, ui::Action::CopyPassword(_)) && !back(true) {
+                            wipe(&mut e.password);
+                            return Err(changed());
+                        }
                         let out = match kind {
                             ui::Action::TypePassword(_) => {
                                 inj.play(&inject::steps_for_text(&e.password))?;
                                 None
                             }
                             ui::Action::TypeUserTabPassword(_) => {
-                                inj.play(&inject::steps_for_login(&e.username, &e.password))?;
+                                inj.play(&inject::steps_for_text(&e.username))?;
+                                std::thread::sleep(std::time::Duration::from_millis(60));
+                                if !back(false) {
+                                    wipe(&mut e.password);
+                                    return Err(changed());
+                                }
+                                inj.play(&[inject::Step::Tap(inject::KEYSYM_TAB)])?;
+                                std::thread::sleep(std::time::Duration::from_millis(80));
+                                if !back(false) {
+                                    wipe(&mut e.password);
+                                    return Err(changed());
+                                }
+                                inj.play(&inject::steps_for_text(&e.password))?;
                                 None
                             }
                             ui::Action::TypeUsername(_) => {
@@ -293,16 +348,9 @@ impl App {
                     })
                     .await;
                     match r {
-                        Ok(Ok(Some(mut pw))) => {
+                        Ok(Ok(Some(pw))) => {
                             // Clipboard fallback with a short life: cleared after 30 s if unchanged.
-                            Self::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: pw.clone().into_bytes() }, true);
-                            let expect = pw.clone();
-                            wipe(&mut pw);
-                            glib::timeout_future(std::time::Duration::from_secs(30)).await;
-                            let cb = Self::clipboard();
-                            if cb.read_text_future().await.ok().flatten().map(|s| s.as_str() == expect).unwrap_or(false) {
-                                let _ = cb.set_content(None::<&gdk::ContentProvider>);
-                            }
+                            Self::copy_secret(&this.client, pw);
                         }
                         Ok(Ok(None)) => {}
                         Ok(Err(e)) => notify(&this.gtk, tr("Hush: could not type"), &e),
@@ -336,7 +384,8 @@ impl App {
                 Ok(s) => (fmt(tr("%@: %lld of %lld devices connected"), &[&s.device_name, &s.connected, &s.devices]), None),
                 Err(_) => (tr("hushd is not running").to_string(), Some(fmt(tr("start it with `hushd` (%@)"), &[&this.client.socket().display()]))),
             };
-            let recent: Vec<(String, String)> = clips.unwrap_or_default().iter().map(|c| (c.id.clone(), model::clip_title(c).chars().take(48).collect())).collect();
+            let now = glib::real_time() as u64 / 1000;
+            let recent: Vec<(String, String)> = clips.unwrap_or_default().iter().map(|c| (c.id.clone(), model::clip_tray_label(c, now))).collect();
             this.rt.spawn(async move {
                 h.update(move |t| {
                     t.status = status;
@@ -355,8 +404,15 @@ fn start_hushd_if_needed(client: &ipc::Client) {
         return;
     }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
-    let candidates = exe_dir.into_iter().map(|d| d.join("hushd")).chain(std::iter::once("hushd".into()));
-    let extra: Vec<String> = std::env::var("HUSHGTK_HUSHD_ARGS").map(|s| s.split_whitespace().map(String::from).collect()).unwrap_or_default();
+    // The hushd installed beside this program. Only debug builds also try PATH: a release never starts some other
+    // hushd it happens to find (L13). Test arguments likewise are read in debug builds only (L12).
+    let on_path = cfg!(debug_assertions).then(|| std::path::PathBuf::from("hushd"));
+    let candidates = exe_dir.into_iter().map(|d| d.join("hushd")).filter(|p| p.is_file()).chain(on_path);
+    let extra: Vec<String> = if cfg!(debug_assertions) {
+        std::env::var("HUSHGTK_HUSHD_ARGS").map(|s| s.split_whitespace().map(String::from).collect()).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     for c in candidates {
         if std::process::Command::new(&c).args(&extra).stdin(std::process::Stdio::null()).spawn().is_ok() {
             eprintln!("hush-gtk: started {}", c.display());
@@ -364,7 +420,7 @@ fn start_hushd_if_needed(client: &ipc::Client) {
             return;
         }
     }
-    eprintln!("hush-gtk: hushd is not running and was not found next to this program or on PATH");
+    eprintln!("hush-gtk: hushd is not running and was not found next to this program");
 }
 
 fn run_app(args: Vec<String>) -> glib::ExitCode {
@@ -387,7 +443,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
             let tracker = caret::Tracker::new();
             let x11 = display_is_x11();
             let injector: Arc<dyn inject::Injector> = Arc::from(inject::for_display(x11, ipc::data_dir().join("linux-portal-token")));
-            let app = Rc::new(App { gtk: gapp.clone(), client: client.clone(), rt: rt.clone(), tracker: tracker.clone(), injector, tx: tx.clone(), tray: RefCell::new(None), open_picker: RefCell::new(None), paused: RefCell::new(false), manager: RefCell::new(None), announced_pending: RefCell::new(0), first_run_shown: std::cell::Cell::new(false) });
+            let app = Rc::new(App { gtk: gapp.clone(), client: client.clone(), rt: rt.clone(), tracker: tracker.clone(), injector, tx: tx.clone(), tray: RefCell::new(None), open_picker: RefCell::new(None), front: RefCell::new(None), paused: RefCell::new(false), manager: RefCell::new(None), announced_pending: RefCell::new(0), first_run_shown: std::cell::Cell::new(false) });
             *state.borrow_mut() = Some(app.clone());
             // Keep the app alive without a window.
             std::mem::forget(gapp.hold());
@@ -424,6 +480,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
             }
 
             let app2 = app.clone();
+            #[cfg(feature = "test-hooks")]
             if args.iter().any(|a| a == "--selftest") {
                 selftest::run(app.clone(), flag(&args, "--snapshot-dir"));
             }
@@ -440,6 +497,7 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
         let args = args.clone();
         move |gapp| {
             let app = state.borrow().clone().expect("started");
+            #[cfg(feature = "test-hooks")]
             if let Some(mode) = flag(&args, "--uitest") {
                 uitest::run(app.clone(), mode, flag(&args, "--snapshot-dir").unwrap_or_else(|| ".".into()));
                 return;
@@ -493,6 +551,11 @@ fn run_app(args: Vec<String>) -> glib::ExitCode {
 
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // The self-test and UI test drivers exist only in builds with the test-hooks feature (CI), never in releases (L12).
+    if !cfg!(feature = "test-hooks") && args.iter().any(|a| a == "--selftest" || a == "--uitest") {
+        eprintln!("hush-gtk: this build has no test drivers");
+        return glib::ExitCode::FAILURE;
+    }
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!("hush-gtk [--background] [--cmd paste|clips|passwords|manage|quit]\n  Runs in the tray. Without --cmd it starts (or just keeps) the app; with --cmd it asks the running\n  instance to do that, so you can bind it to a key in your desktop's keyboard settings.\n  Debug: --show clips|passwords [--anchor X,Y] [--context TEXT] [--snapshot FILE] [--hold SECONDS]");
         return glib::ExitCode::SUCCESS;

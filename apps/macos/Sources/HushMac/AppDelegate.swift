@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        Paster.pruneTemp(olderThan: 600) // left from a previous run (L8)
         MainMenu.install()
         main.capturable = flags.capturable
         main.startDaemon = { [weak self] in self?.startDaemon() }
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
+    func applicationWillTerminate(_ n: Notification) { Paster.pruneTemp(olderThan: 0) } // pasted file clips (L8)
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { openMain(); return true }
 
     // MARK: actions
@@ -179,8 +181,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !pending.isEmpty {
             m.addItem(.separator())
             header(String(localized: "Waiting for your approval"))
+            // Approving happens in the window, where the code is shown large and the person confirms it; the menu
+            // only offers to look, or to deny (M14).
             for p in pending {
-                add(String(localized: "Approve \(p.name)  \(p.code)"), #selector(approve(_:)), obj: p.code)
+                add(String(localized: "Review “\(p.name)”  \(p.code)…"), #selector(openDevicesAction))
                 add(String(localized: "Deny \(p.name)"), #selector(deny(_:)), obj: p.code)
             }
             add(String(localized: "Review in Hush…"), #selector(openDevicesAction))
@@ -207,6 +211,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         m.addItem(.separator())
         add(paused ? String(localized: "Resume capturing copies") : String(localized: "Pause capturing copies"), #selector(togglePause), enabled: reachable)
+        // Revealing, exporting, deleting, approving and removing then ask for Touch ID or the password again.
+        if status?.lockEnabled == true {
+            add(String(localized: "Lock Passwords"), #selector(lockNow), key: "l", mods: [.command, .control], enabled: status?.locked == false)
+        }
         if !AX.trusted {
             add(String(localized: "⚠︎ Allow Accessibility (caret placement, paste, typing)…"), #selector(openAX))
         }
@@ -222,7 +230,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func startDaemon() { Task { reachable = await DaemonLauncher.ensureRunning(client); await refresh() } }
-    @objc func approve(_ s: NSMenuItem) { if let c = s.representedObject as? String { Task { try? await client.approve(code: c); await refresh() } } }
     @objc func deny(_ s: NSMenuItem) { if let c = s.representedObject as? String { Task { try? await client.deny(code: c); await refresh() } } }
     @objc func copyRecent(_ s: NSMenuItem) {
         guard let id = s.representedObject as? String else { return }
@@ -235,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openClips() { showPopup(.clips) }
     @objc func openPasswords() { showPopup(.passwords) }
     @objc func pasteNewestAction() { pasteNewest() }
+    @objc func lockNow() { Task { try? await client.lock(); await refresh() } }
     @objc func togglePause() { Task { paused.toggle(); try? await client.pause(paused); await refresh() } }
     @objc func openAX() { AX.openSettings() }
     @objc func dismissNotice() { notice = nil; updateIcon() }

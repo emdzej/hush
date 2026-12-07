@@ -6,7 +6,7 @@ final class BonjourRecordTests: XCTestCase {
     let key = String(repeating: "ab", count: 32)
 
     func testTXTRoundTripsThroughNetServiceEncoding() {
-        let txt = HushTXT(key: key, net: "0123abcd", name: "Michał's iPhone", identityName: "Home")
+        let txt = HushTXT(key: key, net: "0123abcd", name: "Zoë's iPhone", identityName: "Home")
         let data = NetService.data(fromTXTRecord: txt.encoded())
         XCTAssertEqual(HushTXT(NetService.dictionary(fromTXTRecord: data)), txt)
     }
@@ -28,7 +28,11 @@ final class BonjourRecordTests: XCTestCase {
         XCTAssertNil(HushTXT(["name": "Mac"]), "no key")
         XCTAssertNil(HushTXT(["key": "abcd", "name": "Mac"]), "short key")
         XCTAssertNil(HushTXT(["key": String(repeating: "zz", count: 32), "name": "Mac"]), "not hex")
-        XCTAssertNil(HushTXT(["key": key, "net": ""]), "no name")
+    }
+
+    func testTXTKeepsRecordsThatHideTheirName() {
+        // A device of an identity shows no names unless a device that may join is nearby.
+        XCTAssertEqual(HushTXT(["key": key, "net": "0123abcd"]), HushTXT(key: key, net: "0123abcd", name: "", identityName: ""))
     }
 
     private func v4(_ ip: String, port: UInt16) -> Data {

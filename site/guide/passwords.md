@@ -4,6 +4,7 @@ A long-term vault, encrypted and replicated to every device in your identity. It
 
 - On a desktop, a shortcut opens the **credentials picker**, filtered by the app or site you are in. Passwords are typed into the field, so they never pass through the clipboard.
 - On iPhone and Android, Hush fills logins through the system's AutoFill.
+- A login belongs to a site when both are on the same registrable domain (by the Public Suffix List, so `accounts.example.com` matches `example.com` but `a.github.io` does not match `b.github.io`). When nothing matches, AutoFill lists nothing and offers **Show All Logins**, so a look-alike site gets no suggestion. On Android a web address counts only from a known browser; other apps match logins saved for that app.
 - Passwords you copy on purpose are kept out of clipboard history and cleared after 30 seconds.
 
 ## Saving as you type
@@ -28,7 +29,7 @@ A login can carry its two-factor setup, so Hush shows the 6-digit code next to t
 
 Keep your Wi-Fi networks next to your logins: name, password, security (WPA/WPA2/WPA3, WEP or open) and whether the network is hidden.
 
-- **Share it as a QR code.** Every network shows a code; point a phone's camera at it to join. This is the standard `WIFI:` code that iPhone and Android cameras read.
+- **Share it as a QR code.** **Show QR code** brings up the code when you ask for it; point a phone's camera at it to join. While it is up the window is kept out of screenshots. This is the standard `WIFI:` code that iPhone and Android cameras read.
 - **Join it.** Each app has a Join button: the Mac, Windows and Linux apps connect directly; iPhone and Android ask the system first.
 - **Bring them in.** Read a router's QR code (the camera on iPhone, a screenshot on the clipboard on a Mac), or import the networks a computer already knows: **From this Mac…**, **Import saved Wi-Fi** on Windows, **Import saved networks** on Linux. On a Mac the system asks for your password for each network it hands over.
 

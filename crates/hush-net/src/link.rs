@@ -95,6 +95,9 @@ struct Partial {
     buf: Vec<u8>,
 }
 
+/// Whole datagrams waiting for QUIC to read, across all links.
+const MAX_READY: usize = 1024;
+
 #[derive(Default)]
 struct Inner {
     links: HashMap<LinkId, LinkState>,
@@ -165,7 +168,9 @@ impl LinkHub {
         }
         if idx + 1 == count {
             let buf = link.partial.take().map(|p| p.buf).unwrap_or_default();
-            if buf.len() <= LINK_MTU as usize + 64 {
+            // Bounded: a device that floods the link loses datagrams instead of growing memory (L6). QUIC resends,
+            // and our own outbound frames are already bounded by QUIC's congestion window.
+            if buf.len() <= LINK_MTU as usize + 64 && g.ready.len() < MAX_READY {
                 g.ready.push_back((id, buf));
                 if let Some(w) = g.reader.take() {
                     w.wake();
@@ -247,14 +252,14 @@ impl UdpPoller for AlwaysWritable {
 }
 
 /// The token a device shows on its link so others can tell, before any handshake, whether it is one of theirs.
-/// It changes every 15 minutes and means nothing without the identity's public key, which strangers do not have,
-/// so it cannot be used to follow a device around.
-pub fn presence_token(identity_pub: &[u8; 32], unix_secs: u64) -> [u8; 8] {
+/// It changes every 15 minutes and is keyed by a secret only the identity's current members hold (the engine derives
+/// it from the vault key), so it cannot be used to follow a device around, even by a device removed earlier.
+pub fn presence_token(secret: &[u8; 32], unix_secs: u64) -> [u8; 8] {
     use sha2::{Digest, Sha256};
     let window = unix_secs / 900;
     let mut h = Sha256::new();
-    h.update(b"hush.link.presence.v1");
-    h.update(identity_pub);
+    h.update(b"hush.link.presence.v2");
+    h.update(secret);
     h.update(window.to_be_bytes());
     let d = h.finalize();
     let mut t = [0u8; 8];
@@ -263,8 +268,8 @@ pub fn presence_token(identity_pub: &[u8; 32], unix_secs: u64) -> [u8; 8] {
 }
 
 /// Whether `token` is ours now (or in the previous or next window, for clocks that disagree a little).
-pub fn presence_matches(identity_pub: &[u8; 32], unix_secs: u64, token: &[u8]) -> bool {
-    [unix_secs.saturating_sub(900), unix_secs, unix_secs + 900].iter().any(|t| presence_token(identity_pub, *t)[..] == *token)
+pub fn presence_matches(secret: &[u8; 32], unix_secs: u64, token: &[u8]) -> bool {
+    [unix_secs.saturating_sub(900), unix_secs, unix_secs + 900].iter().any(|t| presence_token(secret, *t)[..] == *token)
 }
 
 #[cfg(test)]
