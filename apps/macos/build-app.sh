@@ -6,6 +6,8 @@
 #   UNSIGNED=1 ./build-app.sh            ad-hoc signed, no team needed; the extensions will not load
 #   DEVELOPER_ID=1 ./build-app.sh        signed with the team's Developer ID for distribution, then notarised and
 #                                        stapled (notarytool keychain profile NOTARY_PROFILE, default "hush")
+#   DEVELOPER_ID=1 NOTARIZE=0 ...        Developer ID signed, not notarised: for this Mac (the keychain recognises the
+#                                        same signature as a notarised build, so it does not ask again)
 #   HUSH_BIN_DIR=/path ./build-app.sh    take hushd and hush from another directory
 #   OUT=dist ./build-app.sh              write dist/Hush.app
 #
@@ -60,7 +62,7 @@ if [ -n "${UNSIGNED:-}" ]; then
   codesign --force --options runtime --sign - "$OUT/Hush.app"
 fi
 codesign --verify --deep --strict "$OUT/Hush.app"
-if [ -n "${DEVELOPER_ID:-}" ]; then
+if [ -n "${DEVELOPER_ID:-}" ] && [ "${NOTARIZE:-1}" != 0 ]; then
   # Notarise and staple, so Gatekeeper opens a downloaded copy without a prompt, offline too.
   ZIP="$DD/Hush-notarize.zip"
   ditto -c -k --keepParent "$OUT/Hush.app" "$ZIP"
