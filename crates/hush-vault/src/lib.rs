@@ -50,6 +50,55 @@ pub struct Entry {
     /// Wi-Fi entry as a login with a title and a password.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wifi: Option<wifi::Wifi>,
+    /// Extra labelled values, such as an access key ID and a secret access key. Entries written before this field
+    /// existed decode with none; older apps ignore them (see [`Field`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<Field>,
+}
+
+/// One extra value of an entry, under a label the user chose. A secret field is masked and handled like a password.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
+pub struct Field {
+    pub label: String,
+    pub value: String,
+    #[serde(default)]
+    pub secret: bool,
+}
+
+impl std::fmt::Debug for Field {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Field").field("label", &self.label).field("secret", &self.secret).finish_non_exhaustive()
+    }
+}
+
+/// The most extra fields one entry may hold, and the longest label.
+pub const MAX_FIELDS: usize = 32;
+pub const MAX_FIELD_LABEL: usize = 64;
+
+/// Fields as they are stored: labels trimmed, rows with neither a label nor a value dropped. A value without a label,
+/// a label that is too long, two fields with the same label, or too many fields are refused.
+pub fn normalise_fields(fields: Vec<Field>) -> std::result::Result<Vec<Field>, String> {
+    let mut out: Vec<Field> = Vec::new();
+    for f in fields {
+        let label = f.label.trim().to_owned();
+        if label.is_empty() && f.value.is_empty() {
+            continue;
+        }
+        if label.is_empty() {
+            return Err("every field needs a label".into());
+        }
+        if label.chars().count() > MAX_FIELD_LABEL {
+            return Err(format!("a field label can be at most {MAX_FIELD_LABEL} characters"));
+        }
+        if out.iter().any(|o| o.label.eq_ignore_ascii_case(&label)) {
+            return Err(format!("two fields are labelled '{label}'"));
+        }
+        out.push(Field { label, value: f.value.clone(), secret: f.secret });
+    }
+    if out.len() > MAX_FIELDS {
+        return Err(format!("an entry can have at most {MAX_FIELDS} fields"));
+    }
+    Ok(out)
 }
 
 impl std::fmt::Debug for Entry {
@@ -102,7 +151,7 @@ pub fn import_csv(data: &[u8]) -> Result<Vec<Entry>> {
     for rec in rdr.records() {
         let rec = rec.map_err(|e| Error::Csv(e.to_string()))?;
         let get = |i: Option<usize>| i.and_then(|i| rec.get(i)).unwrap_or("").to_owned();
-        let mut e = Entry { title: get(title), url: get(url), username: get(user), password: get(pass), notes: get(notes), otp: String::new(), wifi: None };
+        let mut e = Entry { title: get(title), url: get(url), username: get(user), password: get(pass), notes: get(notes), otp: String::new(), wifi: None, fields: Vec::new() };
         // A setup Hush cannot read is kept in the notes rather than lost.
         let raw = get(otp);
         match totp::normalise(&raw, &e.title, &e.username) {
@@ -215,7 +264,44 @@ mod tests {
     use super::*;
 
     fn e(t: &str, p: &str) -> Entry {
-        Entry { title: t.into(), url: "https://x.test".into(), username: "me".into(), password: p.into(), notes: "n".into(), otp: String::new(), wifi: None }
+        Entry { title: t.into(), url: "https://x.test".into(), username: "me".into(), password: p.into(), notes: "n".into(), otp: String::new(), wifi: None, fields: Vec::new() }
+    }
+
+    fn field(label: &str, value: &str, secret: bool) -> Field {
+        Field { label: label.into(), value: value.into(), secret }
+    }
+
+    #[test]
+    fn fields_roundtrip_and_stay_compatible() {
+        let k = SecretKey::generate();
+        let id = new_id();
+        let mut s3 = e("S3", "");
+        s3.fields = vec![field("Access key ID", "AKIAEXAMPLE", false), field("Secret access key", "wJalrEXAMPLE", true)];
+        let blob = seal_entry(&k, &id, &s3);
+        assert_eq!(open_entry(&k, &id, &blob).unwrap(), s3);
+
+        // An entry from before fields existed reads with none.
+        let old = seal_entry(&k, &id, &e("old", "pw"));
+        assert!(open_entry(&k, &id, &old).unwrap().fields.is_empty());
+
+        // An older app's Entry (no fields member) still reads an entry that has them.
+        #[derive(Deserialize)]
+        #[allow(dead_code)]
+        struct OldEntry { title: String, url: String, username: String, password: String, notes: String }
+        let mut buf = Vec::new();
+        ciborium::into_writer(&s3, &mut buf).unwrap();
+        let o: OldEntry = ciborium::from_reader(buf.as_slice()).unwrap();
+        assert_eq!(o.title, "S3");
+    }
+
+    #[test]
+    fn fields_are_normalised() {
+        let got = normalise_fields(vec![field("  Access key ID ", "A", false), field("", "", true), field("Secret", "S", true)]).unwrap();
+        assert_eq!(got, vec![field("Access key ID", "A", false), field("Secret", "S", true)]);
+        assert!(normalise_fields(vec![field("", "value", false)]).is_err());
+        assert!(normalise_fields(vec![field("Key", "a", false), field("key", "b", false)]).is_err());
+        assert!(normalise_fields(vec![field(&"x".repeat(MAX_FIELD_LABEL + 1), "a", false)]).is_err());
+        assert!(normalise_fields((0..=MAX_FIELDS).map(|i| field(&format!("f{i}"), "v", false)).collect()).is_err());
     }
 
     #[test]

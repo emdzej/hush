@@ -119,6 +119,32 @@ pub struct EntrySummary {
     /// A Wi-Fi network rather than a login.
     #[uniffi(default = false)]
     pub wifi: bool,
+    /// The labels of the entry's extra fields, in order (their values come with `vault_get`).
+    #[uniffi(default = [])]
+    pub fields: Vec<String>,
+}
+
+/// One extra value of an entry under a label the user chose; `secret` ones are masked like a password.
+#[derive(uniffi::Record, Clone, PartialEq)]
+pub struct FieldInfo {
+    pub label: String,
+    pub value: String,
+    pub secret: bool,
+}
+
+impl std::fmt::Debug for FieldInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FieldInfo").field("label", &self.label).field("secret", &self.secret).finish_non_exhaustive()
+    }
+}
+
+fn field_infos(fields: &[hush_vault::Field]) -> Vec<FieldInfo> {
+    fields.iter().map(|f| FieldInfo { label: f.label.clone(), value: f.value.clone(), secret: f.secret }).collect()
+}
+
+fn fields_from_infos(fields: Vec<FieldInfo>) -> Res<Vec<hush_vault::Field>> {
+    hush_vault::normalise_fields(fields.into_iter().map(|f| hush_vault::Field { label: f.label, value: f.value, secret: f.secret }).collect())
+        .map_err(|e| fail(&e))
 }
 
 /// A Wi-Fi network: `security` is "wpa" (WPA/WPA2/WPA3), "wep" or "none".
@@ -235,6 +261,9 @@ pub struct EntryDetail {
     /// Set for a Wi-Fi network (`password` is its password).
     #[uniffi(default = None)]
     pub wifi: Option<WifiInfo>,
+    /// Extra labelled values, in order.
+    #[uniffi(default = [])]
+    pub fields: Vec<FieldInfo>,
 }
 
 /// This device's mDNS/Bonjour record, for platforms that advertise it themselves.
@@ -627,7 +656,7 @@ impl Hush {
             .d
             .vault_list()?
             .into_iter()
-            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username, has_otp: e.has_otp, wifi: e.wifi })
+            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username, has_otp: e.has_otp, wifi: e.wifi, fields: e.fields })
             .collect())
     }
 
@@ -639,16 +668,19 @@ impl Hush {
     pub fn vault_get(&self, id: String) -> Res<EntryDetail> {
         let raw = unhex16(&id)?;
         let e = self.d.vault_get(&raw)?.ok_or_else(|| fail("no such entry"))?;
-        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone(), wifi: e.wifi.as_ref().map(wifi_info) })
+        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone(), wifi: e.wifi.as_ref().map(wifi_info), fields: field_infos(&e.fields) })
     }
 
     /// Create (`id` None) or replace an entry. Returns its id.
-    /// `otp` is the one-time-code setup as typed (link or bare secret), or empty.
-    pub fn vault_put(&self, id: Option<String>, title: String, url: String, username: String, password: String, notes: String, otp: String) -> Res<String> {
+    /// `otp` is the one-time-code setup as typed (link or bare secret), or empty. `fields` replace the entry's
+    /// extra fields (labels are trimmed; empty rows are dropped).
+    #[allow(clippy::too_many_arguments)]
+    pub fn vault_put(&self, id: Option<String>, title: String, url: String, username: String, password: String, notes: String, otp: String, fields: Vec<FieldInfo>) -> Res<String> {
         let _rt = self.rt.enter(); // broadcasting spawns tasks; callers are arbitrary threads
         let raw: Option<EntryId> = id.as_deref().map(unhex16).transpose()?;
         let otp = hush_vault::totp::normalise(&otp, &title, &username).map_err(|e| fail(&e.to_string()))?;
-        let entry = hush_vault::Entry { title, url, username, password, notes, otp, wifi: None };
+        let fields = fields_from_infos(fields)?;
+        let entry = hush_vault::Entry { title, url, username, password, notes, otp, wifi: None, fields };
         Ok(hex::encode(self.d.vault_put(raw, &entry)?))
     }
 
@@ -699,7 +731,9 @@ impl Hush {
         let w = wifi_from_info(&wifi)?;
         hush_vault::wifi::validate(&w, &password).map_err(|e| fail(&e))?;
         let title = if title.trim().is_empty() { w.ssid.clone() } else { title.trim().to_owned() };
-        let entry = hush_vault::Entry { title, url: String::new(), username: String::new(), password, notes, otp: String::new(), wifi: Some(w) };
+        // A network has no field editor; keep any fields another app gave it.
+        let fields = match raw { Some(r) => self.d.vault_get(&r)?.map(|e| e.fields.clone()).unwrap_or_default(), None => Vec::new() };
+        let entry = hush_vault::Entry { title, url: String::new(), username: String::new(), password, notes, otp: String::new(), wifi: Some(w), fields };
         Ok(hex::encode(self.d.vault_put(raw, &entry)?))
     }
 
@@ -820,7 +854,7 @@ impl HushReader {
             .filter(|(id, _)| &id[..12] != KEYROT_PREFIX)
             .filter_map(|(id, blob)| {
                 let e = open_entry(&s.keys, id, blob)?;
-                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some() })
+                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some(), fields: e.fields.iter().map(|f| f.label.clone()).collect() })
             })
             .collect();
         out.sort_by_key(|e| e.title.to_lowercase());
@@ -838,7 +872,7 @@ impl HushReader {
         let s = g.as_ref().ok_or_else(|| fail("not loaded"))?;
         let blob = s.lww.get(&raw).ok_or_else(|| fail("no such entry"))?;
         let e = open_entry(&s.keys, &raw, blob).ok_or_else(|| fail("cannot decrypt this entry yet"))?;
-        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone(), wifi: e.wifi.as_ref().map(wifi_info) })
+        Ok(EntryDetail { id, title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp: e.otp.clone(), wifi: e.wifi.as_ref().map(wifi_info), fields: field_infos(&e.fields) })
     }
 
     /// Recent clips, newest first.
@@ -948,7 +982,9 @@ mod tests {
         let a = start(da.path(), "laptop");
         let b = start(db.path(), "phone");
         assert_eq!(a.init().unwrap().split_whitespace().count(), 24);
-        let id = a.vault_put(None, "GitHub".into(), "https://github.com".into(), "me".into(), "hunter2".into(), "".into(), "JBSW Y3DP EHPK 3PXP".into()).unwrap();
+        let id = a.vault_put(None, "GitHub".into(), "https://github.com".into(), "me".into(), "hunter2".into(), "".into(), "JBSW Y3DP EHPK 3PXP".into(),
+            vec![FieldInfo { label: " Recovery code ".into(), value: "1234-5678".into(), secret: true }]).unwrap();
+        assert_eq!(a.vault_list().unwrap()[0].fields, vec!["Recovery code".to_string()]);
 
         let a_port: u16 = a.status().listen.rsplit(':').next().unwrap().parse().unwrap();
         let code = b.join_start(vec![format!("127.0.0.1:{a_port}")]).unwrap();
@@ -964,6 +1000,7 @@ mod tests {
 
         let got = wait("vault sync", || b.vault_get(id.clone()).ok());
         assert_eq!(got.password, "hunter2");
+        assert_eq!(got.fields, vec![FieldInfo { label: "Recovery code".into(), value: "1234-5678".into(), secret: true }]);
         // The one-time-code setup syncs with the login, in canonical form, and both devices compute the same code.
         assert!(got.otp.starts_with("otpauth://totp/GitHub:me?secret=JBSWY3DPEHPK3PXP"), "{}", got.otp);
         let (ca, cb) = (a.vault_code(id.clone()).unwrap(), b.vault_code(id.clone()).unwrap());

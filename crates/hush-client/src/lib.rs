@@ -14,5 +14,5 @@ pub mod winsec;
 mod wlan_win;
 
 pub use client::Client;
-pub use protocol::{EntryDto, IpcReq, IpcResp, WifiDto, LOCKED_ERROR};
+pub use protocol::{EntryDto, FieldDto, IpcReq, IpcResp, WifiDto, LOCKED_ERROR};
 pub use transport::{call, call_stream, Error};

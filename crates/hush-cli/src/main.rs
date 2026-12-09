@@ -184,8 +184,11 @@ enum VaultCmd {
         /// Print only the username.
         #[arg(short, long)]
         user: bool,
+        /// Print only the value of the extra field with this label.
+        #[arg(long, value_name = "LABEL")]
+        field: Option<String>,
     },
-    /// Add an entry. The password is prompted for, never taken from arguments.
+    /// Add an entry. The password is prompted for (Enter for none), never taken from arguments.
     Add {
         title: String,
         #[arg(long, default_value = "")]
@@ -197,6 +200,23 @@ enum VaultCmd {
         /// Also prompt for a one-time-code setup (the otpauth:// link or the secret the site shows).
         #[arg(long)]
         otp: bool,
+        /// An extra field that is not secret, as LABEL=VALUE (e.g. "Access key ID=AKIA..."). Repeat for more.
+        #[arg(long = "field", value_name = "LABEL=VALUE")]
+        fields: Vec<String>,
+        /// An extra secret field: its value is prompted for, never taken from arguments. Repeat for more.
+        #[arg(long = "secret-field", value_name = "LABEL")]
+        secret_fields: Vec<String>,
+    },
+    /// Set or remove one extra field of an entry. The value is prompted for (hidden when --secret).
+    Field {
+        query: String,
+        label: String,
+        /// Mask the value and handle it like a password.
+        #[arg(long)]
+        secret: bool,
+        /// Remove the field instead.
+        #[arg(long)]
+        rm: bool,
     },
     Rm { query: String },
     /// Print a login's current one-time code and how many seconds it stays valid.
@@ -582,7 +602,7 @@ async fn run(cli: Cli) -> Result<(), String> {
                 let open = matches!(security.to_ascii_lowercase().as_str(), "none" | "open" | "nopass");
                 let password = if open { String::new() } else { rpassword::prompt_password("Wi-Fi password: ").map_err(|e| e.to_string())? };
                 let wifi = Some(hush_client::WifiDto { ssid, security, hidden });
-                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url: String::new(), username: String::new(), password, notes: String::new(), otp: String::new(), wifi } }).await?;
+                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url: String::new(), username: String::new(), password, notes: String::new(), otp: String::new(), wifi, fields: None } }).await?;
                 println!("added {}", &s(&r, "id")[..8]);
             }
             WifiCmd::Qr { query } => {
@@ -606,7 +626,7 @@ async fn run(cli: Cli) -> Result<(), String> {
                 for n in saved {
                     if have.contains(&n.wifi.ssid) { skipped.push(format!("{} (already in the vault)", n.wifi.ssid)); continue; }
                     let ssid = n.wifi.ssid.clone();
-                    let entry = EntryDto { title: String::new(), url: String::new(), username: String::new(), password: n.password, notes: String::new(), otp: String::new(), wifi: Some(n.wifi) };
+                    let entry = EntryDto { title: String::new(), url: String::new(), username: String::new(), password: n.password, notes: String::new(), otp: String::new(), wifi: Some(n.wifi), fields: None };
                     match rpc(IpcReq::VaultAdd { entry }).await {
                         Ok(_) => added += 1,
                         Err(e) => skipped.push(format!("{ssid} ({e})")),
@@ -625,10 +645,15 @@ async fn run(cli: Cli) -> Result<(), String> {
                     println!("{}  {:<28} {:<24} {}", &s(e, "id")[..8], s(e, "title"), s(e, "username"), s(e, "url"));
                 }
             }
-            VaultCmd::Get { query, password, user } => {
+            VaultCmd::Get { query, password, user, field } => {
                 let r = rpc(IpcReq::VaultGet { query }).await?;
                 if json { return Ok(out(&r)); }
-                if password { println!("{}", raw(&r, "password")); }
+                if let Some(label) = field {
+                    let f = r["fields"].as_array().into_iter().flatten().find(|f| s(f, "label").eq_ignore_ascii_case(&label))
+                        .ok_or_else(|| format!("'{}' has no field '{label}'", s(&r, "title")))?;
+                    println!("{}", raw(f, "value"));
+                }
+                else if password { println!("{}", raw(&r, "password")); }
                 else if r["wifi"].is_object() {
                     println!("{}\n  Wi-Fi:    {}{}\n  password: {}", s(&r, "title"), s(&r["wifi"], "ssid"), if r["wifi"]["hidden"].as_bool() == Some(true) { " (hidden)" } else { "" }, s(&r, "password"));
                 }
@@ -638,12 +663,50 @@ async fn run(cli: Cli) -> Result<(), String> {
                     if !s(&r, "notes").is_empty() { println!("  notes:    {}", s(&r, "notes")); }
                     if !s(&r, "otp").is_empty() { println!("  one-time code: set (hush vault code {})", &s(&r, "id")[..8]); }
                 }
+                if !password && !user {
+                    for f in r["fields"].as_array().into_iter().flatten() {
+                        println!("  {}: {}", s(f, "label"), s(f, "value"));
+                    }
+                }
             }
-            VaultCmd::Add { title, url, user, notes, otp } => {
-                let password = rpassword::prompt_password("Password: ").map_err(|e| e.to_string())?;
+            VaultCmd::Add { title, url, user, notes, otp, fields, secret_fields } => {
+                let password = rpassword::prompt_password("Password (Enter for none): ").map_err(|e| e.to_string())?;
                 let otp = if otp { rpassword::prompt_password("One-time code setup (otpauth:// link or secret): ").map_err(|e| e.to_string())? } else { String::new() };
-                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url, username: user, password, notes, otp, wifi: None } }).await?;
+                let mut extra = Vec::new();
+                for f in fields {
+                    let (label, value) = f.split_once('=').ok_or_else(|| format!("--field '{f}': write it as LABEL=VALUE"))?;
+                    extra.push(hush_client::FieldDto { label: label.to_owned(), value: value.to_owned(), secret: false });
+                }
+                for label in secret_fields {
+                    let value = rpassword::prompt_password(format!("{label}: ")).map_err(|e| e.to_string())?;
+                    extra.push(hush_client::FieldDto { label, value, secret: true });
+                }
+                let r = rpc(IpcReq::VaultAdd { entry: EntryDto { title, url, username: user, password, notes, otp, wifi: None, fields: Some(extra) } }).await?;
                 println!("added {}", &s(&r, "id")[..8]);
+            }
+            VaultCmd::Field { query, label, secret, rm } => {
+                let e = rpc(IpcReq::VaultGet { query }).await?;
+                let mut fields: Vec<hush_client::FieldDto> = e["fields"].as_array().into_iter().flatten()
+                    .map(|f| hush_client::FieldDto { label: raw(f, "label"), value: raw(f, "value"), secret: f["secret"].as_bool() == Some(true) })
+                    .collect();
+                let at = fields.iter().position(|f| f.label.eq_ignore_ascii_case(label.trim()));
+                if rm {
+                    let i = at.ok_or_else(|| format!("'{}' has no field '{label}'", s(&e, "title")))?;
+                    fields.remove(i);
+                } else {
+                    let value = if secret { rpassword::prompt_password(format!("{label}: ")).map_err(|e| e.to_string())? } else {
+                        eprint!("{label}: ");
+                        let mut line = String::new();
+                        std::io::stdin().read_line(&mut line).map_err(|e| e.to_string())?;
+                        line.trim_end_matches(['\n', '\r']).to_owned()
+                    };
+                    let f = hush_client::FieldDto { label: label.clone(), value, secret };
+                    match at { Some(i) => fields[i] = f, None => fields.push(f) }
+                }
+                let wifi = e["wifi"].is_object().then(|| hush_client::WifiDto { ssid: raw(&e["wifi"], "ssid"), security: raw(&e["wifi"], "security"), hidden: e["wifi"]["hidden"].as_bool() == Some(true) });
+                let entry = EntryDto { title: raw(&e, "title"), url: raw(&e, "url"), username: raw(&e, "username"), password: raw(&e, "password"), notes: raw(&e, "notes"), otp: raw(&e, "otp"), wifi, fields: Some(fields) };
+                rpc(IpcReq::VaultUpdate { query: s(&e, "id"), entry }).await?;
+                println!("{}", if rm { "field removed" } else { "field set" });
             }
             VaultCmd::Code { query } => {
                 let r = rpc(IpcReq::VaultCode { query }).await?;
@@ -655,7 +718,7 @@ async fn run(cli: Cli) -> Result<(), String> {
                 let otp = if clear { String::new() } else {
                     rpassword::prompt_password("One-time code setup (otpauth:// link or secret): ").map_err(|e| e.to_string())?
                 };
-                let entry = EntryDto { title: s(&e, "title"), url: s(&e, "url"), username: s(&e, "username"), password: s(&e, "password"), notes: s(&e, "notes"), otp, wifi: None };
+                let entry = EntryDto { title: s(&e, "title"), url: s(&e, "url"), username: s(&e, "username"), password: s(&e, "password"), notes: s(&e, "notes"), otp, wifi: None, fields: None };
                 rpc(IpcReq::VaultUpdate { query: s(&e, "id"), entry }).await?;
                 println!("{}", if clear { "one-time code removed" } else { "one-time code set" });
             }

@@ -65,6 +65,9 @@ pub struct EntrySummary {
     /// A Wi-Fi network rather than a login.
     #[serde(default)]
     pub wifi: bool,
+    /// The labels of the entry's extra fields, in order (their values only come with the full entry).
+    #[serde(default)]
+    pub fields: Vec<String>,
 }
 
 /// A full login. Holds a secret: `Debug` never prints it.
@@ -82,6 +85,9 @@ pub struct Credential {
     /// Set for a Wi-Fi network (`password` is its password).
     #[serde(default)]
     pub wifi: Option<crate::protocol::WifiDto>,
+    /// Extra labelled values.
+    #[serde(default)]
+    pub fields: Vec<crate::protocol::FieldDto>,
 }
 
 /// A Wi-Fi entry ready to share or join: `qr` is the `WIFI:` text for a QR code, `qr_modules` the code itself

@@ -134,6 +134,26 @@ pub struct EntryDto {
     /// Set for a Wi-Fi network; `password` is then the network's password and `url`/`username` are unused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wifi: Option<WifiDto>,
+    /// Extra labelled values. Absent (an app from before fields existed): an update keeps the entry's fields, so
+    /// editing in an older app does not drop them. Present, even empty: the entry's fields become exactly these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<Vec<FieldDto>>,
+}
+
+/// One extra value of an entry under a label the user chose; `secret` ones are masked like a password.
+/// Holds a secret: `Debug` never prints the value.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldDto {
+    pub label: String,
+    pub value: String,
+    #[serde(default)]
+    pub secret: bool,
+}
+
+impl std::fmt::Debug for FieldDto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FieldDto").field("label", &self.label).field("secret", &self.secret).finish_non_exhaustive()
+    }
 }
 
 /// A Wi-Fi network: its name, `security` ("wpa", "wep" or "none"; also accepts "wpa2", "wpa3", "open") and

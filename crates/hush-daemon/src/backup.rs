@@ -112,7 +112,7 @@ mod tests {
     use super::*;
 
     fn e(t: &str) -> Entry {
-        Entry { title: t.into(), url: String::new(), username: "me".into(), password: "pw".into(), notes: String::new(), otp: String::new(), wifi: None }
+        Entry { title: t.into(), url: String::new(), username: "me".into(), password: "pw".into(), notes: String::new(), otp: String::new(), wifi: None, fields: Vec::new() }
     }
 
     #[test]

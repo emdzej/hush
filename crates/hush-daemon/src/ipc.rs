@@ -15,16 +15,28 @@ pub use hush_client::{call, EntryDto, IpcReq, IpcResp};
 
 /// The one-time-code setup arrives as typed (a link or a bare secret) and is stored in canonical form.
 /// A Wi-Fi network is checked the way joining it would be (name length, password rules).
-fn entry_from_dto(e: EntryDto) -> Result<Entry> {
+/// `existing` is the entry being updated: a request without `fields` (an app from before they existed) keeps its fields.
+fn entry_from_dto(e: EntryDto, existing: Option<&Entry>) -> Result<Entry> {
+    let fields = match &e.fields {
+        Some(f) => hush_vault::normalise_fields(
+            f.iter().map(|f| hush_vault::Field { label: f.label.clone(), value: f.value.clone(), secret: f.secret }).collect(),
+        )
+        .map_err(Error::msg)?,
+        None => existing.map(|x| x.fields.clone()).unwrap_or_default(),
+    };
     if let Some(w) = &e.wifi {
         let security = hush_vault::wifi::Security::parse(&w.security).ok_or_else(|| Error::msg(format!("unknown Wi-Fi security '{}'", w.security)))?;
         let wifi = hush_vault::wifi::Wifi { ssid: w.ssid.trim().to_owned(), security, hidden: w.hidden };
         hush_vault::wifi::validate(&wifi, &e.password).map_err(Error::msg)?;
         let title = if e.title.trim().is_empty() { wifi.ssid.clone() } else { e.title.trim().to_owned() };
-        return Ok(Entry { title, url: String::new(), username: String::new(), password: e.password.clone(), notes: e.notes.clone(), otp: String::new(), wifi: Some(wifi) });
+        return Ok(Entry { title, url: String::new(), username: String::new(), password: e.password.clone(), notes: e.notes.clone(), otp: String::new(), wifi: Some(wifi), fields });
     }
     let otp = hush_vault::totp::normalise(&e.otp, &e.title, &e.username).map_err(|err| Error::msg(err.to_string()))?;
-    Ok(Entry { title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp, wifi: None })
+    Ok(Entry { title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), otp, wifi: None, fields })
+}
+
+fn fields_json(fields: &[hush_vault::Field]) -> Value {
+    Value::Array(fields.iter().map(|f| json!({ "label": f.label, "value": f.value, "secret": f.secret })).collect())
 }
 
 fn wifi_json(w: &Option<hush_vault::wifi::Wifi>) -> Value {
@@ -199,7 +211,7 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
         VaultGet { query } => {
             let id = resolve_entry(d, &query)?;
             let e = d.vault_get(&id)?.ok_or_else(|| Error::msg("entry vanished"))?;
-            json!({ "id": hex::encode(id), "title": e.title, "url": e.url, "username": e.username, "password": e.password, "notes": e.notes, "otp": e.otp, "wifi": wifi_json(&e.wifi) })
+            json!({ "id": hex::encode(id), "title": e.title, "url": e.url, "username": e.username, "password": e.password, "notes": e.notes, "otp": e.otp, "wifi": wifi_json(&e.wifi), "fields": fields_json(&e.fields) })
         }
         WifiParse { text } => {
             let (w, password) = hush_vault::wifi::parse_qr(&text).ok_or_else(|| Error::msg("not a Wi-Fi QR code"))?;
@@ -219,10 +231,11 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             let c = d.vault_code(&id)?;
             json!({ "id": hex::encode(id), "code": c.code, "period": c.period, "remaining": c.remaining })
         }
-        VaultAdd { entry } => json!({ "id": hex::encode(d.vault_put(None, &entry_from_dto(entry)?)?) }),
+        VaultAdd { entry } => json!({ "id": hex::encode(d.vault_put(None, &entry_from_dto(entry, None)?)?) }),
         VaultUpdate { query, entry } => {
             let id = resolve_entry(d, &query)?;
-            d.vault_put(Some(id), &entry_from_dto(entry)?)?;
+            let existing = d.vault_get(&id)?;
+            d.vault_put(Some(id), &entry_from_dto(entry, existing.as_ref())?)?;
             json!({ "id": hex::encode(id) })
         }
         VaultRm { query } => {

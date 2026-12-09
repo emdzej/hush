@@ -300,9 +300,9 @@ mod tests {
 
     #[test]
     fn secrets_never_appear_in_debug_output() {
-        let c = Credential { id: "i".into(), title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "otpauth://totp/x?secret=SECRETSECRET".into(), wifi: None };
+        let c = Credential { id: "i".into(), title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "otpauth://totp/x?secret=SECRETSECRET".into(), wifi: None, fields: vec![] };
         assert!(!format!("{c:?}").contains("hunter2") && !format!("{c:?}").contains("SECRETSECRET"));
-        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "SECRETSECRET".into(), wifi: None };
+        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "hunter2".into(), notes: String::new(), otp: "SECRETSECRET".into(), wifi: None, fields: None };
         assert!(!format!("{e:?}").contains("hunter2") && !format!("{e:?}").contains("SECRETSECRET"));
         let r = format!("{:?}", IpcReq::VaultAdd { entry: e });
         assert!(!r.contains("hunter2"));
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(v(IpcReq::Join { target: "10.0.0.2:4433".into() }), json!({"cmd":"join","target":"10.0.0.2:4433"}));
         assert_eq!(v(IpcReq::DeviceRemove { target: "iPad".into(), phrase: None }), json!({"cmd":"device_remove","target":"iPad"}));
         assert_eq!(v(IpcReq::VaultRm { query: "ab".into() }), json!({"cmd":"vault_rm","query":"ab"}));
-        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into(), otp: String::new(), wifi: None };
+        let e = crate::EntryDto { title: "T".into(), url: "u".into(), username: "me".into(), password: "pw".into(), notes: "n".into(), otp: String::new(), wifi: None, fields: None };
         assert_eq!(
             v(IpcReq::VaultUpdate { query: "ab".into(), entry: e }),
             json!({"cmd":"vault_update","query":"ab","entry":{"title":"T","url":"u","username":"me","password":"pw","notes":"n","otp":""}})
