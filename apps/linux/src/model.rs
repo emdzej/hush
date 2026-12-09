@@ -104,8 +104,22 @@ pub fn entry_matches_context(e: &EntrySummary, ctx: &str) -> bool {
 
 pub fn entry_matches(e: &EntrySummary, query: &str) -> bool {
     let q = query.trim().to_lowercase();
-    let hay = format!("{} {} {}", e.title, e.url, e.username).to_lowercase();
+    let hay = format!("{} {} {} {}", e.title, e.url, e.username, e.fields.join(" ")).to_lowercase();
     q.split_whitespace().all(|w| hay.contains(w))
+}
+
+/// Why hushd would refuse these fields (blank rows already dropped): a value without a label, or two fields with
+/// the same label, translated.
+pub fn field_problem(fields: &[crate::ipc::Field]) -> Option<&'static str> {
+    use crate::i18n::tr;
+    if fields.iter().any(|f| f.label.trim().is_empty()) {
+        return Some(tr("Every field needs a label."));
+    }
+    let mut seen = std::collections::HashSet::new();
+    if fields.iter().any(|f| !seen.insert(f.label.trim().to_lowercase())) {
+        return Some(tr("Two fields have the same label."));
+    }
+    None
 }
 
 /// Entries to show: narrowed by `context` when it matches something, then by the search text.
@@ -163,7 +177,7 @@ mod tests {
         assert_eq!(desktop_exec_arg("/opt/a$b"), "\"/opt/a\\\\$b\"");
     }
     fn entry(t: &str, u: &str, n: &str) -> EntrySummary {
-        EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into(), has_otp: false, wifi: false }
+        EntrySummary { id: t.into(), title: t.into(), url: u.into(), username: n.into(), has_otp: false, wifi: false, fields: vec![], has_password: true }
     }
 
     #[test]
@@ -232,4 +246,16 @@ mod tests {
         assert!(!phrase_looks_complete("a b c"));
         assert_eq!(digits("109 991"), digits("109991"));
     }
+
+    #[test]
+    fn field_problems_match_what_hushd_refuses() {
+        let f = |l: &str, v: &str| crate::ipc::Field { label: l.into(), value: v.into(), secret: true };
+        assert_eq!(field_problem(&[f("Access key ID", "A"), f("Secret", "S")]), None);
+        assert_eq!(field_problem(&[f(" ", "orphan")]), Some(crate::i18n::tr("Every field needs a label.")));
+        assert_eq!(field_problem(&[f("Key", "a"), f("key ", "b")]), Some(crate::i18n::tr("Two fields have the same label.")));
+        let mut e = entry("AWS", "", "");
+        e.fields = vec!["Access key ID".into()];
+        assert!(entry_matches(&e, "access"), "field labels are searchable");
+    }
+
 }

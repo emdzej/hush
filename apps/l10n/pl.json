@@ -726,5 +726,8 @@
   "Show a password": "Pokaż hasło",
   "Show the network's QR code": "Pokaż kod QR sieci",
   "The screen is being recorded or shared, so the words are hidden. Stop it to see them.": "Ekran jest nagrywany lub udostępniany, więc słowa są ukryte. Zatrzymaj to, aby je zobaczyć.",
-  "Write these 24 words down on paper and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.": "Zapisz te 24 słowa na papierze i trzymaj je w bezpiecznym miejscu. Są pokazywane tylko raz i bez nich nikt nie odzyska Twoich danych."
+  "Write these 24 words down on paper and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.": "Zapisz te 24 słowa na papierze i trzymaj je w bezpiecznym miejscu. Są pokazywane tylko raz i bez nich nikt nie odzyska Twoich danych.",
+  "%@:   ↵ type   ⌃C copy   ← back": "%@:   ↵ wpisz   ⌃C kopiuj   ← wstecz",
+  "An entry needs a title or website, and a password or a field with a value.": "Wpis musi mieć nazwę lub stronę, a do tego hasło albo pole z wartością.",
+  "↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃O code   ⌃R reveal   ⌃C copy   → fields   esc close": "↵ wpisz hasło   ⇥ login, tab, hasło   ⌃U tylko login   ⌃O kod   ⌃R pokaż   ⌃C kopiuj   → pola   esc zamknij"
 }

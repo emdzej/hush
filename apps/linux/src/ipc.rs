@@ -105,6 +105,25 @@ pub struct NewEntry {
     pub otp: String,
     /// Set for a Wi-Fi network: (name, "wpa" | "wep" | "none", hidden). The password is then the network's.
     pub wifi: Option<Wifi>,
+    /// Extra labelled values. None: an update keeps the entry's fields (the Wi-Fi dialog has no field editor).
+    pub fields: Option<Vec<Field>>,
+}
+
+/// One extra value of an entry under a label the user chose; a secret one is masked like a password.
+/// `Debug` never prints the value.
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
+pub struct Field {
+    pub label: String,
+    #[serde(default)]
+    pub value: String,
+    #[serde(default)]
+    pub secret: bool,
+}
+
+impl std::fmt::Debug for Field {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Field").field("label", &self.label).field("secret", &self.secret).finish_non_exhaustive()
+    }
 }
 
 /// A Wi-Fi network as the vault stores it.
@@ -122,6 +141,9 @@ impl NewEntry {
         let mut v = json!({"title": self.title, "url": self.url, "username": self.username, "password": self.password, "notes": self.notes, "otp": self.otp});
         if let Some(w) = &self.wifi {
             v["wifi"] = json!({"ssid": w.ssid, "security": w.security, "hidden": w.hidden});
+        }
+        if let Some(f) = &self.fields {
+            v["fields"] = Value::Array(f.iter().map(|f| json!({"label": f.label, "value": f.value, "secret": f.secret})).collect());
         }
         v
     }
@@ -156,6 +178,16 @@ pub struct EntrySummary {
     /// A Wi-Fi network, not a login.
     #[serde(default)]
     pub wifi: bool,
+    /// The labels of the entry's extra fields, in order (the values come with `vault_get`).
+    #[serde(default)]
+    pub fields: Vec<String>,
+    /// The entry has a password (an API key may have only fields). True from a hushd that does not say.
+    #[serde(default = "yes")]
+    pub has_password: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Deserialize)]
@@ -172,6 +204,8 @@ pub struct Entry {
     pub otp: String,
     #[serde(default)]
     pub wifi: Option<Wifi>,
+    #[serde(default)]
+    pub fields: Vec<Field>,
 }
 
 /// Without the password, notes or one-time-code setup, so a stray `{:?}` cannot print them.

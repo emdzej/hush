@@ -889,7 +889,8 @@ impl Manager {
                 row.append(&icon);
             }
             text.append(&label(&t));
-            text.append(&dim(if e.wifi { tr("Wi-Fi network") } else { &e.username }));
+            let sub = if e.wifi { tr("Wi-Fi network") } else if e.username.is_empty() { e.fields.first().map(String::as_str).unwrap_or("") } else { &e.username };
+            text.append(&dim(sub));
             row.append(&text);
             let open = gtk::Button::with_label(tr("Open"));
             open.set_widget_name("open-entry");
@@ -949,17 +950,78 @@ impl Manager {
         notes.set_height_request(70);
         let nf = gtk::Frame::new(None);
         nf.set_child(Some(&notes));
-        for (cap, w) in [(tr("Title"), title.clone().upcast::<gtk::Widget>()), (tr("Website"), url.clone().upcast()), (tr("Username"), user.clone().upcast()), (tr("Password"), pw.clone().upcast()), (tr("Notes"), nf.upcast())] {
+        // A new entry starts as a login, an API key (two fields ready to fill) or anything else.
+        let kinds = hbox(0);
+        kinds.add_css_class("linked");
+        kinds.set_visible(id.is_none());
+        let kind_login = gtk::ToggleButton::with_label(tr("Login"));
+        kind_login.set_active(true);
+        let kind_key = gtk::ToggleButton::with_label(tr("API key"));
+        kind_key.set_widget_name("entry-kind-key");
+        let kind_other = gtk::ToggleButton::with_label(tr("Other"));
+        for k in [&kind_key, &kind_other] {
+            k.set_group(Some(&kind_login));
+        }
+        for k in [&kind_login, &kind_key, &kind_other] {
+            kinds.append(k);
+        }
+        b.append(&kinds);
+        for (cap, w) in [(tr("Title"), title.clone().upcast::<gtk::Widget>()), (tr("Website"), url.clone().upcast())] {
             b.append(&dim(cap));
             b.append(&w);
-            if cap == tr("Password") {
-                b.append(&dim(tr("One-time code")));
-                b.append(&code_row);
-                b.append(&otp);
-                b.append(&otp_remove);
-                b.append(&dim(tr("From the site's two-factor setup page. Hush then shows the code next to this login.")));
+        }
+        // Username, password and one-time code: hidden for a key or other credential that has none.
+        let login_box = vbox(10);
+        for (cap, w) in [(tr("Username"), user.clone().upcast::<gtk::Widget>()), (tr("Password"), pw.clone().upcast())] {
+            login_box.append(&dim(cap));
+            login_box.append(&w);
+        }
+        login_box.append(&dim(tr("One-time code")));
+        login_box.append(&code_row);
+        login_box.append(&otp);
+        login_box.append(&otp_remove);
+        login_box.append(&dim(tr("From the site's two-factor setup page. Hush then shows the code next to this login.")));
+        b.append(&login_box);
+        let fields = FieldRows::new(self.clone());
+        b.append(&fields.list);
+        let add_field = gtk::Button::with_label(tr("Add field"));
+        add_field.set_widget_name("entry-field-add");
+        add_field.set_halign(gtk::Align::Start);
+        b.append(&add_field);
+        {
+            let f = fields.clone();
+            add_field.connect_clicked(move |_| f.add(ipc::Field { secret: true, ..Default::default() }));
+        }
+        {
+            let (f, lb, us, p, o) = (fields.clone(), login_box.clone(), user.clone(), pw.clone(), otp.clone());
+            let set = move |kind: u8| {
+                // Swap the suggested fields only while nothing has been typed into them.
+                if f.all_values_empty() {
+                    f.clear();
+                    match kind {
+                        1 => {
+                            f.add(ipc::Field { label: tr("Access key ID").into(), value: String::new(), secret: false });
+                            f.add(ipc::Field { label: tr("Secret access key").into(), value: String::new(), secret: true });
+                        }
+                        2 => f.add(ipc::Field { secret: true, ..Default::default() }),
+                        _ => {}
+                    }
+                }
+                lb.set_visible(kind == 0);
+                if kind != 0 {
+                    us.set_text("");
+                    p.set_text("");
+                    o.set_text("");
+                }
+            };
+            let set = Rc::new(set);
+            for (k, n) in [(&kind_login, 0u8), (&kind_key, 1), (&kind_other, 2)] {
+                let set = set.clone();
+                k.connect_toggled(move |b| if b.is_active() { set(n) });
             }
         }
+        b.append(&dim(tr("Notes")));
+        b.append(&nf);
         b.append(&dim(tr("Copied passwords are hidden from clipboard managers that honour it and clear after 30 seconds. They are never sent to your other devices.")));
         let row = hbox(8);
         let del = gtk::Button::with_label(tr("Delete"));
@@ -980,6 +1042,7 @@ impl Manager {
 
         if let Some(id) = id.clone() {
             let (t, u, us, p, n, o) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone(), otp.clone());
+            let (lb, fl) = (login_box.clone(), fields.clone());
             self.run(move |c| c.vault_get(&id), move |this, r| match r {
                 Ok(mut e) => {
                     o.set_text(&e.otp);
@@ -988,18 +1051,24 @@ impl Manager {
                     us.set_text(&e.username);
                     p.set_text(&e.password);
                     n.buffer().set_text(&e.notes);
+                    // A key or other credential with only fields has no login rows.
+                    lb.set_visible(!(e.username.is_empty() && e.password.is_empty() && e.otp.is_empty() && !e.fields.is_empty()));
+                    for f in std::mem::take(&mut e.fields) {
+                        fl.add(f);
+                    }
                     crate::wipe(&mut e.password);
                 }
                 Err(err) => this.fail(&err),
             });
         }
         let w = win.clone();
-        let (p2, n2, o2) = (pw.clone(), notes.clone(), otp.clone());
+        let (p2, n2, o2, f2) = (pw.clone(), notes.clone(), otp.clone(), fields.clone());
         cancel.connect_clicked(move |_| w.close());
         // Clear the secret fields whenever the dialog goes away.
         win.connect_close_request(move |_| {
             p2.set_text("");
             o2.set_text("");
+            f2.clear();
             n2.buffer().set_text("");
             glib::Propagation::Proceed
         });
@@ -1062,9 +1131,15 @@ impl Manager {
         });
 
         let (this, w, idc) = (self.clone(), win.clone(), id.clone());
-        let (t, u, us, p, n, o) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone(), otp.clone());
+        let (t, u, us, p, n, o, fl) = (title.clone(), url.clone(), user.clone(), pw.clone(), notes.clone(), otp.clone(), fields.clone());
         save.connect_clicked(move |_| {
             let nb = n.buffer();
+            let extra = fl.collect();
+            if let Some(problem) = model::field_problem(&extra) {
+                this.fail(problem);
+                return;
+            }
+            let has_value = extra.iter().any(|f| !f.value.is_empty());
             let mut entry = ipc::NewEntry {
                 title: t.text().to_string(),
                 url: u.text().to_string(),
@@ -1073,9 +1148,10 @@ impl Manager {
                 notes: nb.text(&nb.start_iter(), &nb.end_iter(), false).to_string(),
                 otp: o.text().trim().to_string(),
                 wifi: None,
+                fields: Some(extra),
             };
-            if entry.password.is_empty() || (entry.title.is_empty() && entry.url.is_empty()) {
-                this.fail(tr("An entry needs a title or website, and a password."));
+            if (entry.password.is_empty() && !has_value) || (entry.title.is_empty() && entry.url.is_empty()) {
+                this.fail(tr("An entry needs a title or website, and a password or a field with a value."));
                 return;
             }
             let idc = idc.clone();
@@ -1333,6 +1409,7 @@ impl Manager {
                 notes: nb.text(&nb.start_iter(), &nb.end_iter(), false).to_string(),
                 otp: String::new(),
                 wifi: Some(wifi),
+                fields: None,
             };
             let (idc, w, st) = (idc.clone(), w.clone(), st.clone());
             this.run(
@@ -1388,7 +1465,7 @@ impl Manager {
                         skipped += 1;
                         continue;
                     }
-                    let mut entry = ipc::NewEntry { title: s.wifi.ssid.clone(), url: String::new(), username: String::new(), password: std::mem::take(&mut s.password), notes: String::new(), otp: String::new(), wifi: Some(s.wifi.clone()) };
+                    let mut entry = ipc::NewEntry { title: s.wifi.ssid.clone(), url: String::new(), username: String::new(), password: std::mem::take(&mut s.password), notes: String::new(), otp: String::new(), wifi: Some(s.wifi.clone()), fields: None };
                     let r = c.vault_add(&entry);
                     crate::wipe(&mut entry.password);
                     // One network the vault refuses (say, a password of the wrong length) must not stop the rest.
@@ -1888,5 +1965,108 @@ fn draw_watermark(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: f64, h: 
         cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, if i == 3 { 0.10 } else { 0.06 });
         cr.arc(px, py, r * k, 0.0, std::f64::consts::TAU);
         let _ = cr.fill();
+    }
+}
+
+/// The extra fields of the entry dialog: one row per field with its label, its value (hidden while secret, with a
+/// button to show it), a lock that marks it secret, copy and remove.
+#[derive(Clone)]
+struct FieldRows {
+    list: gtk::Box,
+    rows: Rc<RefCell<Vec<(gtk::Box, gtk::Entry, gtk::Entry, gtk::ToggleButton)>>>,
+    app: Rc<Manager>,
+}
+
+impl FieldRows {
+    fn new(app: Rc<Manager>) -> Self {
+        let list = vbox(8);
+        list.set_widget_name("entry-fields");
+        FieldRows { list, rows: Rc::new(RefCell::new(Vec::new())), app }
+    }
+
+    fn add(&self, f: ipc::Field) {
+        let row = hbox(6);
+        let label = gtk::Entry::new();
+        label.set_placeholder_text(Some(tr("Label")));
+        label.set_width_chars(16);
+        label.set_text(&f.label);
+        label.set_widget_name("entry-field-label");
+        let value = gtk::Entry::new();
+        value.set_hexpand(true);
+        value.set_placeholder_text(Some(tr("Value")));
+        value.set_text(&f.value);
+        value.set_visibility(!f.secret);
+        value.set_widget_name("entry-field-value");
+        let show = gtk::ToggleButton::new();
+        show.set_icon_name("view-reveal-symbolic");
+        show.set_tooltip_text(Some(tr("Show value")));
+        show.set_sensitive(f.secret);
+        let secret = gtk::ToggleButton::new();
+        secret.set_icon_name(if f.secret { "changes-prevent-symbolic" } else { "changes-allow-symbolic" });
+        secret.set_tooltip_text(Some(tr("Secret")));
+        secret.set_active(f.secret);
+        secret.set_widget_name("entry-field-secret");
+        let copy = gtk::Button::from_icon_name("edit-copy-symbolic");
+        copy.set_tooltip_text(Some(tr("Copy")));
+        let remove = gtk::Button::from_icon_name("list-remove-symbolic");
+        remove.set_tooltip_text(Some(tr("Remove field")));
+        for w in [label.clone().upcast::<gtk::Widget>(), value.clone().upcast(), show.clone().upcast(), secret.clone().upcast(), copy.clone().upcast(), remove.clone().upcast()] {
+            row.append(&w);
+        }
+        {
+            let (v, sh) = (value.clone(), show.clone());
+            secret.connect_toggled(move |b| {
+                b.set_icon_name(if b.is_active() { "changes-prevent-symbolic" } else { "changes-allow-symbolic" });
+                sh.set_active(false);
+                sh.set_sensitive(b.is_active());
+                v.set_visibility(!b.is_active());
+            });
+        }
+        {
+            let (v, sec) = (value.clone(), secret.clone());
+            show.connect_toggled(move |b| v.set_visibility(b.is_active() || !sec.is_active()));
+        }
+        {
+            let (v, sec, app) = (value.clone(), secret.clone(), self.app.clone());
+            copy.connect_clicked(move |_| {
+                if sec.is_active() {
+                    crate::App::copy_secret(&app.client, v.text().to_string());
+                    app.say(tr("Copied. Clears in 30 seconds."));
+                } else {
+                    crate::App::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: v.text().to_string().into_bytes() }, false);
+                    app.say(tr("Copied"));
+                }
+            });
+        }
+        {
+            let (this, r) = (self.clone(), row.clone());
+            remove.connect_clicked(move |_| {
+                this.list.remove(&r);
+                this.rows.borrow_mut().retain(|(b, ..)| b != &r);
+            });
+        }
+        self.list.append(&row);
+        self.rows.borrow_mut().push((row, label, value, secret));
+    }
+
+    fn collect(&self) -> Vec<ipc::Field> {
+        self.rows
+            .borrow()
+            .iter()
+            .map(|(_, l, v, s)| ipc::Field { label: l.text().trim().to_string(), value: v.text().to_string(), secret: s.is_active() })
+            .filter(|f| !(f.label.is_empty() && f.value.is_empty()))
+            .collect()
+    }
+
+    fn all_values_empty(&self) -> bool {
+        self.rows.borrow().iter().all(|(_, _, v, _)| v.text().is_empty())
+    }
+
+    /// Removes every row and wipes the values from the widgets.
+    fn clear(&self) {
+        for (b, _, v, _) in self.rows.borrow_mut().drain(..) {
+            v.set_text("");
+            self.list.remove(&b);
+        }
     }
 }

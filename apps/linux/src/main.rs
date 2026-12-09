@@ -293,6 +293,46 @@ impl App {
                     }
                 });
             }
+            ui::Action::TypeField(id, pick) | ui::Action::CopyField(id, pick) => {
+                let (c, inj, copy) = (self.client.clone(), self.injector.clone(), matches!(a, ui::Action::CopyField(..)));
+                let front = self.front.borrow().clone();
+                glib::spawn_future_local(async move {
+                    // Fetched now, used, and dropped inside the worker; typed only into the window the picker opened over.
+                    let r = gio::spawn_blocking(move || -> Result<Option<(String, bool)>, String> {
+                        let mut e = c.vault_get(&id)?;
+                        let (mut value, secret) = match pick {
+                            ui::Pick::Username => (e.username.clone(), false),
+                            ui::Pick::Password => (e.password.clone(), true),
+                            ui::Pick::Field(i) => match e.fields.get(i) {
+                                Some(f) => (f.value.clone(), f.secret),
+                                None => return Err(tr("This entry changed; open it again").to_owned()),
+                            },
+                        };
+                        wipe(&mut e.password);
+                        for f in e.fields.iter_mut() {
+                            wipe(&mut f.value);
+                        }
+                        if copy {
+                            return Ok(Some((value, secret)));
+                        }
+                        if !front.as_ref().map(|f| f.wait_back()).unwrap_or(true) {
+                            wipe(&mut value);
+                            return Err(tr("Another window came to the front, so nothing was typed.").to_owned());
+                        }
+                        let r = inj.play(&inject::steps_for_text(&value));
+                        wipe(&mut value);
+                        r.map(|_| None)
+                    })
+                    .await;
+                    match r {
+                        Ok(Ok(Some((v, true)))) => Self::copy_secret(&this.client, v),
+                        Ok(Ok(Some((v, false)))) => Self::set_clipboard(&ipc::Content { mime: "text/plain".into(), name: None, data: v.into_bytes() }, false),
+                        Ok(Ok(None)) => {}
+                        Ok(Err(e)) => notify(&this.gtk, tr("Hush: could not type"), &e),
+                        Err(_) => {}
+                    }
+                });
+            }
             ui::Action::TypePassword(id) | ui::Action::TypeUserTabPassword(id) | ui::Action::TypeUsername(id) | ui::Action::CopyPassword(id) | ui::Action::TypeCode(id) => {
                 let (c, inj, kind) = (self.client.clone(), self.injector.clone(), a.clone());
                 let front = self.front.borrow().clone();

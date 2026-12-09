@@ -30,6 +30,30 @@ pub enum Action {
     CopyPassword(String),
     /// Type the current one-time code of the login.
     TypeCode(String),
+    /// Type, or copy, one thing from the entry's field list.
+    TypeField(String, Pick),
+    CopyField(String, Pick),
+}
+
+/// One row of an entry's field list: its username, its password, or its n-th extra field.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pick {
+    Username,
+    Password,
+    Field(usize),
+}
+
+/// What an entry's field list offers, by label: the username and password when it has them, then its fields.
+pub fn field_choices(e: &EntrySummary) -> Vec<(Pick, String)> {
+    let mut out = Vec::new();
+    if !e.username.is_empty() {
+        out.push((Pick::Username, tr("Username").to_string()));
+    }
+    if e.has_password {
+        out.push((Pick::Password, tr("Password").to_string()));
+    }
+    out.extend(e.fields.iter().enumerate().map(|(i, l)| (Pick::Field(i), l.clone())));
+    out
 }
 
 pub trait Backend: 'static {
@@ -73,6 +97,8 @@ struct State {
     shown_clips: Vec<usize>,
     shown_entries: Vec<usize>,
     revealed: Option<(String, glib::SourceId)>,
+    /// Set while the rows are one entry's fields (→ on an entry): the entry's index in `entries`.
+    fields_of: Option<usize>,
     /// Set by the first choice on a list the window title narrowed: the title is the page's word, not a verified
     /// site, so a login it picked is typed only on a second press (M25).
     context_confirmed: bool,
@@ -124,7 +150,7 @@ impl Picker {
         window.set_title(Some("Hush"));
         configure_placement(&window, anchor);
 
-        let state = Rc::new(RefCell::new(State { kind, clips: vec![], entries: vec![], context: context.clone(), shown_clips: vec![], shown_entries: vec![], revealed: None, context_confirmed: false }));
+        let state = Rc::new(RefCell::new(State { kind, clips: vec![], entries: vec![], context: context.clone(), shown_clips: vec![], shown_entries: vec![], revealed: None, fields_of: None, context_confirmed: false }));
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let search = gtk::Entry::builder().placeholder_text(if kind == Kind::Clips { tr("Search clips") } else { tr("Search passwords") }).build();
@@ -146,10 +172,11 @@ impl Picker {
 
         let hint = gtk::Label::builder().xalign(0.0).wrap(true).build();
         hint.add_css_class("hint");
-        hint.set_label(match kind {
+        let default_hint = match kind {
             Kind::Clips => tr("↵ paste   ⌃1–9 pick   ⌃P pin   esc close"),
-            Kind::Passwords => tr("↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃O code   ⌃R reveal   ⌃C copy   esc close"),
-        });
+            Kind::Passwords => tr("↵ type password   ⇥ user, tab, password   ⌃U user only   ⌃O code   ⌃R reveal   ⌃C copy   → fields   esc close"),
+        };
+        hint.set_label(default_hint);
         root.append(&hint);
         window.set_child(Some(&root));
 
@@ -173,10 +200,24 @@ impl Picker {
                             list.append(&row(n, &model::clip_title(c), &sub, dim));
                         }
                     }
+                    Kind::Passwords if st.fields_of.is_some() => {
+                        let e = &st.entries[st.fields_of.unwrap()];
+                        hint_w.set_label(&fmt(tr("%@:   ↵ type   ⌃C copy   ← back"), &[&e.title]));
+                        for (n, (_, label)) in field_choices(e).iter().enumerate() {
+                            list.append(&row(n, label, "", false));
+                        }
+                    }
                     Kind::Passwords => {
+                        hint_w.set_label(default_hint);
                         let hits = model::filter_entries(&st.entries, &q, st.context.as_deref());
                         let ids: Vec<String> = hits.iter().map(|e| e.id.clone()).collect();
-                        let rows: Vec<(String, String)> = hits.iter().map(|e| (e.title.clone(), format!("{} · {}{}", e.username, model::host_of(&e.url), if e.has_otp { " · ◷" } else { "" }))).collect();
+                        let rows: Vec<(String, String)> = hits
+                            .iter()
+                            .map(|e| {
+                                let who = if e.username.is_empty() { e.fields.first().cloned().unwrap_or_default() } else { e.username.clone() };
+                                (e.title.clone(), format!("{} · {}{}{}", who, model::host_of(&e.url), if e.has_otp { " · ◷" } else { "" }, if e.fields.is_empty() { "" } else { " · ☰" }))
+                            })
+                            .collect();
                         st.shown_entries = ids.iter().filter_map(|id| st.entries.iter().position(|e| &e.id == id)).collect();
                         for (n, (t, s)) in rows.iter().enumerate() {
                             list.append(&row(n, t, s, false));
@@ -190,7 +231,7 @@ impl Picker {
                     }
                     _ => chip_box.set_visible(false),
                 }
-                if st.shown_clips.is_empty() && st.shown_entries.is_empty() {
+                if st.fields_of.is_none() && st.shown_clips.is_empty() && st.shown_entries.is_empty() {
                     hint_w.set_label(if q.is_empty() { tr("Nothing here yet") } else { tr("No matches") });
                 }
                 if let Some(r) = list.row_at_index(0) {
@@ -227,7 +268,7 @@ impl Picker {
             let (window, state, hint) = (window.clone(), state.clone(), hint.clone());
             let on_action = Rc::new(on_action);
             Rc::new(move |a: Action| {
-                let types = !matches!(a, Action::PasteClip(_) | Action::CopyPassword(_));
+                let types = !matches!(a, Action::PasteClip(_) | Action::CopyPassword(_) | Action::CopyField(..));
                 {
                     let mut st = state.borrow_mut();
                     if types && st.narrowed() && !st.context_confirmed {
@@ -247,6 +288,10 @@ impl Picker {
             let state = state.clone();
             move |row_idx: usize, how: &'static str| -> Option<Action> {
                 let st = state.borrow();
+                if let (Kind::Passwords, Some(i)) = (st.kind, st.fields_of) {
+                    let e = &st.entries[i];
+                    return field_choices(e).get(row_idx).map(|(p, _)| if how == "copy" { Action::CopyField(e.id.clone(), p.clone()) } else { Action::TypeField(e.id.clone(), p.clone()) });
+                }
                 match st.kind {
                     Kind::Clips => st.shown_clips.get(row_idx).map(|&i| Action::PasteClip(st.clips[i].id.clone())),
                     Kind::Passwords => st.shown_entries.get(row_idx).map(|&i| {
@@ -281,7 +326,20 @@ impl Picker {
             move |_, key, _, mods| {
                 let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
                 let sel = list.selected_row().map(|r| r.index() as usize).unwrap_or(0);
-                let n_rows = { let st = state.borrow(); st.shown_clips.len().max(st.shown_entries.len()) };
+                let n_rows = {
+                    let st = state.borrow();
+                    match st.fields_of { Some(i) => field_choices(&st.entries[i]).len(), None => st.shown_clips.len().max(st.shown_entries.len()) }
+                };
+                let in_fields = state.borrow().fields_of.is_some();
+                // The selected entry, when it has fields to list.
+                let with_fields = {
+                    let st = state.borrow();
+                    if st.kind == Kind::Passwords && st.fields_of.is_none() { st.shown_entries.get(sel).copied().filter(|&i| !st.entries[i].fields.is_empty()) } else { None }
+                };
+                let open_fields = |i: usize| {
+                    state.borrow_mut().fields_of = Some(i);
+                    rebuild();
+                };
                 let mv = |to: usize| {
                     if let Some(r) = list.row_at_index(to as i32) {
                         list.select_row(Some(&r));
@@ -289,7 +347,25 @@ impl Picker {
                         search.grab_focus_without_selecting();
                     }
                 };
+                if in_fields {
+                    // The field list: everything is ours, so typing cannot edit the search behind it.
+                    match key {
+                        gdk::Key::Escape | gdk::Key::Left => { state.borrow_mut().fields_of = None; rebuild(); }
+                        gdk::Key::Down => if sel + 1 < n_rows { mv(sel + 1) },
+                        gdk::Key::Up => if sel > 0 { mv(sel - 1) },
+                        gdk::Key::Return | gdk::Key::KP_Enter => if let Some(a) = action_for(sel, "enter") { finish(a) },
+                        k if ctrl && (k == gdk::Key::c || k == gdk::Key::C) => if let Some(a) = action_for(sel, "copy") { finish(a) },
+                        _ => {}
+                    }
+                    return glib::Propagation::Stop;
+                }
                 match key {
+                    gdk::Key::Right if with_fields.is_some() => { open_fields(with_fields.unwrap()); glib::Propagation::Stop }
+                    gdk::Key::Return | gdk::Key::KP_Enter if with_fields.is_some_and(|i| !state.borrow().entries[i].has_password) => {
+                        // A key or other credential without a password: Enter lists what it has.
+                        open_fields(with_fields.unwrap());
+                        glib::Propagation::Stop
+                    }
                     gdk::Key::Escape => { window.close(); glib::Propagation::Stop }
                     gdk::Key::Down => { if sel + 1 < n_rows { mv(sel + 1) } glib::Propagation::Stop }
                     gdk::Key::Up => { if sel > 0 { mv(sel - 1) } glib::Propagation::Stop }
