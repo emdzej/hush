@@ -226,33 +226,34 @@ struct LoginFormView: View {
     @State private var saving = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 20) {
             Text(mode.isAdd ? String(localized: "Add a login") : String(localized: "Edit login")).font(.title2.weight(.semibold))
-            Form {
-                TextField("Title", text: $input.title).testID("form-title")
-                TextField("Website", text: $input.url).testID("form-url")
-                TextField("Username", text: $input.username).testID("form-username")
-                HStack {
-                    if showPassword { TextField("Password", text: $input.password).testID("form-password") }
-                    else { SecureField("Password", text: $input.password).testID("form-password") }
-                    Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye") }
-                        .buttonStyle(.plain).accessibilityLabel(showPassword ? String(localized: "Hide password") : String(localized: "Show password"))
+            FormGrid {
+                FormRow(label: "Title") { TextField(text: $input.title, prompt: Text("")) { Text("Title") }.testID("form-title") }
+                FormRow(label: "Website") { TextField(text: $input.url, prompt: Text("")) { Text("Website") }.testID("form-url") }
+                FormRow(label: "Username") { TextField(text: $input.username, prompt: Text("")) { Text("Username") }.testID("form-username") }
+                FormRow(label: "Password") {
+                    if showPassword { TextField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("form-password") }
+                    else { SecureField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("form-password") }
+                    Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye").frame(width: 18) }
+                        .buttonStyle(.borderless).accessibilityLabel(showPassword ? String(localized: "Hide password") : String(localized: "Show password"))
                     Button("Generate") { input.password = PasswordGenerator.generate(); showPassword = true }
-                        .buttonStyle(.bordered).testID("form-generate")
+                        .testID("form-generate")
                 }
-                HStack {
-                    SecureField("One-time code", text: $input.otp, prompt: Text("otpauth:// link or setup key"))
+                FormRow(label: "One-time code") {
+                    SecureField(text: $input.otp, prompt: Text("otpauth:// link or setup key")) { Text("One-time code") }
                         .testID("form-otp")
-                    Button("Read QR code") { readQR() }.buttonStyle(.bordered).testID("form-otp-qr")
-                        .help("Reads a QR code from an image on the clipboard, such as a screenshot of the site's setup page")
                     if !input.otp.isEmpty {
-                        Button { input.otp = "" } label: { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.plain).accessibilityLabel("Remove one-time code").testID("form-otp-clear")
+                        Button { input.otp = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 18) }
+                            .buttonStyle(.borderless).accessibilityLabel("Remove one-time code").testID("form-otp-clear")
                     }
+                    Button("Read QR code") { readQR() }.testID("form-otp-qr")
+                        .help("Reads a QR code from an image on the clipboard, such as a screenshot of the site's setup page")
                 }
-                TextField("Notes", text: $input.notes, axis: .vertical).lineLimit(2...5).testID("form-notes")
+                FormRow(label: "Notes", top: true) {
+                    NotesEditor(text: $input.notes).testID("form-notes")
+                }
             }
-            .formStyle(.columns)
             HStack {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).testID("form-cancel")
                 Spacer()
@@ -261,7 +262,7 @@ struct LoginFormView: View {
                     .disabled(!input.isSavable || saving).testID("form-save")
             }
         }
-        .padding(22).frame(width: 460)
+        .padding(24).frame(width: 520)
         .task {
             guard !loaded else { return }
             loaded = true

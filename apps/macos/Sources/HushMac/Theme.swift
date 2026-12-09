@@ -47,3 +47,45 @@ extension View {
     /// Stable handle for UI automation and accessibility tooling.
     func testID(_ id: String) -> some View { accessibilityIdentifier(id) }
 }
+
+/// A two-column form: labels right-aligned on the left, controls on the right, every row the same distance apart.
+/// Used instead of `Form` with `.columns`, whose row spacing changes with what a row holds (a field with buttons
+/// next to it sits closer to its neighbours than a plain field).
+struct FormGrid<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) { content }
+            .textFieldStyle(.roundedBorder)
+            .controlSize(.large)
+    }
+}
+
+/// One row of a `FormGrid`. The label is the row's text; the controls carry it as their accessibility label.
+struct FormRow<Content: View>: View {
+    let label: LocalizedStringKey
+    /// For a tall control (notes): the label lines up with its first line instead of its text baseline.
+    var top = false
+    @ViewBuilder var content: Content
+    var body: some View {
+        GridRow(alignment: top ? .top : .firstTextBaseline) {
+            Text(label).gridColumnAlignment(.trailing).foregroundStyle(.primary).padding(.top, top ? 8 : 0)
+            HStack(spacing: 8) { content }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// A multi-line text box that matches the rounded fields of a `FormGrid` (a rounded-border TextField does not grow).
+struct NotesEditor: View {
+    @Binding var text: String
+    var label: LocalizedStringKey = "Notes"
+    var body: some View {
+        TextEditor(text: $text)
+            .font(.body)
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, 5).padding(.vertical, 7)
+            .frame(height: 76)
+            .background(Color(nsColor: .dynamic(light: 0xffffff, dark: 0x464646)), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
+            .accessibilityLabel(Text(label))
+    }
+}

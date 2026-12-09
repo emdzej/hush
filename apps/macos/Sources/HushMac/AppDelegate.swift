@@ -6,6 +6,7 @@ import HushKit
 ///   --snapshot PATH          render the popup to a PNG
 ///   --capturable             let screencapture see the popup (it is excluded otherwise)
 ///   --hold SECONDS           how long to keep it up before quitting (default 3)
+///   --render NAME --out DIR  (debug) draw a sheet offscreen to DIR/NAME-light.png and -dark.png: login-form, wifi-form
 struct CLIFlags {
     var show: PopupModel.Mode?
     var snapshot: String?
@@ -17,6 +18,7 @@ struct CLIFlags {
     var openWindow = false
     var drive: String?
     var out: String?
+    var render: String?
 
     init(_ args: [String]) {
         func value(_ f: String) -> String? { args.firstIndex(of: f).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
@@ -28,6 +30,7 @@ struct CLIFlags {
         dumpMenu = args.contains("--dump-menu")
         openWindow = args.contains("--open")
         drive = value("--drive")
+        render = value("--render")
         out = value("--out")
         hold = value("--hold").flatMap(Double.init) ?? 3
     }
@@ -57,6 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        #if DEBUG
+        if let r = flags.render {
+            Task { await Render.run(r, model: model, out: flags.out ?? NSTemporaryDirectory() + "hushmac-render"); NSApp.terminate(nil) }
+            return
+        }
+        #endif
         Paster.pruneTemp(olderThan: 600) // left from a previous run (L8)
         MainMenu.install()
         main.capturable = flags.capturable

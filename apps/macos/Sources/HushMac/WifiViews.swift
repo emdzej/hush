@@ -139,26 +139,33 @@ struct WifiFormView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 20) {
             Text(editing == nil ? String(localized: "Add a Wi-Fi network") : String(localized: "Edit Wi-Fi network")).font(.title2.weight(.semibold))
-            Form {
-                TextField("Network name", text: network.ssid).testID("wifi-form-ssid")
-                Picker("Security", selection: network.security) {
-                    ForEach(WifiNetwork.Security.allCases) { Text($0.label).tag($0) }
+            FormGrid {
+                FormRow(label: "Network name") {
+                    TextField(text: network.ssid, prompt: Text("")) { Text("Network name") }.testID("wifi-form-ssid")
                 }
-                .testID("wifi-form-security")
+                FormRow(label: "Security") {
+                    Picker(selection: network.security) {
+                        ForEach(WifiNetwork.Security.allCases) { Text($0.label).tag($0) }
+                    } label: { Text("Security") }
+                    .labelsHidden().fixedSize().testID("wifi-form-security")
+                }
                 if network.wrappedValue.security != .none {
-                    HStack {
-                        if showPassword { TextField("Password", text: $input.password).testID("wifi-form-password") }
-                        else { SecureField("Password", text: $input.password).testID("wifi-form-password") }
-                        Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye") }
-                            .buttonStyle(.plain).accessibilityLabel(showPassword ? String(localized: "Hide password") : String(localized: "Show password"))
+                    FormRow(label: "Password") {
+                        if showPassword { TextField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("wifi-form-password") }
+                        else { SecureField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("wifi-form-password") }
+                        Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye").frame(width: 18) }
+                            .buttonStyle(.borderless).accessibilityLabel(showPassword ? String(localized: "Hide password") : String(localized: "Show password"))
                     }
                 }
-                Toggle("Hidden network", isOn: network.hidden).testID("wifi-form-hidden")
-                TextField("Notes", text: $input.notes, axis: .vertical).lineLimit(2...5).testID("wifi-form-notes")
+                FormRow(label: "") {
+                    Toggle("Hidden network", isOn: network.hidden).testID("wifi-form-hidden")
+                }
+                FormRow(label: "Notes", top: true) {
+                    NotesEditor(text: $input.notes).testID("wifi-form-notes")
+                }
             }
-            .formStyle(.columns)
             HStack(spacing: 8) {
                 Button("Read QR code") { Task { await readQR() } }.testID("wifi-form-qr")
                     .help("Reads a Wi-Fi QR code from an image on the clipboard, such as a photo or a screenshot of it")
@@ -175,7 +182,7 @@ struct WifiFormView: View {
                     .disabled(!input.isSavable || saving).testID("wifi-form-save")
             }
         }
-        .padding(22).frame(width: 460)
+        .padding(24).frame(width: 520)
         .task {
             guard !loaded else { return }
             loaded = true

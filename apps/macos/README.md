@@ -107,6 +107,7 @@ HUSH_HOME=/tmp/x .build/debug/HushMac --show clips|passwords [--snapshot out.png
 HUSH_HOME=/tmp/x .build/debug/HushMac --ax-dump      # what Accessibility reports for the frontmost app
 HUSH_HOME=/tmp/x .build/debug/HushMac --dump-menu    # print the menu contents
 HUSH_HOME=/tmp/x .build/debug/HushMac --selftest     # drive the real hotkeys against TextEdit (see below)
+.build/debug/HushMac --render login-form --out /tmp/r   # draw a sheet offscreen (light and dark PNGs)
 HUSHMAC_ASSUME_UNTRUSTED=1 ...                       # behave as if Accessibility were not granted
 HUSHMAC_HUSHD_ARGS="--keystore file --no-mdns"       # extra arguments when the app launches hushd
 ```
