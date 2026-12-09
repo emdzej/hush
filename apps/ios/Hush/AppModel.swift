@@ -217,7 +217,7 @@ final class AppModel: ObservableObject {
             let export = try await ASCredentialImportManager().importCredentials(token: token)
             let (logins, skipped) = CredentialExchange.logins(from: export)
             let n = try await engine { h in
-                for l in logins { _ = try h.vaultPut(id: nil, title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes, otp: l.otp) }
+                for l in logins { _ = try h.vaultPut(id: nil, title: l.title, url: l.url, username: l.username, password: l.password, notes: l.notes, otp: l.otp, fields: []) }
                 return logins.count
             }
             var text = String(localized: "Imported \(n) logins from \(export.exporterDisplayName)")
@@ -362,9 +362,10 @@ final class AppModel: ObservableObject {
 
     /// Saves and returns true, or shows why not (an unreadable one-time-code setup, for one).
     @discardableResult
-    func save(id: String?, title: String, url: String, username: String, password: String, notes: String, otp: String) async -> Bool {
+    func save(id: String?, title: String, url: String, username: String, password: String, notes: String, otp: String,
+              fields: [FieldInfo]) async -> Bool {
         do { _ = try otpNormalise(input: otp, issuer: title, account: username) } catch { failure = describe(error); return false }
-        await attempt { _ = try await engine { try $0.vaultPut(id: id, title: title, url: url, username: username, password: password, notes: notes, otp: otp) } }
+        await attempt { _ = try await engine { try $0.vaultPut(id: id, title: title, url: url, username: username, password: password, notes: notes, otp: otp, fields: fields) } }
         await refresh()
         return failure == nil
     }

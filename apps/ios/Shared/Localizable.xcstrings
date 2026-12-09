@@ -21,16 +21,6 @@
         }
       }
     },
-    "%lld passwords restored": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przywrócone hasła: %lld"
-          }
-        }
-      }
-    },
     "%lld. %@": {
       "shouldTranslate": false
     },
@@ -96,12 +86,22 @@
         }
       }
     },
-    "A backup plus your 24-word recovery phrase restores everything if you lose every device.": {
+    "A locked field is masked and asks for Face ID before it is shown or copied, like a password.": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopia razem z 24 słowami odzyskiwania przywraca wszystko, jeśli stracisz wszystkie urządzenia."
+            "value": "Zablokowane pole jest maskowane i przed pokazaniem lub skopiowaniem prosi o Face ID, tak jak hasło."
+          }
+        }
+      }
+    },
+    "API key": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klucz API"
           }
         }
       }
@@ -116,12 +116,32 @@
         }
       }
     },
+    "Access key ID": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identyfikator klucza dostępu"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Dodaj"
+          }
+        }
+      }
+    },
+    "Add field": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj pole"
           }
         }
       }
@@ -136,32 +156,12 @@
         }
       }
     },
-    "All logins": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wszystkie hasła"
-          }
-        }
-      }
-    },
     "Already on %@": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Już połączono z %@"
-          }
-        }
-      }
-    },
-    "Anyone with these words can rebuild your identity. Keep this file offline.": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Każdy, kto zna te słowa, może odtworzyć Twoją tożsamość. Trzymaj ten plik poza siecią."
           }
         }
       }
@@ -332,6 +332,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skopiowano. Zniknie po 30 sekundach."
+          }
+        }
+      }
+    },
+    "Copy %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj: %@"
           }
         }
       }
@@ -546,6 +556,16 @@
         }
       }
     },
+    "Every field needs a label.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każde pole musi mieć etykietę."
+          }
+        }
+      }
+    },
     "Export": {
       "localizations": {
         "pl": {
@@ -586,6 +606,16 @@
         }
       }
     },
+    "File, %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plik, %@"
+          }
+        }
+      }
+    },
     "Fill a password from Hush": {
       "localizations": {
         "pl": {
@@ -616,28 +646,18 @@
         }
       }
     },
+    "Hide value": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryj wartość"
+          }
+        }
+      }
+    },
     "Hush": {
       "shouldTranslate": false
-    },
-    "Hush recovery phrase": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fraza odzyskiwania Hush"
-          }
-        }
-      }
-    },
-    "I have written it down or saved it": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Słowa są zapisane"
-          }
-        }
-      }
     },
     "I have written them down": {
       "localizations": {
@@ -695,6 +715,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skopiowano obraz"
+          }
+        }
+      }
+    },
+    "Image, %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obraz, %@"
           }
         }
       }
@@ -893,6 +923,26 @@
         }
       }
     },
+    "Kind": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rodzaj"
+          }
+        }
+      }
+    },
+    "Label": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etykieta"
+          }
+        }
+      }
+    },
     "Last backup": {
       "localizations": {
         "pl": {
@@ -909,6 +959,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nasłuchiwanie"
+          }
+        }
+      }
+    },
+    "Login": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login"
           }
         }
       }
@@ -1128,7 +1188,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeszcze nie"
+            "value": "Jeszcze żadnej"
           }
         }
       }
@@ -1242,6 +1302,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Albo wpisz adres"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inne"
           }
         }
       }
@@ -1441,7 +1511,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Powtórz je"
+            "value": "Powtórz"
           }
         }
       }
@@ -1546,16 +1616,6 @@
         }
       }
     },
-    "Save to file…": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zapisz do pliku…"
-          }
-        }
-      }
-    },
     "Scan QR code": {
       "localizations": {
         "pl": {
@@ -1582,6 +1642,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sekret"
+          }
+        }
+      }
+    },
+    "Secret access key": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tajny klucz dostępu"
           }
         }
       }
@@ -1718,6 +1788,16 @@
         }
       }
     },
+    "Show %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż: %@"
+          }
+        }
+      }
+    },
     "Show All Logins": {
       "localizations": {
         "pl": {
@@ -1748,12 +1828,32 @@
         }
       }
     },
+    "Show previews on my other devices": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokazuj podgląd na moich innych urządzeniach"
+          }
+        }
+      }
+    },
     "Show the network's QR code": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Pokaż kod QR sieci"
+          }
+        }
+      }
+    },
+    "Show value": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż wartość"
           }
         }
       }
@@ -1816,6 +1916,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uruchamianie…"
+          }
+        }
+      }
+    },
+    "Text, %@": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst, %@"
           }
         }
       }
@@ -1900,6 +2010,16 @@
         }
       }
     },
+    "Two fields have the same label.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dwa pola mają tę samą etykietę."
+          }
+        }
+      }
+    },
     "Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.": {
       "localizations": {
         "pl": {
@@ -1980,22 +2100,22 @@
         }
       }
     },
+    "Value": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartość"
+          }
+        }
+      }
+    },
     "Version": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "Wersja"
-          }
-        }
-      }
-    },
-    "Waiting for approval…": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Czekam na zatwierdzenie…"
           }
         }
       }
@@ -2030,6 +2150,16 @@
         }
       }
     },
+    "When on, your other devices see the first 80 characters of text you send from here at once. When off, they see only that it is text and its size until you paste it there.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy włączone, Twoje inne urządzenia od razu widzą pierwsze 80 znaków tekstu wysłanego stąd. Gdy wyłączone, widzą tylko, że to tekst, i jego rozmiar, dopóki go tam nie wkleisz."
+          }
+        }
+      }
+    },
     "Wi-Fi network": {
       "localizations": {
         "pl": {
@@ -2050,16 +2180,6 @@
         }
       }
     },
-    "Write these 24 words down or save them to a file, and keep them somewhere safe. They are shown only once, and nobody can recover your data without them.": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zapisz te 24 słowa na kartce albo do pliku i trzymaj je w bezpiecznym miejscu. Są pokazywane tylko raz i bez nich nikt nie odzyska Twoich danych."
-          }
-        }
-      }
-    },
     "Yes": {
       "localizations": {
         "pl": {
@@ -2076,16 +2196,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tak, ten sam kod"
-          }
-        }
-      }
-    },
-    "You will need it to import the backup. It cannot be recovered.": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Będzie potrzebne do importu kopii. Nie da się go odzyskać."
           }
         }
       }

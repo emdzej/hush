@@ -124,10 +124,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 let h = try Hush.start(dataDir: HushShared.dataDir.path, deviceName: UIDevice.current.name, keychainGroup: HushShared.keychainGroup,
                                        useFileKeystore: false, listenPort: 0, discovery: false)
                 defer { h.shutdown() }
-                var notes = "", otp = ""
-                if let id, let old = try? h.vaultGet(id: id) { notes = old.notes; otp = old.otp }
+                var notes = "", otp = "", fields: [FieldInfo] = []
+                if let id, let old = try? h.vaultGet(id: id) { notes = old.notes; otp = old.otp; fields = old.fields }
                 let newId = try h.vaultPut(id: id, title: id == nil ? title : ((try? h.vaultGet(id: id!).title) ?? title),
-                                           url: SavedLogins.url(for: service), username: user, password: password, notes: notes, otp: otp)
+                                           url: SavedLogins.url(for: service), username: user, password: password, notes: notes, otp: otp, fields: fields)
                 // Offer it in QuickType right away.
                 let identity = ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: Fmt.host(service), type: .domain),
                                                             user: user, recordIdentifier: newId)
