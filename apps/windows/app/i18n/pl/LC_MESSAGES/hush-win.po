@@ -9,8 +9,14 @@ msgstr "Skopiowane hasło znika ze schowka po 30 sekundach."
 msgid "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are."
 msgstr "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
 
+msgid "API key"
+msgstr "Klucz API"
+
 msgid "Add Wi-Fi network"
 msgstr "Dodaj sieć Wi-Fi"
+
+msgid "Add field"
+msgstr "Dodaj pole"
 
 msgid "Add login"
 msgstr "Dodaj hasło"
@@ -171,8 +177,14 @@ msgstr "Dołącz do swojej sieci. Drugie urządzenie musi zatwierdzić to."
 msgid "Join your other devices"
 msgstr "Dołącz do swoich urządzeń"
 
+msgid "Label"
+msgstr "Etykieta"
+
 msgid "Last backup: {}"
 msgstr "Ostatnia kopia: {}"
+
+msgid "Login"
+msgstr "Login"
 
 msgid "Looking for devices on this network…"
 msgstr "Szukam urządzeń w tej sieci…"
@@ -209,6 +221,9 @@ msgstr "Otwarta (bez hasła)"
 
 msgid "Or enter an address (another network, or over a VPN such as Tailscale)"
 msgstr "Albo wpisz adres (inna sieć lub VPN, np. Tailscale)"
+
+msgid "Other"
+msgstr "Inne"
 
 msgid "Passphrase"
 msgstr "Hasło kopii"
@@ -266,6 +281,9 @@ msgstr "Szukaj w schowku"
 
 msgid "Search logins"
 msgstr "Szukaj haseł"
+
+msgid "Secret"
+msgstr "Tajne"
 
 msgid "Security"
 msgstr "Zabezpieczenia"
@@ -332,6 +350,9 @@ msgstr "Odepnij"
 
 msgid "Username"
 msgstr "Nazwa użytkownika"
+
+msgid "Value"
+msgstr "Wartość"
 
 msgid "Waiting for your approval"
 msgstr "Czeka na Twoje zatwierdzenie"

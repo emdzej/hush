@@ -4,7 +4,7 @@
 //! only connects them to the Slint window, the daemon, the clipboard and the file dialogs.
 
 use hush_win_core::{i18n::tr, trf};
-use crate::{autostart, clipboard, dialogs, ClipRowData, DeviceRowData, FoundRowData, LoginRowData, MainWindow, PendingData, WordData};
+use crate::{autostart, clipboard, dialogs, ClipRowData, DeviceRowData, FieldData, FoundRowData, LoginRowData, MainWindow, PendingData, WordData};
 use hush_client::models::{ClipSummary, Device, Discovered, EntrySummary, Peer, PendingJoin, Status};
 use hush_client::{Client, EntryDto};
 use hush_win_core::display::{self, ClipState};
@@ -715,6 +715,8 @@ impl Manage {
         self.win.set_detail_ssid(s(""));
         self.win.set_detail_qr(slint::Image::default());
         self.win.set_detail_qr_shown(false);
+        self.win.set_detail_fields(ModelRc::new(VecModel::from(Vec::<FieldData>::new())));
+        self.win.set_detail_login_rows(true);
         self.otp_ticket += 1;
         self.otp_live.store(self.otp_ticket, std::sync::atomic::Ordering::Relaxed);
         self.apply_capture();
@@ -728,6 +730,15 @@ impl Manage {
                     m.win.set_detail_url(s(&cred.url));
                     m.win.set_detail_user(s(&cred.username));
                     m.win.set_detail_notes(s(&cred.notes));
+                    // Secret field values stay masked until revealed; plain ones are shown.
+                    let rows: Vec<FieldData> = cred.fields.iter().map(|f| FieldData {
+                        label: s(&f.label),
+                        value: s(&if f.secret { display::mask(10) } else { f.value.clone() }),
+                        secret: f.secret,
+                        shown: false,
+                    }).collect();
+                    m.win.set_detail_login_rows(!(cred.username.is_empty() && cred.password.is_empty() && !cred.fields.is_empty()));
+                    m.win.set_detail_fields(ModelRc::new(VecModel::from(rows)));
                     if !cred.otp.is_empty() { m.start_otp(cred.id.clone()); }
                     if let Some(w) = &cred.wifi {
                         m.win.set_detail_wifi(true);
@@ -824,6 +835,7 @@ impl Manage {
             notes: self.win.get_form_notes().to_string(),
             otp: String::new(),
             wifi: Some(hush_client::WifiDto { ssid, security, hidden: self.win.get_form_wifi_hidden() }),
+            fields: None,
         };
         let editing = self.editing.clone();
         let client = self.client.clone();
@@ -859,7 +871,7 @@ impl Manage {
                     if have.contains(&n.wifi.ssid) {
                         continue;
                     }
-                    let dto = EntryDto { title: String::new(), url: String::new(), username: String::new(), password: n.password, notes: String::new(), otp: String::new(), wifi: Some(n.wifi) };
+                    let dto = EntryDto { title: String::new(), url: String::new(), username: String::new(), password: n.password, notes: String::new(), otp: String::new(), wifi: Some(n.wifi), fields: None };
                     if client.vault_add(dto).await.is_ok() {
                         added += 1;
                     }
@@ -1004,9 +1016,89 @@ impl Manage {
         }
     }
 
+    /// Show (fetched now) or mask a secret field in the detail pane.
+    fn detail_field_reveal(&mut self, i: usize) {
+        let Some(id) = self.selected_login.clone() else { return };
+        let rows = self.win.get_detail_fields();
+        let Some(mut row) = rows.row_data(i) else { return };
+        if row.shown {
+            row.value = s(&display::mask(10));
+            row.shown = false;
+            rows.set_row_data(i, row);
+            return self.apply_capture();
+        }
+        let client = self.client.clone();
+        self.spawn(async move { client.credential(&id).await.map_err(|e| e.to_string()) }, move |m, r| match r {
+            Ok(cred) if m.selected_login.as_deref() == Some(cred.id.as_str()) => {
+                let rows = m.win.get_detail_fields();
+                if let (Some(mut row), Some(f)) = (rows.row_data(i), cred.fields.get(i)) {
+                    m.revealed_login = Some(cred.id.clone());
+                    m.apply_capture(); // before the value is drawn
+                    row.value = s(&f.value);
+                    row.shown = true;
+                    rows.set_row_data(i, row);
+                }
+            }
+            Ok(_) => {}
+            Err(e) => m.error(e),
+        });
+    }
+
+    /// Copy a field, fetched now; a secret one is cleared from the clipboard like a password.
+    fn detail_field_copy(&mut self, i: usize) {
+        let Some(id) = self.selected_login.clone() else { return };
+        let client = self.client.clone();
+        self.spawn(
+            async move {
+                let cred = client.credential(&id).await.map_err(|e| e.to_string())?;
+                let f = cred.fields.get(i).ok_or_else(|| tr("This entry changed; open it again").to_string())?;
+                if f.secret {
+                    crate::clipboard::copy_secret_via(&client, &f.value, copy_clear_after()).await.map(|_| true)
+                } else {
+                    clipboard::set_text(&f.value).map(|_| false)
+                }
+            },
+            |m, r| match r {
+                Ok(true) => m.info(trf!("Copied. It is removed from the clipboard in {seconds} seconds.", seconds = copy_clear_after().as_secs())),
+                Ok(false) => m.info(tr("Copied.")),
+                Err(e) => m.error(e),
+            },
+        );
+    }
+
+    /// Kind buttons of a new entry: suggested fields swap in only while nothing has been typed into them.
+    fn form_kind_set(&mut self, kind: i32) {
+        self.win.set_form_kind(kind);
+        let rows = self.win.get_form_fields();
+        if (0..rows.row_count()).all(|i| rows.row_data(i).is_none_or(|f| f.value.is_empty())) {
+            let preset: Vec<FieldData> = match kind {
+                1 => vec![
+                    FieldData { label: s(tr("Access key ID")), value: s(""), secret: false, shown: false },
+                    FieldData { label: s(tr("Secret access key")), value: s(""), secret: true, shown: false },
+                ],
+                2 => vec![FieldData { label: s(""), value: s(""), secret: true, shown: false }],
+                _ => vec![],
+            };
+            self.win.set_form_fields(ModelRc::new(VecModel::from(preset)));
+        }
+        if kind != 0 {
+            for set in [MainWindow::set_form_user, MainWindow::set_form_pass, MainWindow::set_form_otp] {
+                set(&self.win, s(""));
+            }
+        }
+    }
+
+    fn form_fields_edit(&mut self, f: impl FnOnce(&mut Vec<FieldData>)) {
+        let rows = self.win.get_form_fields();
+        let mut v: Vec<FieldData> = (0..rows.row_count()).filter_map(|i| rows.row_data(i)).collect();
+        f(&mut v);
+        self.win.set_form_fields(ModelRc::new(VecModel::from(v)));
+    }
+
     fn login_add(&mut self) {
         self.editing = None;
         self.clear_form();
+        self.win.set_form_new(true);
         self.win.set_form_heading(s(tr("Add login")));
         self.win.set_sheet_error(s(""));
         self.win.set_sheet(1);
@@ -1039,6 +1131,11 @@ impl Manage {
                 m.win.set_form_notes(s(&cred.notes));
                 m.win.set_form_otp(s(&cred.otp));
                 m.win.set_form_show_pass(false);
+                m.win.set_form_new(false);
+                // A key or other credential with only fields: no username, password or code rows.
+                m.win.set_form_kind(if cred.username.is_empty() && cred.password.is_empty() && cred.otp.is_empty() && !cred.fields.is_empty() { 2 } else { 0 });
+                let rows: Vec<FieldData> = cred.fields.iter().map(|f| FieldData { label: s(&f.label), value: s(&f.value), secret: f.secret, shown: false }).collect();
+                m.win.set_form_fields(ModelRc::new(VecModel::from(rows)));
                 m.win.set_form_heading(s(tr("Edit login")));
                 m.win.set_sheet_error(s(""));
                 m.win.set_sheet(1);
@@ -1052,6 +1149,9 @@ impl Manage {
             set(&self.win, s(""));
         }
         self.win.set_form_show_pass(false);
+        self.win.set_form_kind(0);
+        // Wipes typed values: the old model goes away with its strings.
+        self.win.set_form_fields(ModelRc::new(VecModel::from(Vec::<FieldData>::new())));
     }
 
     fn form_save(&mut self) {
@@ -1061,11 +1161,19 @@ impl Manage {
             username: self.win.get_form_user().to_string(),
             password: self.win.get_form_pass().to_string(),
             notes: self.win.get_form_notes().to_string(),
+            fields: {
+                let rows = self.win.get_form_fields();
+                (0..rows.row_count())
+                    .filter_map(|i| rows.row_data(i))
+                    .map(|f| hush_client::FieldDto { label: f.label.trim().to_owned(), value: f.value.to_string(), secret: f.secret })
+                    .filter(|f| !(f.label.is_empty() && f.value.is_empty()))
+                    .collect()
+            },
         };
         if let Err(e) = form.validate() {
             return self.win.set_sheet_error(s(e));
         }
-        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone(), otp: self.win.get_form_otp().trim().to_owned(), wifi: None };
+        let dto = EntryDto { title: form.title.trim().to_owned(), url: form.url.trim().to_owned(), username: form.username.clone(), password: form.password.clone(), notes: form.notes.clone(), otp: self.win.get_form_otp().trim().to_owned(), wifi: None, fields: Some(form.fields.clone()) };
         let editing = self.editing.clone();
         let client = self.client.clone();
         self.spawn(
@@ -1475,6 +1583,11 @@ impl Manage {
         w.on_rename_identity(|| on_ui(|m| m.rename_identity()));
         w.on_detail_edit(|| on_ui(|m| m.detail_edit()));
         w.on_detail_delete(|| on_ui(|m| m.detail_delete()));
+        w.on_detail_field_reveal(|i| on_ui(move |m| m.detail_field_reveal(i.max(0) as usize)));
+        w.on_detail_field_copy(|i| on_ui(move |m| m.detail_field_copy(i.max(0) as usize)));
+        w.on_form_kind_set(|k| on_ui(move |m| m.form_kind_set(k)));
+        w.on_form_field_add(|| on_ui(|m| m.form_fields_edit(|v| v.push(FieldData { label: s(""), value: s(""), secret: true, shown: false }))));
+        w.on_form_field_remove(|i| on_ui(move |m| m.form_fields_edit(|v| if (i.max(0) as usize) < v.len() { v.remove(i.max(0) as usize); })));
 
         w.on_cancel_sheet(|| on_ui(|m| m.close_sheet()));
         w.on_form_save(|| on_ui(|m| m.form_save()));

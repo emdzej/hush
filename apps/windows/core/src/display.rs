@@ -111,7 +111,10 @@ pub fn filter_entries(entries: &[EntrySummary], query: &str) -> Vec<EntrySummary
     }
     entries
         .iter()
-        .filter(|e| [e.title.as_str(), e.url.as_str(), e.username.as_str()].iter().any(|f| f.to_lowercase().contains(&q)))
+        .filter(|e| {
+            [e.title.as_str(), e.url.as_str(), e.username.as_str()].iter().any(|f| f.to_lowercase().contains(&q))
+                || e.fields.iter().any(|l| l.to_lowercase().contains(&q))
+        })
         .cloned()
         .collect()
 }
@@ -188,7 +191,7 @@ mod tests {
     }
 
     fn entry(title: &str, url: &str, user: &str) -> EntrySummary {
-        EntrySummary { id: format!("id-{title}"), title: title.into(), url: url.into(), username: user.into(), has_otp: false, wifi: false }
+        EntrySummary { id: format!("id-{title}"), title: title.into(), url: url.into(), username: user.into(), has_otp: false, wifi: false, fields: vec![], has_password: true }
     }
 
     #[test]

@@ -13,6 +13,8 @@ pub enum Mode {
 pub enum Key {
     Up,
     Down,
+    Left,
+    Right,
     Escape,
     Enter,
     Tab,
@@ -54,6 +56,9 @@ pub enum Action {
     Pin,
     /// Backspace on an empty search removes the context chip.
     DropChip,
+    /// List the selected login's fields (Right); go back to the logins (Left or Esc in that list).
+    OpenFields,
+    CloseFields,
     Type(char),
     Backspace,
     /// Handled (swallowed) but means nothing.
@@ -78,14 +83,34 @@ pub struct Context {
     pub mode: Mode,
     pub query_empty: bool,
     pub has_chip: bool,
+    /// The rows are one login's fields.
+    pub in_fields: bool,
+    /// The selected login has extra fields, and whether it has a password.
+    pub has_fields: bool,
+    pub has_password: bool,
 }
 
 pub fn decide(key: Key, mods: Mods, cx: &Context) -> Action {
     let pw = cx.mode == Mode::Passwords;
+    if pw && cx.in_fields {
+        // A login's field list: Enter types the chosen one, Ctrl+C copies it; nothing edits the search behind it.
+        return match key {
+            Key::Up => Action::Move(-1),
+            Key::Down => Action::Move(1),
+            Key::Escape | Key::Left => Action::CloseFields,
+            Key::Enter => Action::Choose(Choose::Primary),
+            Key::Char(c) if mods.ctrl && !mods.alt && c.eq_ignore_ascii_case(&'c') => Action::Choose(Choose::Copy),
+            _ => Action::Ignore,
+        };
+    }
     match key {
         Key::Up => return Action::Move(-1),
         Key::Down => return Action::Move(1),
+        Key::Right => return if pw && cx.has_fields { Action::OpenFields } else { Action::Ignore },
+        Key::Left => return Action::Ignore,
         Key::Escape => return Action::Close,
+        // A key or other credential without a password: Enter lists what it has.
+        Key::Enter if pw && cx.has_fields && !cx.has_password => return Action::OpenFields,
         Key::Enter => return Action::Choose(Choose::Primary),
         Key::Tab => return if pw { Action::Choose(Choose::UserThenPass) } else { Action::Ignore },
         Key::Backspace => {
@@ -133,7 +158,25 @@ mod tests {
     const CTRL: Mods = Mods { ctrl: true, alt: false, shift: false, win: false };
 
     fn cx(mode: Mode, query_empty: bool, has_chip: bool) -> Context {
-        Context { mode, query_empty, has_chip }
+        Context { mode, query_empty, has_chip, in_fields: false, has_fields: false, has_password: true }
+    }
+
+    #[test]
+    fn the_field_list_opens_types_copies_and_goes_back() {
+        let mut c = cx(Mode::Passwords, true, false);
+        assert_eq!(decide(Key::Right, NONE, &c), Action::Ignore, "nothing to list");
+        c.has_fields = true;
+        assert_eq!(decide(Key::Right, NONE, &c), Action::OpenFields);
+        assert_eq!(decide(Key::Enter, NONE, &c), Action::Choose(Choose::Primary), "a login with a password types it");
+        c.has_password = false;
+        assert_eq!(decide(Key::Enter, NONE, &c), Action::OpenFields, "a key without a password lists its fields");
+        c.in_fields = true;
+        assert_eq!(decide(Key::Enter, NONE, &c), Action::Choose(Choose::Primary));
+        assert_eq!(decide(Key::Char('c'), CTRL, &c), Action::Choose(Choose::Copy));
+        assert_eq!(decide(Key::Left, NONE, &c), Action::CloseFields);
+        assert_eq!(decide(Key::Escape, NONE, &c), Action::CloseFields);
+        assert_eq!(decide(Key::Char('a'), NONE, &c), Action::Ignore, "typing does not edit the search behind the list");
+        assert_eq!(decide(Key::Tab, NONE, &c), Action::Ignore);
     }
 
     #[test]

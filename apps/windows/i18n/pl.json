@@ -132,5 +132,18 @@
   "None yet": "Jeszcze nie",
   "Type all 24 recovery words.": "Wpisz wszystkie 24 słowa odzyskiwania.",
   "Restored {n} logins from the backup.": "Przywrócono z kopii haseł: {n}.",
-  "Backed up to {path}.": "Zapisano kopię w {path}."
+  "Backed up to {path}.": "Zapisano kopię w {path}.",
+  "Access key ID": "Identyfikator klucza dostępu",
+  "Secret access key": "Tajny klucz dostępu",
+  "Copied.": "Skopiowano.",
+  "Copied. It is removed from the clipboard in {seconds} seconds.": "Skopiowano. Zniknie ze schowka po {seconds} s.",
+  "Enter a password, or a field with a value.": "Wpisz hasło albo pole z wartością.",
+  "Enter fields    Esc close": "Enter pola    Esc zamknij",
+  "Enter password    Tab user, then pass    Right fields    Ctrl+O code    Ctrl+R reveal    Ctrl+C copy": "Enter hasło    Tab login, potem hasło    → pola    Ctrl+O kod    Ctrl+R pokaż    Ctrl+C kopiuj",
+  "Enter type    Ctrl+C copy    Left back": "Enter wpisz    Ctrl+C kopiuj    ← wstecz",
+  "Every field needs a label.": "Każde pole musi mieć etykietę.",
+  "Password": "Hasło",
+  "This entry changed; open it again": "To hasło się zmieniło; otwórz je ponownie",
+  "Two fields have the same label.": "Dwa pola mają tę samą etykietę.",
+  "Username": "Nazwa użytkownika"
 }

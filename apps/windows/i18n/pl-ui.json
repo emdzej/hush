@@ -127,5 +127,12 @@
   "Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it.": "Codziennie Hush zapisuje kopię Twoich haseł i zachowuje siedem ostatnich. Otwierają ją tylko Twoje 24 słowa odzyskiwania.",
   "Your 24 recovery words": "Twoje 24 słowa odzyskiwania",
   "Restore from a backup": "Przywracanie z kopii",
-  "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are.": "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian."
+  "A daily backup: your 24 recovery words open it. Passwords that are missing come back; those you still have, or deleted since, are left as they are.": "Kopia codzienna: otwierają ją Twoje 24 słowa odzyskiwania. Brakujące hasła wrócą; te, które nadal masz albo usunięte od tego czasu, zostaną bez zmian.",
+  "API key": "Klucz API",
+  "Add field": "Dodaj pole",
+  "Label": "Etykieta",
+  "Login": "Login",
+  "Other": "Inne",
+  "Secret": "Tajne",
+  "Value": "Wartość"
 }

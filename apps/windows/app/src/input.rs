@@ -150,6 +150,8 @@ fn translate(vk: u32, scan: u32, m: Mods) -> Key {
     match vk as u16 {
         VK_UP => return Key::Up,
         VK_DOWN => return Key::Down,
+        VK_LEFT => return Key::Left,
+        VK_RIGHT => return Key::Right,
         VK_ESCAPE => return Key::Escape,
         VK_RETURN => return Key::Enter,
         VK_TAB => return Key::Tab,

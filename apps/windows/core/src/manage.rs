@@ -108,6 +108,8 @@ pub struct EntryForm {
     pub username: String,
     pub password: String,
     pub notes: String,
+    /// Extra labelled values, blank rows already dropped.
+    pub fields: Vec<hush_client::FieldDto>,
 }
 
 impl std::fmt::Debug for EntryForm {
@@ -122,8 +124,16 @@ impl EntryForm {
         if self.title.trim().is_empty() {
             return Err(crate::i18n::tr("Give the login a name."));
         }
-        if self.password.is_empty() {
-            return Err(crate::i18n::tr("Enter a password."));
+        if self.fields.iter().any(|f| f.label.trim().is_empty()) {
+            return Err(crate::i18n::tr("Every field needs a label."));
+        }
+        let labels: Vec<String> = self.fields.iter().map(|f| f.label.trim().to_lowercase()).collect();
+        if labels.iter().collect::<std::collections::HashSet<_>>().len() != labels.len() {
+            return Err(crate::i18n::tr("Two fields have the same label."));
+        }
+        // A key or other credential may have only fields; it still needs something worth keeping.
+        if self.password.is_empty() && !self.fields.iter().any(|f| !f.value.is_empty()) {
+            return Err(crate::i18n::tr("Enter a password, or a field with a value."));
         }
         Ok(())
     }
@@ -219,9 +229,11 @@ pub fn login_rows(entries: &[EntrySummary], query: &str) -> Vec<LoginRow> {
         .into_iter()
         .map(|e| {
             let host = display::context::host(&e.url);
-            let subtitle = if e.wifi { crate::i18n::tr("Wi-Fi network").to_owned() } else { match (e.username.is_empty(), host.is_empty()) {
-                (false, false) => format!("{} · {host}", e.username),
-                (false, true) => e.username.clone(),
+            // An entry without a username shows its first field's label instead.
+            let who = if e.username.is_empty() { e.fields.first().cloned().unwrap_or_default() } else { e.username.clone() };
+            let subtitle = if e.wifi { crate::i18n::tr("Wi-Fi network").to_owned() } else { match (who.is_empty(), host.is_empty()) {
+                (false, false) => format!("{who} · {host}"),
+                (false, true) => who,
                 (true, false) => host,
                 (true, true) => String::new(),
             } };
@@ -347,7 +359,7 @@ mod tests {
 
     #[test]
     fn wifi_rows_qr_and_form_checks() {
-        let e = EntrySummary { id: "w".into(), title: "Home".into(), url: String::new(), username: String::new(), has_otp: false, wifi: true };
+        let e = EntrySummary { id: "w".into(), title: "Home".into(), url: String::new(), username: String::new(), has_otp: false, wifi: true, fields: vec![], has_password: true };
         let r = login_rows(&[e], "");
         assert!(r[0].wifi);
         assert_eq!(r[0].subtitle, "Wi-Fi network");
@@ -430,6 +442,15 @@ mod tests {
         f.password.clear();
         assert!(f.validate().is_err());
         assert!(!format!("{:?}", EntryForm { password: "hunter2".into(), ..Default::default() }).contains("hunter2"));
+        let field = |l: &str, v: &str| hush_client::FieldDto { label: l.into(), value: v.into(), secret: true };
+        let mut key = EntryForm { title: "AWS".into(), fields: vec![field("Access key ID", "AKIA")], ..Default::default() };
+        assert_eq!(key.validate(), Ok(()), "a key needs no password");
+        key.fields.push(field(" ", "orphan"));
+        assert!(key.validate().is_err());
+        key.fields[1].label = "access key id".into();
+        assert!(key.validate().is_err(), "labels are unique, ignoring case");
+        key.fields = vec![field("Access key ID", "")];
+        assert!(key.validate().is_err(), "nothing worth keeping");
     }
 
     #[test]
@@ -482,7 +503,7 @@ mod tests {
 
     #[test]
     fn login_rows_show_username_and_site() {
-        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into(), has_otp: false, wifi: false };
+        let e = |id: &str, title: &str, url: &str, user: &str| EntrySummary { id: id.into(), title: title.into(), url: url.into(), username: user.into(), has_otp: false, wifi: false, fields: vec![], has_password: true };
         let rows = login_rows(&[e("1", "GitHub", "https://github.com/login", "alex"), e("2", "", "", ""), e("3", "Bank", "", "me")], "");
         assert_eq!(rows[0].subtitle, "alex · github.com");
         assert_eq!(rows[1].title, "(no name)");

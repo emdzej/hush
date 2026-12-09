@@ -322,6 +322,7 @@ impl Controller {
         match self.model.selected_target() {
             Some(Target::Clip(c)) => self.choose_clip(c),
             Some(Target::Entry(e)) => self.choose_entry(e.id, kind),
+            Some(Target::Field(e, pick)) => self.choose_field(e.id, pick, kind == Choose::Copy),
             None => {}
         }
     }
@@ -381,6 +382,47 @@ impl Controller {
                 Ok(cred) => on_ui(move |ctl| ctl.hide_then_type(cred, kind)),
                 Err(e) => on_ui(move |ctl| ctl.notice(e.to_string())),
             }
+        });
+    }
+
+    /// One row of a login's field list: fetched now, then typed into the window the picker opened over, or copied
+    /// (cleared after 30 s like a password).
+    fn choose_field(&mut self, id: String, pick: hush_win_core::model::Pick, copy: bool) {
+        let client = self.client.clone();
+        self.rt.spawn(async move {
+            let cred = match client.credential(&id).await {
+                Ok(c) => c,
+                Err(e) => return on_ui(move |ctl| ctl.notice(e.to_string())),
+            };
+            let value = match pick {
+                hush_win_core::model::Pick::Username => cred.username.clone(),
+                hush_win_core::model::Pick::Password => cred.password.clone(),
+                hush_win_core::model::Pick::Field(i) => match cred.fields.get(i) {
+                    Some(f) => f.value.clone(),
+                    None => return on_ui(|ctl| ctl.notice(hush_win_core::i18n::tr("This entry changed; open it again"))),
+                },
+            };
+            drop(cred);
+            on_ui(move |ctl| {
+                ctl.hide();
+                if copy {
+                    let client = ctl.client.clone();
+                    ctl.rt.spawn(async move {
+                        if let Err(e) = clipboard::copy_secret_via(&client, &value, copy_clear_after()).await {
+                            on_ui(move |ctl| ctl.notice(e));
+                        }
+                    });
+                    return;
+                }
+                let front = ctl.front.hwnd;
+                ctl.rt.spawn_blocking(move || {
+                    if back_in_front(front) {
+                        typing::type_text(&value);
+                    } else {
+                        window_changed();
+                    }
+                });
+            });
         });
     }
 
