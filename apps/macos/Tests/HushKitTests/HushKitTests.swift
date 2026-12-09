@@ -380,8 +380,34 @@ final class GeometryTests: XCTestCase {
         let line = try HushClient.encode("vault_update", ["query": "ab12", "entry": e.params])
         let obj = try JSONSerialization.jsonObject(with: line) as! [String: Any]
         XCTAssertEqual(obj["cmd"] as? String, "vault_update")
-        XCTAssertEqual((obj["entry"] as? [String: String])?["password"], "s3cret")
+        XCTAssertEqual((obj["entry"] as? [String: Any])?["password"] as? String, "s3cret")
         XCTAssertEqual(obj["query"] as? String, "ab12")
+        XCTAssertEqual(((obj["entry"] as? [String: Any])?["fields"] as? [Any])?.count, 0, "fields are always sent, so saving replaces them")
+    }
+
+    func testFieldsMakeAnEntrySavableAndAreChecked() throws {
+        var key = EntryInput(title: "AWS", fields: EntryField.Preset.apiKey.fields)
+        XCTAssertFalse(key.isSavable, "nothing to store yet")
+        key.fields[0].value = "AKIAEXAMPLE"; key.fields[1].value = "wJalrEXAMPLE"
+        XCTAssertTrue(key.isSavable, "a key needs no password")
+        key.fields.append(EntryField(label: "", value: "orphan"))
+        XCTAssertNotNil(key.fieldProblem); XCTAssertFalse(key.isSavable)
+        key.fields[2].label = "access key id"
+        XCTAssertNotNil(key.fieldProblem, "labels are unique, ignoring case")
+        key.fields.removeLast()
+        key.fields.append(EntryField())   // an empty row is ignored
+        XCTAssertNil(key.fieldProblem)
+        let line = try HushClient.encode("vault_add", ["entry": key.params])
+        let fields = ((try JSONSerialization.jsonObject(with: line) as! [String: Any])["entry"] as! [String: Any])["fields"] as! [[String: Any]]
+        XCTAssertEqual(fields[1]["label"] as? String, "Secret access key")
+        XCTAssertEqual(fields[1]["secret"] as? Bool, true)
+
+        let got = try HushClient.decodeReply(Data(#"{"ok":true,"data":{"id":"a","title":"AWS","url":"","username":"","password":"","notes":"","otp":"","wifi":null,"fields":[{"label":"Access key ID","value":"AKIA","secret":false},{"label":"Secret access key","value":"w","secret":true}]},"error":null}"#.utf8), as: VaultEntry.self)
+        XCTAssertEqual(got.fields.map(\.label), ["Access key ID", "Secret access key"])
+        XCTAssertEqual(EntryInput(got).fields.last?.secret, true)
+        let list = try HushClient.decodeReply(Data(#"{"ok":true,"data":[{"id":"a","title":"AWS","url":"","username":"","has_otp":false,"wifi":false,"fields":["Access key ID"],"has_password":false},{"id":"b","title":"Old","url":"","username":"me"}],"error":null}"#.utf8), as: [EntrySummary].self)
+        XCTAssertFalse(list[0].hasPassword); XCTAssertEqual(list[0].subtitle, "Access key ID")
+        XCTAssertTrue(list[1].hasPassword, "an older hushd's summary still decodes"); XCTAssertEqual(list[1].fields, [])
     }
 
     func testNewReplyShapes() throws {

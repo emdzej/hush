@@ -122,6 +122,9 @@ pub struct EntrySummary {
     /// The labels of the entry's extra fields, in order (their values come with `vault_get`).
     #[uniffi(default = [])]
     pub fields: Vec<String>,
+    /// The entry has a password (an API key may have only fields).
+    #[uniffi(default = true)]
+    pub has_password: bool,
 }
 
 /// One extra value of an entry under a label the user chose; `secret` ones are masked like a password.
@@ -656,7 +659,7 @@ impl Hush {
             .d
             .vault_list()?
             .into_iter()
-            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username, has_otp: e.has_otp, wifi: e.wifi, fields: e.fields })
+            .map(|e| EntrySummary { id: e.id, title: e.title, url: e.url, username: e.username, has_otp: e.has_otp, wifi: e.wifi, fields: e.fields, has_password: e.has_password })
             .collect())
     }
 
@@ -854,7 +857,7 @@ impl HushReader {
             .filter(|(id, _)| &id[..12] != KEYROT_PREFIX)
             .filter_map(|(id, blob)| {
                 let e = open_entry(&s.keys, id, blob)?;
-                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some(), fields: e.fields.iter().map(|f| f.label.clone()).collect() })
+                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some(), fields: e.fields.iter().map(|f| f.label.clone()).collect(), has_password: !e.password.is_empty() })
             })
             .collect();
         out.sort_by_key(|e| e.title.to_lowercase());

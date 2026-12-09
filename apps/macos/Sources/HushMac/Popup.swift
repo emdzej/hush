@@ -23,6 +23,29 @@ final class PopupModel: ObservableObject {
     var nowMs: UInt64 = UInt64(Date().timeIntervalSince1970 * 1000)
     /// All logins; `entries` is these narrowed by `chip` when one is active.
     var allEntries: [EntrySummary] = []
+    /// Set while the rows are one entry's fields (→ on an entry): what can be typed from it, by label.
+    @Published var fieldEntry: EntrySummary?
+    @Published var fieldIndex = 0
+
+    /// The rows of the field list: the username and password when the entry has them, then its own fields.
+    var fieldRows: [FieldChoice] {
+        guard let e = fieldEntry else { return [] }
+        var rows: [FieldChoice] = []
+        if !e.username.isEmpty { rows.append(.username) }
+        if e.hasPassword { rows.append(.password) }
+        rows += e.fields.indices.map { .field($0, e.fields[$0]) }
+        return rows
+    }
+
+    enum FieldChoice: Equatable {
+        case username, password, field(Int, String)
+        var label: String {
+            switch self { case .username: String(localized: "Username"); case .password: String(localized: "Password"); case .field(_, let l): l }
+        }
+    }
+
+    func openFields(_ e: EntrySummary) { fieldEntry = e; fieldIndex = 0; message = nil }
+    func closeFields() { fieldEntry = nil; message = nil }
 
     var visibleClips: [ClipSummary] { Display.filter(clips, query: query) }
     var visibleEntries: [EntrySummary] { Display.filter(entries, query: query) }
@@ -31,7 +54,7 @@ final class PopupModel: ObservableObject {
     func reset(_ mode: Mode) {
         self.mode = mode
         query = ""; selected = 0; clips = []; entries = []; allEntries = []; chip = nil; chipConfirmed = false
-        revealed.removeAll(); message = nil; loading = true
+        revealed.removeAll(); message = nil; loading = true; fieldEntry = nil; fieldIndex = 0
         nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
     }
 
@@ -163,6 +186,7 @@ final class PopupController {
     func handle(_ e: NSEvent) -> Bool {
         let cmd = e.modifierFlags.contains(.command)
         let chars = e.charactersIgnoringModifiers?.lowercased() ?? ""
+        if model.mode == .passwords, model.fieldEntry != nil { return handleField(e, cmd: cmd, chars: chars) }
         switch e.keyCode {
         case 126: model.move(-1); return true            // up
         case 125: model.move(1); return true             // down
@@ -173,6 +197,8 @@ final class PopupController {
             if model.mode == .passwords { activate(.userThenPass) }; return true
         case 51 where model.query.isEmpty && model.chip != nil && model.mode == .passwords:
             model.dropChip(); return true                // backspace on an empty search removes the chip
+        case 124 where model.mode == .passwords && model.count > 0 && !model.visibleEntries[model.selected].fields.isEmpty:
+            model.openFields(model.visibleEntries[model.selected]); return true   // right: the entry's fields
         default: break
         }
         if cmd {
@@ -192,6 +218,54 @@ final class PopupController {
             quick(d - 1); return true
         }
         return false
+    }
+
+    /// Keys while the rows are one entry's fields. Everything is ours: typing must not edit the search behind them.
+    private func handleField(_ e: NSEvent, cmd: Bool, chars: String) -> Bool {
+        let n = model.fieldRows.count
+        switch e.keyCode {
+        case 126: model.fieldIndex = max(model.fieldIndex - 1, 0)
+        case 125: model.fieldIndex = min(model.fieldIndex + 1, max(n - 1, 0))
+        case 53, 123: model.closeFields()                // esc, left: back to the logins
+        case 36, 76: chooseField(copy: false)
+        default:
+            if cmd && chars == "c" { chooseField(copy: true) }
+        }
+        return true
+    }
+
+    /// Type (or copy) the chosen row of the field list, fetched now; a secret one is copied like a password.
+    func chooseField(copy: Bool) {
+        guard let e = model.fieldEntry, model.fieldRows.indices.contains(model.fieldIndex) else { return }
+        let row = model.fieldRows[model.fieldIndex]
+        if !copy, model.chip != nil, !model.chipConfirmed {
+            model.chipConfirmed = true
+            model.message = String(localized: "Matched by the window title, which a web page can choose. Check the site, then press again to type.")
+            return
+        }
+        Task {
+            do {
+                let full = try await client.vaultGet(query: e.id)
+                let (value, secret): (String, Bool)
+                switch row {
+                case .username: (value, secret) = (full.username, false)
+                case .password: (value, secret) = (full.password, true)
+                case .field(let i, _):
+                    guard full.fields.indices.contains(i) else { model.message = String(localized: "This entry changed; open it again"); return }
+                    (value, secret) = (full.fields[i].value, full.fields[i].secret)
+                }
+                if copy {
+                    if secret { Paster.copySecret(value) } else { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(value, forType: .string) }
+                    hide()
+                    return
+                }
+                hide()
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                try await Paster.typeLogin(username: nil, password: value, tabBetween: false, into: front?.processIdentifier)
+            } catch {
+                if panel.isVisible { model.message = error.localizedDescription } else { onNotice?(error.localizedDescription) }
+            }
+        }
     }
 
     private func quick(_ index: Int) {
@@ -214,7 +288,10 @@ final class PopupController {
                 model.message = String(localized: "Matched by the window title, which a web page can choose. Check the site, then press again to type.")
                 return
             }
-            chooseEntry(model.visibleEntries[model.selected], action)
+            let e = model.visibleEntries[model.selected]
+            // A key or other credential without a password: Enter shows what it has instead of typing nothing.
+            if action == .primary, !e.hasPassword, !e.fields.isEmpty { model.openFields(e); return }
+            chooseEntry(e, action)
         }
     }
 
@@ -348,6 +425,11 @@ struct PopupView: View {
                         ForEach(Array(model.visibleClips.enumerated()), id: \.element.id) { i, c in
                             ClipRow(index: i, clip: c, selected: i == model.selected, nowMs: model.nowMs).id(i)
                         }
+                    } else if let fe = model.fieldEntry {
+                        FieldListHeader(entry: fe)
+                        ForEach(Array(model.fieldRows.enumerated()), id: \.offset) { i, r in
+                            FieldChoiceRow(choice: r, selected: i == model.fieldIndex).id(i)
+                        }
                     } else {
                         ForEach(Array(model.visibleEntries.enumerated()), id: \.element.id) { i, e in
                             EntryRow(index: i, entry: e, selected: i == model.selected, revealed: model.revealed[e.id]).id(i)
@@ -356,6 +438,7 @@ struct PopupView: View {
                 }
             }
             .onChange(of: model.selected) { _, i in withAnimation(.none) { proxy.scrollTo(i) } }
+            .onChange(of: model.fieldIndex) { _, i in withAnimation(.none) { proxy.scrollTo(i) } }
         }
     }
 
@@ -375,8 +458,19 @@ struct PopupView: View {
                 Text(m).foregroundStyle(.orange).lineLimit(1)
             } else if model.mode == .clips {
                 Hint("↵", String(localized: "paste")); Hint("⌘P", String(localized: "pin")); Hint("1–9", String(localized: "quick pick")); Hint("esc", String(localized: "close"))
+            } else if model.fieldEntry != nil {
+                Hint("↵", String(localized: "type")); Hint("⌘C", String(localized: "copy")); Hint("←", String(localized: "back"))
             } else {
-                Hint("↵", String(localized: "password")); Hint("⇥", String(localized: "user, then pass")); Hint("⌘U", String(localized: "user")); Hint("⌘O", String(localized: "code")); Hint("⌘R", String(localized: "reveal")); Hint("⌘C", String(localized: "copy"))
+                let e = model.count > 0 ? model.visibleEntries[model.selected] : nil
+                if let e, !e.hasPassword, !e.fields.isEmpty {
+                    // A key or other credential without a password: Enter lists its fields.
+                    Hint("↵", String(localized: "fields")); Hint("esc", String(localized: "close"))
+                } else {
+                    Hint("↵", String(localized: "password")); Hint("⇥", String(localized: "user, then pass"))
+                    // With fields, the username is one of them, so → takes ⌘U's place.
+                    if let e, !e.fields.isEmpty { Hint("→", String(localized: "fields")) } else { Hint("⌘U", String(localized: "user")) }
+                    Hint("⌘O", String(localized: "code")); Hint("⌘R", String(localized: "reveal")); Hint("⌘C", String(localized: "copy"))
+                }
             }
             Spacer(minLength: 0)
         }
@@ -393,8 +487,9 @@ struct Hint: View {
             Text(key).font(.system(size: 10, weight: .semibold, design: .rounded))
                 .padding(.horizontal, 4).padding(.vertical, 1)
                 .background(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.1)))
-            Text(label)
+            Text(label).lineLimit(1)
         }
+        .fixedSize()
     }
 }
 
@@ -432,6 +527,34 @@ struct ClipRow: View {
     }
 }
 
+/// The entry whose fields are listed, above them.
+struct FieldListHeader: View {
+    let entry: EntrySummary
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
+            Text(entry.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).frame(height: 32)
+    }
+}
+
+/// One thing the field list can type: the username, the password or a field, by label. Values are never shown here.
+struct FieldChoiceRow: View {
+    let choice: PopupModel.FieldChoice, selected: Bool
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: choice == .username ? "person" : "key").frame(width: 18).foregroundStyle(.secondary)
+            Text(choice.label).font(.system(size: 13)).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).frame(height: 40)
+        .background(selected ? Color.accentColor.opacity(0.22) : .clear)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct EntryRow: View {
     let index: Int, entry: EntrySummary, selected: Bool, revealed: String?
     var body: some View {
@@ -440,14 +563,20 @@ struct EntryRow: View {
             Image(systemName: "key.fill").frame(width: 18).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title).font(.system(size: 13)).lineLimit(1)
-                Text(entry.username).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                Text(entry.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if !entry.fields.isEmpty {
+                Image(systemName: "list.bullet").font(.system(size: 11)).foregroundStyle(.secondary)
+                    .help("Has more fields: → lists them").accessibilityLabel("Has more fields")
+            }
             if entry.hasOtp {
                 Image(systemName: "clock.badge.checkmark").font(.system(size: 11)).foregroundStyle(.secondary)
                     .help("Has a one-time code: ⌘O types it").accessibilityLabel("Has a one-time code")
             }
-            Text(revealed ?? Display.mask()).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+            if entry.hasPassword {
+                Text(revealed ?? Display.mask()).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+            }
         }
         .padding(.horizontal, 14).frame(height: 48)
         .background(selected ? Color.accentColor.opacity(0.22) : .clear)

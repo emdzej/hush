@@ -70,6 +70,7 @@ async fn cli_talks_to_the_daemon_over_the_local_channel() {
     let list = call(&sock, &IpcReq::VaultList).await.unwrap();
     let row = list.as_array().unwrap().iter().find(|e| e["id"] == s3id.as_str()).unwrap();
     assert_eq!(row["fields"], serde_json::json!(["Access key ID", "Secret access key"]));
+    assert_eq!(row["has_password"], false, "a key with only fields has no password");
     let got = call(&sock, &IpcReq::VaultGet { query: s3id.clone() }).await.unwrap();
     assert_eq!(got["fields"][1], serde_json::json!({"label": "Secret access key", "value": "wJalrEXAMPLE", "secret": true}));
     let old_app = hush_daemon::ipc::EntryDto { notes: "edited elsewhere".into(), fields: None, ..s3.clone() };

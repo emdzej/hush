@@ -67,18 +67,67 @@ public struct EntrySummary: Codable, Equatable, Identifiable {
     public var hasOtp: Bool
     /// A Wi-Fi network rather than a login.
     public var wifi: Bool
+    /// The labels of the entry's extra fields, in order (their values come with the full entry).
+    public var fields: [String]
+    /// The entry has a password (an API key may have only fields).
+    public var hasPassword: Bool
 
-    public init(id: String, title: String, url: String, username: String, hasOtp: Bool = false, wifi: Bool = false) {
+    public init(id: String, title: String, url: String, username: String, hasOtp: Bool = false, wifi: Bool = false, fields: [String] = [],
+                hasPassword: Bool = true) {
         self.id = id; self.title = title; self.url = url; self.username = username; self.hasOtp = hasOtp; self.wifi = wifi
+        self.fields = fields; self.hasPassword = hasPassword
     }
 
-    enum CodingKeys: String, CodingKey { case id, title, url, username, hasOtp, wifi }
+    enum CodingKeys: String, CodingKey { case id, title, url, username, hasOtp, wifi, fields, hasPassword }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title),
                   url: try c.decode(String.self, forKey: .url), username: try c.decode(String.self, forKey: .username),
                   hasOtp: try c.decodeIfPresent(Bool.self, forKey: .hasOtp) ?? false,
-                  wifi: try c.decodeIfPresent(Bool.self, forKey: .wifi) ?? false)
+                  wifi: try c.decodeIfPresent(Bool.self, forKey: .wifi) ?? false,
+                  fields: try c.decodeIfPresent([String].self, forKey: .fields) ?? [],
+                  hasPassword: try c.decodeIfPresent(Bool.self, forKey: .hasPassword) ?? true)
+    }
+
+    /// What the list shows under the title: the username, or for an entry without one the first field's label.
+    public var subtitle: String { username.isEmpty ? (fields.first ?? "") : username }
+}
+
+/// One extra value of an entry under a label the user chose, such as an access key ID or a secret access key.
+/// A secret one is masked and copied like a password. Holds a secret: never log it.
+public struct EntryField: Codable, Equatable, Identifiable {
+    public var label: String
+    public var value: String
+    public var secret: Bool
+    /// Only for editing lists in the UI; not stored.
+    public var id = UUID()
+
+    public init(label: String = "", value: String = "", secret: Bool = false) {
+        self.label = label; self.value = value; self.secret = secret
+    }
+
+    enum CodingKeys: String, CodingKey { case label, value, secret }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(label: try c.decode(String.self, forKey: .label), value: try c.decodeIfPresent(String.self, forKey: .value) ?? "",
+                  secret: try c.decodeIfPresent(Bool.self, forKey: .secret) ?? false)
+    }
+
+    public static func == (a: EntryField, b: EntryField) -> Bool { a.label == b.label && a.value == b.value && a.secret == b.secret }
+
+    var params: [String: Any] { ["label": label, "value": value, "secret": secret] }
+
+    /// Ready-made sets of fields for the add form.
+    public enum Preset: String, CaseIterable, Identifiable {
+        case login, apiKey, other
+        public var id: String { rawValue }
+        public var fields: [EntryField] {
+            switch self {
+            case .login: []
+            case .apiKey: [EntryField(label: String(localized: "Access key ID")), EntryField(label: String(localized: "Secret access key"), secret: true)]
+            case .other: [EntryField(secret: true)]
+            }
+        }
     }
 }
 
@@ -167,11 +216,14 @@ public struct VaultEntry: Codable, Equatable {
     public var otp: String
     /// Set for a Wi-Fi network.
     public var wifi: WifiNetwork?
+    /// Extra labelled values, in order.
+    public var fields: [EntryField]
 
-    enum CodingKeys: String, CodingKey { case id, title, url, username, password, notes, otp, wifi }
-    public init(id: String, title: String, url: String, username: String, password: String, notes: String, otp: String = "", wifi: WifiNetwork? = nil) {
+    enum CodingKeys: String, CodingKey { case id, title, url, username, password, notes, otp, wifi, fields }
+    public init(id: String, title: String, url: String, username: String, password: String, notes: String, otp: String = "", wifi: WifiNetwork? = nil,
+                fields: [EntryField] = []) {
         self.id = id; self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes; self.otp = otp
-        self.wifi = wifi
+        self.wifi = wifi; self.fields = fields
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -179,7 +231,8 @@ public struct VaultEntry: Codable, Equatable {
                   url: try c.decode(String.self, forKey: .url), username: try c.decode(String.self, forKey: .username),
                   password: try c.decode(String.self, forKey: .password), notes: try c.decodeIfPresent(String.self, forKey: .notes) ?? "",
                   otp: try c.decodeIfPresent(String.self, forKey: .otp) ?? "",
-                  wifi: try c.decodeIfPresent(WifiNetwork.self, forKey: .wifi))
+                  wifi: try c.decodeIfPresent(WifiNetwork.self, forKey: .wifi),
+                  fields: try c.decodeIfPresent([EntryField].self, forKey: .fields) ?? [])
     }
 }
 
@@ -261,29 +314,47 @@ public struct EntryInput: Equatable {
     public var otp: String
     /// Set for a Wi-Fi network: `password` is then its password and `title` may stay empty (the name is used).
     public var wifi: WifiNetwork?
+    /// Extra labelled values. Always sent, so saving replaces the entry's fields with exactly these.
+    public var fields: [EntryField]
 
     public init(title: String = "", url: String = "", username: String = "", password: String = "", notes: String = "", otp: String = "",
-                wifi: WifiNetwork? = nil) {
+                wifi: WifiNetwork? = nil, fields: [EntryField] = []) {
         self.title = title; self.url = url; self.username = username; self.password = password; self.notes = notes; self.otp = otp
-        self.wifi = wifi
+        self.wifi = wifi; self.fields = fields
     }
 
     public init(_ e: VaultEntry) {
-        self.init(title: e.title, url: e.url, username: e.username, password: e.password, notes: e.notes, otp: e.otp, wifi: e.wifi)
+        self.init(title: e.title, url: e.url, username: e.username, password: e.password, notes: e.notes, otp: e.otp, wifi: e.wifi, fields: e.fields)
     }
 
     var params: [String: Any] {
-        var p: [String: Any] = ["title": title, "url": url, "username": username, "password": password, "notes": notes, "otp": otp]
+        var p: [String: Any] = ["title": title, "url": url, "username": username, "password": password, "notes": notes, "otp": otp,
+                                "fields": fields.map(\.params)]
         if let w = wifi { p["wifi"] = w.params }
         return p
     }
 
-    /// An entry needs something to be found by and a password to be worth storing. A network needs its name, and a
-    /// password unless it is open (hushd checks the rest: length, WPA rules).
+    /// The fields worth keeping: a row with neither a label nor a value is ignored (hushd drops it too).
+    public var filledFields: [EntryField] {
+        fields.filter { !$0.label.trimmingCharacters(in: .whitespaces).isEmpty || !$0.value.isEmpty }
+    }
+
+    /// A field that has a value but no label, or shares its label with another: hushd refuses both.
+    public var fieldProblem: String? {
+        let f = filledFields
+        if f.contains(where: { $0.label.trimmingCharacters(in: .whitespaces).isEmpty }) { return String(localized: "Every field needs a label.") }
+        let labels = f.map { $0.label.trimmingCharacters(in: .whitespaces).lowercased() }
+        if Set(labels).count != labels.count { return String(localized: "Two fields have the same label.") }
+        return nil
+    }
+
+    /// An entry needs something to be found by and a secret to be worth storing: a password or a field with a value.
+    /// A network needs its name, and a password unless it is open (hushd checks the rest: length, WPA rules).
     public var isSavable: Bool {
         if let w = wifi {
             return !w.ssid.trimmingCharacters(in: .whitespaces).isEmpty && (w.security == .none || !password.isEmpty)
         }
-        return !title.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+        return !title.trimmingCharacters(in: .whitespaces).isEmpty && (!password.isEmpty || filledFields.contains { !$0.value.isEmpty })
+            && fieldProblem == nil
     }
 }

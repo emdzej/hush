@@ -326,6 +326,13 @@ pub struct EntrySummary {
     /// The labels of the entry's extra fields, in order (not their values).
     #[serde(default)]
     pub fields: Vec<String>,
+    /// The entry has a password (an API key may have only fields).
+    #[serde(default = "yes")]
+    pub has_password: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -1139,7 +1146,7 @@ impl Daemon {
             .filter(|(id, _)| !is_internal(id))
             .filter_map(|(id, blob)| {
                 let e = self.open(id, blob)?;
-                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some(), fields: e.fields.iter().map(|f| f.label.clone()).collect() })
+                Some(EntrySummary { id: hex::encode(id), title: e.title.clone(), url: e.url.clone(), username: e.username.clone(), has_otp: !e.otp.is_empty(), wifi: e.wifi.is_some(), fields: e.fields.iter().map(|f| f.label.clone()).collect(), has_password: !e.password.is_empty() })
             })
             .collect();
         out.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));

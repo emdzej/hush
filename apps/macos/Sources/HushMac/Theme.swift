@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import HushKit
 
 /// The app uses the standard macOS look: system backgrounds, materials, controls and text styles, in light and dark.
 /// The brand is only the accent colour (indigo on light, amber on dark) and the app icon.
@@ -55,6 +56,7 @@ struct FormGrid<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .textFieldStyle(.roundedBorder)
             .controlSize(.large)
     }
@@ -87,5 +89,48 @@ struct NotesEditor: View {
             .background(Color(nsColor: .dynamic(light: 0xffffff, dark: 0x464646)), in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
             .accessibilityLabel(Text(label))
+    }
+}
+
+/// The extra fields of an entry inside a `FormGrid`: each row is its label (editable, in the label column), its
+/// value, whether it is secret, and a remove button; "Add field" adds a row.
+struct FieldRows: View {
+    @Binding var fields: [EntryField]
+    @State private var revealed: Set<UUID> = []
+
+    var body: some View {
+        ForEach($fields) { $f in
+            GridRow(alignment: .firstTextBaseline) {
+                // Borderless, so it reads like the other labels; click it to rename the field.
+                TextField(text: $f.label, prompt: Text("Label")) { Text("Field label") }
+                    .textFieldStyle(.plain).multilineTextAlignment(.trailing).frame(minWidth: 90, idealWidth: 140, maxWidth: 160)
+                    .gridColumnAlignment(.trailing).help("The field's label; click to change it").testID("form-field-label")
+                HStack(spacing: 8) {
+                    if f.secret && !revealed.contains(f.id) {
+                        SecureField(text: $f.value, prompt: Text("")) { Text(f.label.isEmpty ? "Value" : f.label) }.testID("form-field-value")
+                    } else {
+                        TextField(text: $f.value, prompt: Text("")) { Text(f.label.isEmpty ? "Value" : f.label) }.testID("form-field-value")
+                    }
+                    // Always laid out, so every value box ends at the same place; only usable on a secret field.
+                    Button { revealed.formSymmetricDifference([f.id]) } label: {
+                        Image(systemName: revealed.contains(f.id) ? "eye.slash" : "eye").frame(width: 18)
+                    }
+                    .buttonStyle(.borderless).opacity(f.secret ? 1 : 0).disabled(!f.secret).accessibilityHidden(!f.secret)
+                    .accessibilityLabel(revealed.contains(f.id) ? String(localized: "Hide value") : String(localized: "Show value"))
+                    Toggle(isOn: $f.secret) { Image(systemName: f.secret ? "lock.fill" : "lock.open").frame(width: 18) }
+                        .toggleStyle(.button).buttonStyle(.borderless)
+                        .help(f.secret ? "Secret: masked and copied like a password. Click to show it openly." : "Not secret: shown openly. Click to mask it like a password.")
+                        .accessibilityLabel("Secret").testID("form-field-secret")
+                    Button { fields.removeAll { $0.id == f.id } } label: { Image(systemName: "minus.circle").frame(width: 18) }
+                        .buttonStyle(.borderless).accessibilityLabel("Remove field").testID("form-field-remove")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        GridRow {
+            Text(verbatim: "")
+            Button { fields.append(EntryField(secret: true)) } label: { Label("Add field", systemImage: "plus") }
+                .testID("form-field-add")
+        }
     }
 }

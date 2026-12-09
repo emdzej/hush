@@ -68,6 +68,13 @@ pub struct EntrySummary {
     /// The labels of the entry's extra fields, in order (their values only come with the full entry).
     #[serde(default)]
     pub fields: Vec<String>,
+    /// The entry has a password (an API key may have only fields). True from a hushd that does not say.
+    #[serde(default = "crate::models::yes")]
+    pub has_password: bool,
+}
+
+pub(crate) fn yes() -> bool {
+    true
 }
 
 /// A full login. Holds a secret: `Debug` never prints it.

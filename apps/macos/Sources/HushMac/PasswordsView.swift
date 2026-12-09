@@ -34,11 +34,11 @@ struct PasswordsView: View {
                             if e.wifi { Image(systemName: "wifi").foregroundStyle(.secondary).frame(width: 18) }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(e.title).lineLimit(1)
-                                Text(e.wifi ? String(localized: "Wi-Fi network") : e.username).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(e.wifi ? String(localized: "Wi-Fi network") : e.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                         }
                         .padding(.vertical, 2)
-                        .accessibilityLabel(e.wifi ? String(localized: "\(e.title), Wi-Fi network") : "\(e.title), \(e.username)")
+                        .accessibilityLabel(e.wifi ? String(localized: "\(e.title), Wi-Fi network") : "\(e.title), \(e.subtitle)")
                         .testID("login-\(e.title)")
                     }
                     .listStyle(.inset)
@@ -146,28 +146,37 @@ struct LoginDetail: View {
                                 }
                             }
                         }
-                        LabeledContent("Username") {
-                            HStack {
-                                Text(e.username.isEmpty ? "—" : e.username).textSelection(.enabled)
-                                Button { copyPlain(e.username) } label: { Image(systemName: "doc.on.doc") }
-                                    .buttonStyle(.borderless).accessibilityLabel("Copy username").testID("login-copy-user")
+                        if !(e.username.isEmpty && e.password.isEmpty && !e.fields.isEmpty) {
+                            LabeledContent("Username") {
+                                HStack {
+                                    Text(e.username.isEmpty ? "—" : e.username).textSelection(.enabled)
+                                    Button { copyPlain(e.username) } label: { Image(systemName: "doc.on.doc") }
+                                        .buttonStyle(.borderless).accessibilityLabel("Copy username").testID("login-copy-user")
+                                }
+                            }
+                            LabeledContent("Password") {
+                                HStack {
+                                    if reveal {
+                                        Text(e.password).font(.system(.body, design: .monospaced)).textSelection(.enabled).testID("login-password-revealed")
+                                    } else {
+                                        // Masked: the accessibility value must not carry the password.
+                                        Text(Display.mask(max(8, min(e.password.count, 24))))
+                                            .accessibilityLabel("Password, hidden").testID("login-password-masked")
+                                    }
+                                    Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
+                                        .buttonStyle(.borderless).accessibilityLabel(reveal ? String(localized: "Hide password") : String(localized: "Show password")).testID("login-reveal")
+                                    Button { Paster.copySecret(e.password); model.show(String(localized: "Password copied; it clears in 30 seconds")) } label: { Image(systemName: "doc.on.doc") }
+                                        .buttonStyle(.borderless).accessibilityLabel("Copy password").testID("login-copy-password")
+                                }
+                                .secretOnScreen(reveal, model)
                             }
                         }
-                        LabeledContent("Password") {
-                            HStack {
-                                if reveal {
-                                    Text(e.password).font(.system(.body, design: .monospaced)).textSelection(.enabled).testID("login-password-revealed")
-                                } else {
-                                    // Masked: the accessibility value must not carry the password.
-                                    Text(Display.mask(max(8, min(e.password.count, 24))))
-                                        .accessibilityLabel("Password, hidden").testID("login-password-masked")
-                                }
-                                Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
-                                    .buttonStyle(.borderless).accessibilityLabel(reveal ? String(localized: "Hide password") : String(localized: "Show password")).testID("login-reveal")
-                                Button { Paster.copySecret(e.password); model.show(String(localized: "Password copied; it clears in 30 seconds")) } label: { Image(systemName: "doc.on.doc") }
-                                    .buttonStyle(.borderless).accessibilityLabel("Copy password").testID("login-copy-password")
+                    }
+                    if !e.fields.isEmpty {
+                        Section {
+                            ForEach(Array(e.fields.enumerated()), id: \.offset) { i, f in
+                                FieldDetailRow(field: f, index: i, model: model)
                             }
-                            .secretOnScreen(reveal, model)
                         }
                     }
                     if !e.otp.isEmpty {
@@ -213,46 +222,111 @@ struct LoginDetail: View {
     }
 }
 
+/// One extra field in the detail pane: its value with a copy button; a secret one is masked until revealed and is
+/// copied like a password (cleared from the clipboard after 30 seconds).
+struct FieldDetailRow: View {
+    let field: EntryField
+    let index: Int
+    @ObservedObject var model: AppModel
+    @State private var reveal = false
+
+    var body: some View {
+        LabeledContent(field.label) {
+            HStack {
+                if field.secret && !reveal {
+                    Text(Display.mask(max(8, min(field.value.count, 24))))
+                        .accessibilityLabel(String(localized: "\(field.label), hidden")).testID("login-field-masked-\(index)")
+                } else {
+                    Text(field.value.isEmpty ? "—" : field.value).font(field.secret ? .system(.body, design: .monospaced) : .body)
+                        .textSelection(.enabled).testID("login-field-value-\(index)")
+                }
+                if field.secret {
+                    Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
+                        .buttonStyle(.borderless).accessibilityLabel(reveal ? String(localized: "Hide value") : String(localized: "Show value"))
+                        .testID("login-field-reveal-\(index)")
+                }
+                Button { copy() } label: { Image(systemName: "doc.on.doc") }
+                    .buttonStyle(.borderless).accessibilityLabel(String(localized: "Copy \(field.label)")).testID("login-field-copy-\(index)")
+            }
+            .secretOnScreen(field.secret && reveal, model)
+        }
+    }
+
+    private func copy() {
+        if field.secret {
+            Paster.copySecret(field.value)
+            model.show(String(localized: "\(field.label) copied; it clears in 30 seconds"))
+        } else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(field.value, forType: .string)
+            model.show(String(localized: "Copied"))
+        }
+    }
+}
+
 // MARK: add / edit
 
 struct LoginFormView: View {
     @ObservedObject var model: AppModel
     let mode: LoginForm.Mode
+    /// The kind an added entry starts as.
+    var start = EntryField.Preset.login
     var done: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var input = EntryInput()
+    @State private var preset = EntryField.Preset.login
     @State private var showPassword = false
     @State private var loaded = false
     @State private var saving = false
 
+    /// Username, password and one-time code: shown for a login, hidden for a key or other credential that has none.
+    private var showsLogin: Bool { preset == .login }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text(mode.isAdd ? String(localized: "Add a login") : String(localized: "Edit login")).font(.title2.weight(.semibold))
+            if mode.isAdd {
+                Picker(selection: $preset) {
+                    Text("Login").tag(EntryField.Preset.login)
+                    Text("API key").tag(EntryField.Preset.apiKey)
+                    Text("Other").tag(EntryField.Preset.other)
+                } label: { Text("Kind") }
+                .pickerStyle(.segmented).labelsHidden().fixedSize().testID("form-kind")
+                .onChange(of: preset) { _, p in
+                    // Swap the suggested fields only while the user has not typed into them.
+                    if input.fields.allSatisfy({ $0.value.isEmpty }) { input.fields = p.fields }
+                    if p != .login { input.username = ""; input.password = ""; input.otp = "" }
+                }
+            }
             FormGrid {
                 FormRow(label: "Title") { TextField(text: $input.title, prompt: Text("")) { Text("Title") }.testID("form-title") }
                 FormRow(label: "Website") { TextField(text: $input.url, prompt: Text("")) { Text("Website") }.testID("form-url") }
-                FormRow(label: "Username") { TextField(text: $input.username, prompt: Text("")) { Text("Username") }.testID("form-username") }
-                FormRow(label: "Password") {
-                    if showPassword { TextField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("form-password") }
-                    else { SecureField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("form-password") }
-                    Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye").frame(width: 18) }
-                        .buttonStyle(.borderless).accessibilityLabel(showPassword ? String(localized: "Hide password") : String(localized: "Show password"))
-                    Button("Generate") { input.password = PasswordGenerator.generate(); showPassword = true }
-                        .testID("form-generate")
-                }
-                FormRow(label: "One-time code") {
-                    SecureField(text: $input.otp, prompt: Text("otpauth:// link or setup key")) { Text("One-time code") }
-                        .testID("form-otp")
-                    if !input.otp.isEmpty {
-                        Button { input.otp = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 18) }
-                            .buttonStyle(.borderless).accessibilityLabel("Remove one-time code").testID("form-otp-clear")
+                if showsLogin {
+                    FormRow(label: "Username") { TextField(text: $input.username, prompt: Text("")) { Text("Username") }.testID("form-username") }
+                    FormRow(label: "Password") {
+                        if showPassword { TextField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("form-password") }
+                        else { SecureField(text: $input.password, prompt: Text("")) { Text("Password") }.testID("form-password") }
+                        Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye").frame(width: 18) }
+                            .buttonStyle(.borderless).accessibilityLabel(showPassword ? String(localized: "Hide password") : String(localized: "Show password"))
+                        Button("Generate") { input.password = PasswordGenerator.generate(); showPassword = true }
+                            .testID("form-generate")
                     }
-                    Button("Read QR code") { readQR() }.testID("form-otp-qr")
-                        .help("Reads a QR code from an image on the clipboard, such as a screenshot of the site's setup page")
+                    FormRow(label: "One-time code") {
+                        SecureField(text: $input.otp, prompt: Text("otpauth:// link or setup key")) { Text("One-time code") }
+                            .testID("form-otp")
+                        if !input.otp.isEmpty {
+                            Button { input.otp = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 18) }
+                                .buttonStyle(.borderless).accessibilityLabel("Remove one-time code").testID("form-otp-clear")
+                        }
+                        Button("Read QR code") { readQR() }.testID("form-otp-qr")
+                            .help("Reads a QR code from an image on the clipboard, such as a screenshot of the site's setup page")
+                    }
                 }
-                FormRow(label: "Notes", top: true) {
-                    NotesEditor(text: $input.notes).testID("form-notes")
-                }
+                FieldRows(fields: $input.fields)
+                FormRow(label: "Notes", top: true) { NotesEditor(text: $input.notes).testID("form-notes") }
+            }
+            if let problem = input.fieldProblem {
+                Text(problem).font(.callout).foregroundStyle(.red).testID("form-field-problem")
             }
             HStack {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).testID("form-cancel")
@@ -262,11 +336,16 @@ struct LoginFormView: View {
                     .disabled(!input.isSavable || saving).testID("form-save")
             }
         }
-        .padding(24).frame(width: 520)
+        .padding(24).frame(width: 560)
         .task {
             guard !loaded else { return }
             loaded = true
-            if case .edit(let id) = mode, let e = try? await model.client.vaultGet(query: id) { input = EntryInput(e) }
+            if mode.isAdd { preset = start; input.fields = start.fields }
+            if case .edit(let id) = mode, let e = try? await model.client.vaultGet(query: id) {
+                input = EntryInput(e)
+                // A key or other credential: no login rows unless it has a username, password or code.
+                preset = e.username.isEmpty && e.password.isEmpty && e.otp.isEmpty && !e.fields.isEmpty ? .other : .login
+            }
         }
     }
 
