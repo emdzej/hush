@@ -12,7 +12,7 @@ Native apps for macOS, Windows, Linux, iOS/iPadOS and Android, on one Rust engin
 - **Identity and devices:** an identity with a 24-word recovery phrase; new devices join after you compare a 6-digit code on both screens; removal rotates the vault key; recovery from the phrase plus an encrypted backup.
 - **Finding each other:** mDNS on the LAN, a typed address (e.g. over a tailnet), or **Bluetooth LE** between a phone and a computer with no shared network. Every connection is mutually authenticated QUIC pinned to device keys, also over Bluetooth.
 - **Clips:** copies are announced at once; content (text, images, files up to 100 MB) moves only when you paste, checked against its hash. 24 h retention, pinning, 60 s secrets, pause.
-- **Passwords:** an encrypted, synced vault with one-time codes (TOTP) and **Wi-Fi networks** (QR codes to join, join from the app, import the networks a computer knows). Import from Apple Passwords (CSV, or *Export Data to Another App* on iOS 26+ / macOS); passphrase-encrypted export.
+- **Passwords:** an encrypted, synced vault with one-time codes (TOTP), **keys and other credentials** with labelled fields (an S3 access key ID and secret access key, say), and **Wi-Fi networks** (QR codes to join, join from the app, import the networks a computer knows). Import from Apple Passwords (CSV, or *Export Data to Another App* on iOS 26+ / macOS); passphrase-encrypted export.
 - **Filling and saving:** desktop pickers at the caret that *type* passwords (never via the clipboard); AutoFill on iOS and Android; saving typed logins on iOS 26.2+ and Android.
 - **Keys** live in the macOS/iOS Keychain, the Linux Secret Service (tested with KDE's wallet only), the Android Keystore or, on Windows, DPAPI; where no Secret Service runs, an owner-only file store.
 - **Lock:** after 5 minutes idle the engine asks for you (Touch ID, Windows Hello, or your password through polkit on Linux) before a password is shown, typed, copied or exported and before a device is approved or removed; the phones ask for Face ID or the screen lock at the same points.
@@ -57,7 +57,7 @@ hush vault get github -p
 | `hush-keystore` | OS key store trait: macOS Keychain, Linux Secret Service, memory, owner-only file fallback |
 | `hush-store` | SQLCipher database: op log, clip history, certificates |
 | `hush-net` | QUIC transport authenticated by device keys, over UDP or over Bluetooth LE links |
-| `hush-vault` | Entry encryption, one-time codes, Wi-Fi networks and their QR codes, Apple Passwords CSV import, encrypted export |
+| `hush-vault` | Entry encryption, labelled fields, one-time codes, Wi-Fi networks and their QR codes, Apple Passwords CSV import, encrypted export |
 | `hush-daemon` | The engine (`hushd`): join, discovery, sync, the desktop Bluetooth LE central, local control socket |
 | `hush-client` | The control-socket protocol and client the desktop apps and the CLI use |
 | `hush-ffi` | The engine embedded in the iOS and Android apps (UniFFI) |

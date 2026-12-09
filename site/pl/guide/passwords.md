@@ -1,6 +1,6 @@
 # Hasła
 
-Długoterminowy sejf, zaszyfrowany i replikowany na każde urządzenie Twojej tożsamości. Mieści **dane logowania** (nazwa, adres, użytkownik, hasło, notatki i opcjonalnie konfiguracja kodów jednorazowych) oraz **sieci Wi-Fi**.
+Długoterminowy sejf, zaszyfrowany i replikowany na każde urządzenie Twojej tożsamości. Mieści **dane logowania** (nazwa, adres, użytkownik, hasło, notatki i opcjonalnie konfiguracja kodów jednorazowych), **klucze i inne poświadczenia** złożone z pól nazwanych samodzielnie oraz **sieci Wi-Fi**.
 
 - Na komputerze skrót otwiera **wybór danych logowania**, filtrowany po aplikacji lub witrynie, w której jesteś. Hasła są wpisywane w pole, więc nigdy nie przechodzą przez schowek.
 - Na iPhonie i Androidzie Hush wypełnia dane logowania przez systemowe autouzupełnianie.
@@ -20,6 +20,17 @@ Gdy logujesz się albo zakładasz konto z hasłem, którego Hush nie zna, Hush p
 | **iPhone / iPad** (iOS 26.2+) | Hush jest dostawcą autouzupełniania (Ustawienia → Ogólne → Autouzupełnianie i hasła). System pyta, czy zapisać w Hush, a Hush może też zaproponować silne hasło w formularzu rejestracji. |
 | **Android** | Hush jest usługą autouzupełniania (w ustawieniach Androida, w sekcji haseł i autouzupełniania). Po wysłaniu formularza logowania Android pyta, czy zapisać nazwę użytkownika i hasło w Hush. |
 | **macOS, Windows, Linux** | Jeszcze nie. Systemy komputerowe nie pozwalają menedżerowi haseł zobaczyć, co wpisujesz w przeglądarce; do tego potrzebne jest rozszerzenie przeglądarki, którego jeszcze nie ma. Dodaj dane logowania w Hush. |
+
+## Klucze i inne poświadczenia
+
+Nie wszystko jest nazwą użytkownika i hasłem. Klucz dostępu S3 to identyfikator klucza dostępu i tajny klucz dostępu; serwer może mieć hasło roota i kod odzyskiwania. Każdy wpis może mieć dodatkowe **pola**, każde z własną etykietą, wartością i oznaczeniem, czy jest **tajne**.
+
+- **Dodaj** pozwala wybrać rodzaj: **Login**, **Klucz API** (z gotowymi polami *Identyfikator klucza dostępu* i *Tajny klucz dostępu*) albo **Inne** (same pola). Klucz ani inne poświadczenie nie potrzebuje nazwy użytkownika ani hasła.
+- Tajne pole jest maskowane, a pokazuje się je i kopiuje tak jak hasło: kopia znika ze schowka po 30 sekundach, a na telefonie najpierw trzeba potwierdzić Face ID albo blokadą ekranu. Pozostałe pola są widoczne bez maskowania.
+- W wyborze na komputerze **→** na wpisie z polami pokazuje, co można wpisać (nazwę użytkownika, hasło i każde pole, według etykiety); **Enter** wpisuje wybrane, a **Ctrl+C** (**⌘C** na Macu) je kopiuje. Wpis bez hasła otwiera tę listę po naciśnięciu Enter. Wartości są pobierane dopiero przy wyborze.
+- Z wiersza poleceń: `hush vault add "AWS (Alex)" --field "Access key ID=AKIA…" --secret-field "Secret access key"` (o tajne wartości Hush pyta, nigdy nie bierze ich z wiersza poleceń), `hush vault get "AWS (Alex)" --field "Secret access key"` oraz `hush vault field ZAPYTANIE ETYKIETA [--secret] [--rm]`, aby ustawić albo usunąć pole.
+
+Pola synchronizują się z wpisem i są szyfrowane jak hasło. Aplikacja sprzed wprowadzenia pól zachowuje je przy edycji wpisu.
 
 ## Kody jednorazowe
 

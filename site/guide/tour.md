@@ -111,6 +111,7 @@ Then use them without copying:
 - The list narrows to the site or app you are in; clear that filter to see everything. When the match comes only from the window's title, which any page can set, the first Enter just says so and the second types.
 - Hush types only into the window the picker opened over. If another window comes to the front while it types, it stops.
 - The digit keys pick clips; a password is never typed by a single key.
+- **→** lists an entry's other fields, such as the two halves of an API key; **Enter** types the one you pick. See [Keys and other credentials](/guide/passwords#keys-and-other-credentials).
 - To reveal or copy, use the reveal and copy keys. A copied password clears from the clipboard after 30 seconds.
 - On iPhone, turn on Hush in Settings > General > AutoFill & Passwords: sign-in fields offer your Hush logins after Face ID.
 

@@ -1,6 +1,6 @@
 # Passwords
 
-A long-term vault, encrypted and replicated to every device in your identity. It holds **logins** (title, URL, username, password, notes and an optional one-time-code setup) and **Wi-Fi networks**.
+A long-term vault, encrypted and replicated to every device in your identity. It holds **logins** (title, URL, username, password, notes and an optional one-time-code setup), **keys and other credentials** made of fields you label yourself, and **Wi-Fi networks**.
 
 - On a desktop, a shortcut opens the **credentials picker**, filtered by the app or site you are in. Passwords are typed into the field, so they never pass through the clipboard.
 - On iPhone and Android, Hush fills logins through the system's AutoFill.
@@ -20,6 +20,17 @@ When you sign in or sign up somewhere with a password Hush doesn't know, Hush of
 | **iPhone / iPad** (iOS 26.2+) | Hush is your AutoFill provider (Settings → General → AutoFill & Passwords). The system asks whether to save to Hush, and Hush can also suggest a strong password on a sign-up form. |
 | **Android** | Hush is your Autofill service (in Android's settings, under passwords and Autofill). After a login form is sent, Android shows "Save username and password to Hush?". |
 | **macOS, Windows, Linux** | Not yet. Desktop systems don't let a password manager see what you type into a browser; that needs a browser extension, which is not built yet. Add the login in Hush instead. |
+
+## Keys and other credentials
+
+Not everything is a username and a password. An S3 access key is an access key ID and a secret access key; a server might have a root password and a recovery code. Any entry can hold extra **fields**, each with a label you choose, its value, and whether it is **secret**.
+
+- **Add** offers a kind: **Login**, **API key** (with *Access key ID* and *Secret access key* ready to fill) or **Other** (fields only). A key or other credential needs no username or password.
+- A secret field is masked, and is revealed or copied like a password: copies clear after 30 seconds, and on a phone it asks for Face ID or the screen lock first. Other fields are shown as they are.
+- In the desktop picker, **→** on an entry with fields lists what it can type (username, password and each field, by label); **Enter** types the one you choose and **Ctrl+C** (**⌘C** on a Mac) copies it. An entry without a password opens that list on Enter. Values are fetched only when you choose one.
+- From the command line: `hush vault add "AWS (Alex)" --field "Access key ID=AKIA…" --secret-field "Secret access key"` (secret values are asked for, never taken from the command line), `hush vault get "AWS (Alex)" --field "Secret access key"`, and `hush vault field QUERY LABEL [--secret] [--rm]` to set or remove one.
+
+Fields sync with the entry, encrypted like the password. An app from before fields existed keeps them when you edit the entry there.
 
 ## One-time codes
 

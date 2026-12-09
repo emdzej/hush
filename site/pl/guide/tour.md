@@ -111,6 +111,7 @@ Potem używaj ich bez kopiowania:
 - Lista zawęża się do witryny lub aplikacji, w której jesteś; wyczyść ten filtr, by zobaczyć wszystko. Gdy dopasowanie pochodzi tylko z tytułu okna, który może ustawić każda strona, pierwszy Enter tylko o tym mówi, a drugi wpisuje.
 - Hush wpisuje tylko do okna, nad którym otworzył się wybór. Jeśli w trakcie wpisywania na wierzch wyjdzie inne okno, przerywa.
 - Klawisze cyfr wybierają schowki; hasło nigdy nie jest wpisywane jednym klawiszem.
+- **→** pokazuje pozostałe pola wpisu, na przykład obie części klucza API; **Enter** wpisuje wybrane. Zobacz [Klucze i inne poświadczenia](/pl/guide/passwords#klucze-i-inne-poswiadczenia).
 - Aby pokazać lub skopiować, użyj klawiszy pokazania i kopiowania. Skopiowane hasło znika ze schowka po 30 sekundach.
 - Na iPhonie włącz Hush w Ustawienia > Ogólne > Autouzupełnianie i hasła: pola logowania zaproponują dane z Hush po Face ID.
 
