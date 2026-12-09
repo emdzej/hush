@@ -59,7 +59,7 @@ fun PasswordsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
                 items(shown, key = { it.id }) { e ->
                     ListItem(
                         headlineContent = { Text(e.title.ifEmpty { Fmt.host(e.url) }) },
-                        supportingContent = { Text(if (e.wifi) stringResource(R.string.wifi_title) else e.username, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        supportingContent = { Text(if (e.wifi) stringResource(R.string.wifi_title) else e.username.ifEmpty { e.fields.firstOrNull() ?: "" }, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         trailingContent = when {
                             e.wifi -> ({ Icon(Icons.Default.Wifi, stringResource(R.string.wifi_title), Modifier.testTag("isWifi")) })
                             e.hasOtp -> ({ Icon(Icons.Default.Schedule, stringResource(R.string.otp_has), Modifier.testTag("hasOtp")) })
@@ -84,6 +84,8 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
     var pw by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
+    val fields = remember { mutableStateListOf<EditField>() }
+    var kind by remember { mutableStateOf(Kind.LOGIN) }
     var otpCode by remember { mutableStateOf<uniffi.hush_ffi.OtpCode?>(null) }
     val scope = rememberCoroutineScope()
     var reveal by remember { mutableStateOf(false) }
@@ -93,7 +95,12 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
     // Keep this screen out of screenshots and the recents thumbnail while it holds a password.
     DisposableEffect(Unit) { activity.setSecure(true); onDispose { activity.setSecure(false) } }
     LaunchedEffect(id) {
-        if (id != null) model.detail(id)?.let { d = it; title = it.title; url = it.url; user = it.username; pw = it.password; notes = it.notes; otp = it.otp }
+        if (id != null) model.detail(id)?.let {
+            d = it; title = it.title; url = it.url; user = it.username; pw = it.password; notes = it.notes; otp = it.otp
+            fields.clear(); fields.addAll(it.fields.map { f -> EditField(f.label, f.value, f.secret) })
+            // A key or other credential with only fields: no username, password or code rows.
+            kind = if (it.username.isEmpty() && it.password.isEmpty() && it.otp.isEmpty() && it.fields.isNotEmpty()) Kind.OTHER else Kind.LOGIN
+        }
     }
     // The live code of a saved login: refetched every second (it also rolls over by itself).
     LaunchedEffect(id, d?.otp) {
@@ -105,13 +112,39 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
             title = { Text(if (id == null) stringResource(R.string.pw_new) else title.ifEmpty { stringResource(R.string.pw_one) }) },
             navigationIcon = { IconButton(onClick = close) { Icon(Icons.Default.ArrowBack, stringResource(R.string.back)) } },
             actions = {
-                TextButton(onClick = { scope.launch { if (model.save(id, title, url, user, pw, notes, otp)) close() } }, enabled = pw.isNotEmpty() && (title.isNotEmpty() || url.isNotEmpty()), modifier = Modifier.testTag("savePassword")) { Text(stringResource(R.string.save)) }
+                val filled = fields.filter { !it.blank }
+                TextButton(
+                    onClick = { scope.launch { if (model.save(id, title, url, user, pw, notes, otp, filled.map { it.info })) close() } },
+                    enabled = (pw.isNotEmpty() || filled.any { it.value.isNotEmpty() }) && (title.isNotEmpty() || url.isNotEmpty()) && fieldProblem(filled) == null,
+                    modifier = Modifier.testTag("savePassword"),
+                ) { Text(stringResource(R.string.save)) }
             },
         )
     }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (id == null) {
+                val keyId = stringResource(R.string.field_access_key); val secretKey = stringResource(R.string.field_secret_key)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("entryKind")) {
+                    Kind.entries.forEachIndexed { i, k ->
+                        SegmentedButton(selected = kind == k, shape = SegmentedButtonDefaults.itemShape(i, Kind.entries.size), onClick = {
+                            kind = k
+                            // Swap the suggested fields only while nothing has been typed into them.
+                            if (fields.all { it.value.isEmpty() }) {
+                                fields.clear()
+                                when (k) {
+                                    Kind.APIKEY -> fields.addAll(listOf(EditField(keyId, "", false), EditField(secretKey, "", true)))
+                                    Kind.OTHER -> fields.add(EditField())
+                                    Kind.LOGIN -> {}
+                                }
+                            }
+                            if (k != Kind.LOGIN) { user = ""; pw = ""; otp = "" }
+                        }) { Text(stringResource(k.label)) }
+                    }
+                }
+            }
             OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.pw_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldTitle"))
             OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.pw_site)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldUrl"))
+            if (kind == Kind.LOGIN) {
             OutlinedTextField(user, { user = it }, label = { Text(stringResource(R.string.pw_user)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("fieldUser"))
             OutlinedTextField(
                 pw, { pw = it }, label = { Text(stringResource(R.string.pw_one)) }, singleLine = true,
@@ -145,6 +178,15 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
                 trailingIcon = if (otp.isNotEmpty()) ({ IconButton(onClick = { otp = ""; otpCode = null }, Modifier.testTag("removeOtp")) { Icon(Icons.Default.Close, stringResource(R.string.otp_remove)) } }) else null,
             )
             Text(stringResource(R.string.otp_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            fields.forEachIndexed { i, f -> FieldEditor(f, i, isNew = id == null, activity = activity, model = model,
+                change = { fields[i] = it }, remove = { fields.removeAt(i) }) }
+            TextButton(onClick = { fields.add(EditField()) }, Modifier.testTag("addField")) {
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.field_add))
+            }
+            val problem = fieldProblem(fields.filter { !it.blank })
+            if (problem != null) Text(stringResource(problem), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("fieldProblem"))
+            else if (fields.isNotEmpty()) Text(stringResource(R.string.field_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.pw_notes)) }, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.pw_note_sensitive),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -159,4 +201,56 @@ private fun DetailScreen(model: AppModel, id: String?, activity: MainActivity, c
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.pw_delete_title)) }, text = { Text(stringResource(R.string.pw_delete_body)) },
     )
+}
+
+/** What a new entry starts as: a login, an API key (two fields ready to fill), or anything else. */
+enum class Kind(val label: Int) { LOGIN(R.string.kind_login), APIKEY(R.string.kind_apikey), OTHER(R.string.kind_other) }
+
+/** A field being edited. Holds a secret: never log it. */
+data class EditField(val label: String = "", val value: String = "", val secret: Boolean = true) {
+    val blank get() = label.isBlank() && value.isEmpty()
+    val info get() = uniffi.hush_ffi.FieldInfo(label, value, secret)
+    override fun toString() = "EditField($label)"
+}
+
+/** A field with a value but no label, or two with the same label: the engine refuses both. */
+fun fieldProblem(filled: List<EditField>): Int? {
+    if (filled.any { it.label.isBlank() }) return R.string.field_need_label
+    val labels = filled.map { it.label.trim().lowercase() }
+    return if (labels.toSet().size != labels.size) R.string.field_dup else null
+}
+
+/** One extra field: its label, its value (masked when secret until revealed with the screen lock), and buttons to
+ *  lock it, reveal, copy (a secret one after the screen lock, like a password) and remove it. */
+@Composable
+private fun FieldEditor(f: EditField, i: Int, isNew: Boolean, activity: MainActivity, model: AppModel, change: (EditField) -> Unit, remove: () -> Unit) {
+    var reveal by remember { mutableStateOf(false) }
+    OutlinedCard(Modifier.fillMaxWidth().testTag("field$i")) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedTextField(f.label, { change(f.copy(label = it)) }, label = { Text(stringResource(R.string.field_label)) }, singleLine = true,
+                    modifier = Modifier.weight(1f).testTag("fieldLabel$i"))
+                IconToggleButton(checked = f.secret, onCheckedChange = { change(f.copy(secret = it)) }, Modifier.testTag("fieldSecret$i")) {
+                    Icon(if (f.secret) Icons.Default.Lock else Icons.Default.LockOpen, stringResource(R.string.field_secret))
+                }
+                IconButton(onClick = remove, Modifier.testTag("fieldRemove$i")) { Icon(Icons.Default.Close, stringResource(R.string.field_remove)) }
+            }
+            OutlinedTextField(
+                f.value, { change(f.copy(value = it)) }, label = { Text(stringResource(R.string.field_value)) }, singleLine = true,
+                visualTransformation = if (f.secret && !reveal && !isNew) PasswordVisualTransformation() else VisualTransformation.None,
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = if (f.secret) FontFamily.Monospace else FontFamily.Default),
+                modifier = Modifier.fillMaxWidth().testTag("fieldValue$i"),
+                trailingIcon = {
+                    Row {
+                        if (f.secret && !isNew) IconButton(onClick = { if (reveal) reveal = false else activity.authenticate { reveal = true } }) {
+                            Icon(if (reveal) Icons.Default.VisibilityOff else Icons.Default.Visibility, stringResource(if (reveal) R.string.field_hide else R.string.field_show))
+                        }
+                        IconButton(onClick = { if (f.secret) activity.authenticate { model.copySecret(f.value) } else model.copySecret(f.value) }, Modifier.testTag("fieldCopy$i")) {
+                            Icon(Icons.Default.ContentCopy, stringResource(R.string.field_copy, f.label))
+                        }
+                    }
+                },
+            )
+        }
+    }
 }

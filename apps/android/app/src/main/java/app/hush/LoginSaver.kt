@@ -36,10 +36,10 @@ object LoginSaver {
             if (!h.status().initialized) throw IllegalStateException(app.getString(R.string.af_not_set_up))
             val logins = h.vaultList().filter { !it.wifi }.map { Ref(it.id, it.url, it.username) }
             return when (val d = decide(logins, service, username, password) { id -> runCatching { h.vaultGet(id).password }.getOrNull() }) {
-                Decision.New -> { h.vaultPut(null, title, url(service), username, password, "", ""); Outcome.NEW }
+                Decision.New -> { h.vaultPut(null, title, url(service), username, password, "", "", emptyList()); Outcome.NEW }
                 is Decision.Update -> {
                     val e = h.vaultGet(d.id)
-                    h.vaultPut(d.id, e.title, e.url, e.username, password, e.notes, e.otp)
+                    h.vaultPut(d.id, e.title, e.url, e.username, password, e.notes, e.otp, e.fields)
                     Outcome.UPDATED
                 }
                 Decision.Unchanged -> Outcome.UNCHANGED

@@ -210,9 +210,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         try { engine { it.vaultGet(id) } } catch (e: Exception) { failure.value = describe(e); null }
 
     /** Saves a login; false (with the reason shown) if the engine refused it, e.g. an unreadable one-time-code setup. */
-    suspend fun save(id: String?, title: String, url: String, username: String, password: String, notes: String, otp: String): Boolean {
+    suspend fun save(id: String?, title: String, url: String, username: String, password: String, notes: String, otp: String,
+                     fields: List<uniffi.hush_ffi.FieldInfo>): Boolean {
         var ok = false
-        attempt { engine { it.vaultPut(id, title, url, username, password, notes, otp.trim()) }; ok = true }
+        attempt { engine { it.vaultPut(id, title, url, username, password, notes, otp.trim(), fields) }; ok = true }
         refresh()
         return ok
     }
