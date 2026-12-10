@@ -126,7 +126,7 @@ fun SettingsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
             }
             Card {
                 Text(stringResource(R.string.set_about), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                Text("Hush 0.1.0")
+                Text("Hush ${BuildConfig.VERSION_NAME}")
                 Text(stringResource(R.string.set_license), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.set_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

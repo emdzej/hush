@@ -15,7 +15,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: "Apple Development"
@@ -47,6 +47,8 @@ targets:
     info:
       path: App/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleName: Hush
         CFBundleDisplayName: Hush
         LSUIElement: true
@@ -100,6 +102,8 @@ targets:
     info:
       path: Extensions/AutoFill/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Hush
         HushAppGroup: $(TeamIdentifierPrefix)pl.emdzej.hush
         NSExtension:
@@ -134,6 +138,8 @@ targets:
     info:
       path: Extensions/Share/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Hush
         HushAppGroup: $(TeamIdentifierPrefix)pl.emdzej.hush
         NSExtension:

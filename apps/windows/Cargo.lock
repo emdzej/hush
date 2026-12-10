@@ -1529,7 +1529,7 @@ checksum = "48ce8546b993eaf241d69ded33b1be6d205dd9857ec879d9d18bd05d3676e144"
 
 [[package]]
 name = "hush-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "hex",
@@ -1545,7 +1545,7 @@ dependencies = [
 
 [[package]]
 name = "hush-win"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hush-client",
  "hush-win-core",
@@ -1560,7 +1560,7 @@ dependencies = [
 
 [[package]]
 name = "hush-win-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bip39",
  "hush-client",

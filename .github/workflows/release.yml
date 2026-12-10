@@ -1,7 +1,7 @@
 name: release
 # Builds Linux, Windows, macOS and Android and, for a version tag, attaches the packages to a draft GitHub release.
 #
-#   git tag 0.1.0 && git push origin 0.1.0       build, then a draft release "0.1.0" with all packages (no "v")
+#   git tag 0.2.0 && git push origin 0.2.0       build, then a draft release "0.2.0" with all packages (no "v")
 #   Actions > release > Run workflow             build only; the packages are this run's artifacts
 #
 # Every file in a release carries a build provenance attestation from this workflow, so a download can be checked

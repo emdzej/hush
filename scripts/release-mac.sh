@@ -3,13 +3,13 @@
 # release workflow). CI has no signing identity, so this is how the signed build, with its AutoFill and Share
 # extensions, ships.
 #
-#   scripts/release-mac.sh 0.1.0
+#   scripts/release-mac.sh 0.2.0
 #
 # Needs the team's Developer ID Application certificate in the keychain, Xcode signed in to the team in
 # apps/macos/project.yml, a notarytool keychain profile "hush" (xcrun notarytool store-credentials hush ...), and
 # gh logged in. Gatekeeper opens the downloaded app on any Mac.
 set -euo pipefail
-TAG="${1:?usage: release-mac.sh <tag, e.g. 0.1.0>}"
+TAG="${1:?usage: release-mac.sh <tag, e.g. 0.2.0>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 gh release view "$TAG" >/dev/null || { echo "no release $TAG yet: push the tag and let the release workflow make it" >&2; exit 1; }
