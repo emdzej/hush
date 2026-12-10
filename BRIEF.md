@@ -93,6 +93,7 @@ A decentralised clipboard manager and password manager with equal standing, for 
 - **More languages** (every app is in English and Polish; translations in `apps/l10n`, `apps/windows/i18n` and the Android `values-pl`).
 
 ## Later
+- **Clip history setting (next version).** Today clips are kept for a fixed 24 hours (`clip_ttl_ms`), pinned ones until unpinned, with no limit on how many. Let people choose how long (and possibly how many recent clips) Hush keeps, in every app's Settings and with `hush`; decide whether it is per device or synced across the identity.
 - **Sharing between identities** on the same network (e.g. send a clip or a login to another person's identity). Details TBD: it needs an explicit, per-item, consented hand-off that never weakens the rule that identities do not see each other's data.
 
 ## Open
