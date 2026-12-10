@@ -41,8 +41,8 @@ A login can carry its two-factor setup, so Hush shows the 6-digit code next to t
 Keep your Wi-Fi networks next to your logins: name, password, security (WPA/WPA2/WPA3, WEP or open) and whether the network is hidden.
 
 - **Share it as a QR code.** **Show QR code** brings up the code when you ask for it; point a phone's camera at it to join. While it is up the window is kept out of screenshots. This is the standard `WIFI:` code that iPhone and Android cameras read.
-- **Join it.** Each app has a Join button: the Mac, Windows and Linux apps connect directly; iPhone and Android ask the system first.
-- **Bring them in.** Read a router's QR code (the camera on iPhone, a screenshot on the clipboard on a Mac), or import the networks a computer already knows: **From this Mac…**, **Import saved Wi-Fi** on Windows, **Import saved networks** on Linux. On a Mac the system asks for your password for each network it hands over.
+- **Join it.** The Windows and Linux apps connect directly; iPhone and Android ask the system first. The Mac app runs in the App Sandbox and cannot join networks; `hush wifi join` can.
+- **Bring them in.** Read a router's QR code (the camera on iPhone, a screenshot on the clipboard on a Mac), or import the networks a computer already knows: **Import saved Wi-Fi** on Windows, **Import saved networks** on Linux, and on a Mac Apple Passwords' export (or `hush wifi import`, where the system asks for your password for each network it hands over).
 
 Wi-Fi networks are never offered for filling login forms.
 

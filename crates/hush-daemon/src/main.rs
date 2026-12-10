@@ -59,7 +59,10 @@ async fn main() {
             if want_file {
                 Arc::new(hush_keystore::FileKeyStore::new(data_dir.join("keys")).expect("create key directory"))
             } else {
-                Arc::new(hush_keystore::macos::KeychainStore::new("app.hush"))
+                // In the App Store app hushd runs in the app's sandbox (macOS sets APP_SANDBOX_CONTAINER_ID). Its
+                // items get their own service name, so it never touches, or asks for, a Developer ID install's.
+                let service = if std::env::var_os("APP_SANDBOX_CONTAINER_ID").is_some() { "pl.emdzej.hush" } else { "app.hush" };
+                Arc::new(hush_keystore::macos::KeychainStore::new(service))
             }
         }
         #[cfg(target_os = "linux")]

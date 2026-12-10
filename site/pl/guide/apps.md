@@ -39,6 +39,8 @@ W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybieraj�
 
 ### Instalacja
 
+Hush jest w [Mac App Store](https://apps.apple.com/app/id6845405760): jeden zakup obejmuje Maca, iPhone'a i iPada. Można też zbudować go samodzielnie:
+
 ```sh
 cd apps/macos && ./build-app.sh     # budowanie w Xcode: build/Hush.app z rozszerzeniami, hushd i hush
 open build/Hush.app
@@ -48,7 +50,7 @@ Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i 
 
 **Podpisane i zainstalowane, jeszcze niewypróbowane:** **dostawca AutoFill**, dzięki któremu pola haseł w Safari i innych aplikacjach proponują dane z Hush (najpierw Touch ID lub hasło), **rozszerzenie udostępniania** (Udostępnij → Hush wysyła od razu) oraz Hush jako cel funkcji **Eksportuj dane do innej aplikacji** w Hasłach Apple. macOS rejestruje oba rozszerzenia; AutoFill włączysz w Ustawieniach systemowych > Ogólne > Autouzupełnianie i hasła.
 
-**Wi-Fi i Bluetooth.** Sieci Wi-Fi mają własną stronę w oknie: kod QR (na prośbę), **Połącz na tym Macu** i **Z tego Maca…**, by dodać sieć, którą Mac zna (macOS najpierw pyta o Twoje hasło). `hushd` aplikacji szuka Twojego telefonu przez Bluetooth, gdy nie mają wspólnej sieci; macOS za pierwszym razem pyta o dostęp do Bluetooth. Zapisywanie haseł wpisanych w Safari nie jest jeszcze możliwe na macOS: Apple daje to menedżerom haseł tylko na iOS.
+**Wi-Fi i Bluetooth.** Sieci Wi-Fi mają własną stronę w oknie, z kodem QR (na prośbę). Aplikacja działa w piaskownicy App Sandbox, więc nie łączy się z sieciami i nie odczytuje tych, które zna Mac: dodasz je eksportem z aplikacji Hasła albo poleceniem `hush wifi import`. `hushd` aplikacji szuka Twojego telefonu przez Bluetooth, gdy nie mają wspólnej sieci; macOS za pierwszym razem pyta o dostęp do Bluetooth. Zapisywanie haseł wpisanych w Safari nie jest jeszcze możliwe na macOS: Apple daje to menedżerom haseł tylko na iOS.
 
 ## iOS i iPadOS
 

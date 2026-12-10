@@ -8,7 +8,7 @@ Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platfor
 
 | Platforma | Jak | Uwagi |
 |---|---|---|
-| **macOS** 14+ | `apps/macos/build-app.sh`, potem przenieś `build/Hush.app` do Aplikacji | Aplikacja w pasku menu ze skrótami globalnymi. Prosi o uprawnienie Dostępność, by wpisywać hasła. |
+| **macOS** 14+, Apple silicon | [Mac App Store](https://apps.apple.com/app/id6845405760) (jeden zakup razem z iPhone'em i iPadem) albo ze źródeł: `apps/macos/build-app.sh` | Aplikacja w pasku menu ze skrótami globalnymi. Prosi o uprawnienie Dostępność, by wpisywać hasła. |
 | **Windows** 10/11 | `cargo build --release -p hush-win -p hush-daemon -p hush-cli` | Aplikacja w zasobniku; zobacz [Aplikacje](/pl/guide/apps). |
 | **Linux** (GTK 4) | `cd apps/linux && cargo build --release` | X11 w pełni, Wayland z ograniczeniami; zobacz [Aplikacje](/pl/guide/apps). |
 | **iPhone / iPad** | `apps/ios`: `./build-rust.sh`, `xcodegen generate`, budowanie w Xcode | Klawiatura, AutoFill i udostępnianie do Hush. |
@@ -17,10 +17,10 @@ Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platfor
 
 Po instalacji uruchom Hush. Na komputerze siedzi w pasku menu lub zasobniku; za pierwszym razem okno otworzy się samo.
 
-Co ustawiają skrypty instalacyjne, żebyś wiedział, co usunąć ręcznie, jeśli budujesz ze źródeł:
+Co ustawiają skrypty instalacyjne (to warto wiedzieć, jeśli budujesz ze źródeł i sprzątasz ręcznie):
 
 - **Linux:** programy w `~/.local/bin`, usługa użytkownika systemd (`hush.service`), która uruchamia `hushd` w sesji pulpitu, wpis w menu i wpis autostartu.
-- **macOS:** Hush w Aplikacjach i polecenie `hush` w `/usr/local/bin`. Aplikacja uruchamia własny `hushd`; `install.sh --cli` instaluje tylko polecenia, z agentem logowania, który pilnuje `hushd`.
+- **macOS:** aplikacja pochodzi z Mac App Store i uruchamia własny `hushd`; skrypt nie jest potrzebny. `install.sh` z paczki `hush-cli-macos` służy do samego wiersza poleceń: `hushd` i `hush` w `~/.local/share/hush-cli`, dowiązane w `/usr/local/bin`, oraz agent logowania, który pilnuje `hushd`.
 - **Windows:** programy w `%LOCALAPPDATA%\Programs\Hush`, dodane do PATH, skrót w menu Start i uruchamianie przy logowaniu (ten sam przełącznik co w Ustawieniach aplikacji).
 
 ## 2. Pierwsze urządzenie

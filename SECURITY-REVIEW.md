@@ -38,9 +38,8 @@ Left open:
 
 - **H4, owner:** the Android release needs the release key in the repository secrets (`ANDROID_KEYSTORE_B64`,
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); without it no APK is released. The
-  macOS app is now Developer ID signed, notarised and stapled on the owner's Mac (`scripts/release-mac.sh`, which
-  runs `DEVELOPER_ID=1 apps/macos/build-app.sh`); notarisation in CI would need the certificate and an App Store
-  Connect API key in the repository secrets.
+  macOS app ships through the Mac App Store (sandboxed, signed by Apple's distribution chain; `APPSTORE=1
+  apps/macos/build-app.sh` on the owner's Mac); GitHub releases carry only the macOS command line, with provenance.
 - **L36, decided:** `Info.plist` no longer carries `ITSAppUsesNonExemptEncryption`. App Store Connect asks the
   export-compliance questions for each build; the answer is standard encryption algorithms (TLS 1.3, SQLCipher,
   XChaCha20-Poly1305) and not offered in France, which needs an ANSSI declaration first. `true` would need a

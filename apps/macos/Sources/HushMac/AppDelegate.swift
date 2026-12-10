@@ -19,6 +19,7 @@ struct CLIFlags {
     var drive: String?
     var out: String?
     var render: String?
+    var pasteCheck = false
 
     init(_ args: [String]) {
         func value(_ f: String) -> String? { args.firstIndex(of: f).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
@@ -31,6 +32,7 @@ struct CLIFlags {
         openWindow = args.contains("--open")
         drive = value("--drive")
         render = value("--render")
+        pasteCheck = args.contains("--paste-check")
         out = value("--out")
         hold = value("--hold").flatMap(Double.init) ?? 3
     }
@@ -65,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { await Render.run(r, model: model, out: flags.out ?? NSTemporaryDirectory() + "hushmac-render"); NSApp.terminate(nil) }
             return
         }
+        if flags.pasteCheck { Task { await pasteCheck(); NSApp.terminate(nil) }; return }
         #endif
         Paster.pruneTemp(olderThan: 600) // left from a previous run (L8)
         MainMenu.install()
@@ -112,6 +115,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
     func applicationWillTerminate(_ n: Notification) { Paster.pruneTemp(olderThan: 0) } // pasted file clips (L8)
+
+    /// Quitting Hush stops hushd too: an App Store app may not leave processes running after it quits (App Review
+    /// 2.4.5). Debug and scripted runs (renders, the driver, a development `hushd`) leave the daemon alone.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let scripted = flags.render != nil || flags.drive != nil || flags.dumpMenu || flags.selftest || flags.axDump || flags.show != nil
+        guard !scripted, Bundle.main.bundlePath.hasSuffix(".app"), reachable else { return .terminateNow }
+        let c = client
+        Task {
+            // Bounded, so a daemon that does not answer never keeps the app from quitting.
+            await withTaskGroup(of: Void.self) { g in
+                g.addTask { try? await c.quit() }
+                g.addTask { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+                await g.next(); g.cancelAll()
+            }
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { openMain(); return true }
 
     // MARK: actions
@@ -142,8 +163,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let p = status?.paused { paused = p }
         notifier.update(pending)
         if status?.initialized == true { SystemPasswords.syncIdentities(model.logins) }
+        BackupFolder.mirror(from: status?.backupDir, lastBackup: status?.lastBackupMs)
         // A device with no identity has nothing to do but set up: bring the window up once, by itself.
-        if reachable, let s = status, !s.initialized, !autoOpened, flags.drive == nil {
+        if reachable, let s = status, !s.initialized, !autoOpened, flags.drive == nil, !flags.dumpMenu {
             autoOpened = true
             openMain()
         }
@@ -276,6 +298,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? await Task.sleep(nanoseconds: UInt64(flags.hold * 1_000_000_000))
         NSApp.terminate(nil)
     }
+
+    #if DEBUG
+    /// Hidden `--paste-check`: whether this build (the sandboxed one too) can type and paste into another app.
+    /// TextEdit must be frontmost with an empty document. Demo text only; the clipboard is put back after.
+    func pasteCheck() async {
+        func sleep(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
+        func editorText() -> String {
+            guard let app = AX.frontmost() else { return "" }
+            let el = AXUIElementCreateApplication(app.processIdentifier)
+            guard let f = AX.attr(el, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else { return "" }
+            return AX.attr(f as! AXUIElement, kAXValueAttribute) as? String ?? ""
+        }
+        let front = NSWorkspace.shared.frontmostApplication
+        print("sandboxed=\(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil) trusted=\(AX.trusted) front=\(front?.bundleIdentifier ?? "none")")
+        if !AX.trusted { _ = AX.request() } // the system prompt, so the test copy can be allowed
+        guard AX.trusted, front?.bundleIdentifier == "com.apple.TextEdit" else { print("ABORT"); fflush(stdout); return }
+        if let pid = front?.processIdentifier {
+            var v: CFTypeRef?
+            let e1 = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute as CFString, &v)
+            var w: CFTypeRef?
+            let e2 = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute as CFString, &w)
+            print("ax focused-element=\(e1.rawValue) focused-window=\(e2.rawValue) anchor=\(AX.resolveAnchor(for: front).kind.rawValue)")
+        }
+        let before = NSPasteboard.general.changeCount
+        do { try await Paster.typeLogin(username: "alex@example.com", password: "correct-horse-battery", tabBetween: false, into: front?.processIdentifier) }
+        catch { print("type failed: \(error)") }
+        await sleep(600)
+        let clip = try? JSONDecoder().decode(ClipContent.self, from: Data(#"{"id":"demo","mime":"text/plain","data":"IHBhc3RlZC1mcm9tLWlQaG9uZQ=="}"#.utf8))
+        if let clip { do { try await Paster.pasteClip(clip) } catch { print("paste failed: \(error)") } }
+        await sleep(800)
+        let t = editorText()
+        print("typed=\(t.contains("alex@example.comcorrect-horse-battery")) pasted=\(t.contains("pasted-from-iPhone")) clipboard_changed_then_restored=\(NSPasteboard.general.changeCount != before)")
+        print("editor=\(t)")
+        fflush(stdout)
+    }
+    #endif
 
     // MARK: self test (hidden): drives the real hotkeys, popup, typing and paste against TextEdit
 

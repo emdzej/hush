@@ -217,6 +217,7 @@ final class Driver {
             case "restore": await restore()
             case "manage": await manage()
             case "dump": await dump()
+            case "store": await storeShots()
             case "dumpmain":
                 await press("nav-passwords"); await sleep(1500)
                 func walk(_ e: AXUIElement, _ d: Int) {
@@ -233,6 +234,36 @@ final class Driver {
         }
         print(failures == 0 ? "DRIVER OK (\(checks) checks)" : "DRIVER FAILED: \(failures) of \(checks)")
         fflush(stdout)
+    }
+
+    /// App Store screenshots, demo data only: bring up each screen, print `SHOT name window-number`, and hold it while
+    /// `screencapture -l` outside the sandbox takes the picture (apps/macos/AppStore/take.sh).
+    func storeShots() async {
+        guard let w = app.main.window else { check("main window", false); return }
+        // Never this Mac's real addresses in a published picture.
+        LocalAddresses.override = [.init(ip: "192.168.1.20", kind: .lan), .init(ip: "100.101.12.7", kind: .tailnet)]
+        // In front, so the window looks active and the picker has no other app to filter for.
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+        w.setContentSize(NSSize(width: 1120, height: 720))
+        w.center()
+        func shot(_ name: String, _ win: NSWindow) async {
+            await sleep(1800)
+            print("SHOT \(name) \(win.windowNumber)"); fflush(stdout)
+            await sleep(2500)
+        }
+        _ = await press("nav-clips"); await shot("clips", w)
+        _ = await press("nav-passwords"); await sleep(600); _ = await press("login-Bank"); await shot("password-detail", w)
+        _ = await press("nav-devices"); await shot("devices", w)
+        w.appearance = NSAppearance(named: .darkAqua)
+        _ = await press("nav-passwords"); await sleep(600); _ = await press("login-Example"); await shot("passwords-dark", w)
+        w.appearance = nil
+        _ = await press("nav-clips")
+        var dbg = DebugOptions(); dbg.capturable = true
+        await app.popup.present(.passwords, debug: dbg)
+        await shot("picker", app.popup.panel)
+        await app.popup.present(.clips, debug: dbg)
+        await shot("clips-picker", app.popup.panel)
     }
 
     /// Print every identified control in the window, to see what automation can reach.

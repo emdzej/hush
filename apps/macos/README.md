@@ -83,10 +83,27 @@ open build/Hush.app
 
 `HUSH_BIN_DIR=/path ./build-app.sh` takes `hushd` and `hush` from another directory; `OUT=dist` changes the output.
 Xcode must be signed in to that team's account. `UNSIGNED=1` makes an ad-hoc signed bundle instead (the
-extensions need the team signature and App Group to load). `DEVELOPER_ID=1` makes the distribution build: Xcode
-archives and exports it signed with the team's Developer ID, then it is notarised and stapled with the notarytool
-keychain profile `hush` (`NOTARY_PROFILE` to change it; create one with `xcrun notarytool store-credentials`).
-`scripts/release-mac.sh` uses this.
+extensions need the team signature and App Group to load). `APPSTORE=1` is the distribution build: Xcode archives
+it, signs it for the Mac App Store and uploads it to App Store Connect (`APPSTORE_UPLOAD=0` exports the `.pkg`
+instead). `DEVELOPER_ID=1` still makes a Developer ID signed, notarised copy for testing outside the store; it is no
+longer released.
+
+## The App Sandbox
+
+The Mac App Store requires it, so the app, its extensions, and `hushd` and `hush` inside the bundle (which inherit
+the app's sandbox, `App/Helper.entitlements`) all run sandboxed, with network, Bluetooth and user-selected files:
+
+- Data lives in the app's container (`~/Library/Containers/pl.emdzej.hush/Data/Library/Application Support/Hush`);
+  the extensions reach `hushd` through the socket in the App Group, as before. The bundle ID is the iPhone app's,
+  `pl.emdzej.hush`, so one purchase covers both (universal purchase).
+- `hushd` keeps its keys in the login keychain under the service `pl.emdzej.hush`, apart from a command-line
+  `hushd`'s `app.hush`, so neither ever asks for the other's items.
+- Backups: `hushd` writes them in the container; a folder chosen in Settings is kept as a security-scoped bookmark
+  and the app copies each new backup there (`BackupFolder.swift`).
+- Quitting the app stops `hushd` (App Review 2.4.5).
+- Not in the app: joining a Wi-Fi network and reading the Mac's saved Wi-Fi passwords (`networksetup` and the
+  system keychain are out of reach). Apple Passwords' export brings saved networks in; the command line
+  (`hush wifi join`, `hush wifi import`) still does both.
 
 Accessibility is granted to a specific app identity, so re-signing or moving the bundle may require granting it again.
 

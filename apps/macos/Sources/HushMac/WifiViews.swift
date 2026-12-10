@@ -1,8 +1,9 @@
 import SwiftUI
 import HushKit
 
-// Wi-Fi networks in the vault: the detail with its join QR code, the add/edit form, and the bundled `hush` CLI for
-// joining and importing (the same Rust code as on Linux and Windows: networksetup, the system keychain).
+// Wi-Fi networks in the vault: the detail with its join QR code, and the add/edit form. The App Sandbox does not let
+// the app join a network or read the system keychain's Wi-Fi passwords (networksetup, security); Apple Passwords'
+// export brings saved networks in instead.
 
 // MARK: detail
 
@@ -15,7 +16,6 @@ struct WifiDetail: View {
     /// The QR encodes the password: drawn only when asked for, and for a minute (M18).
     @State private var showQR = false
     @State private var share: WifiShare?
-    @State private var joining = false
 
     init(id: String, entry: VaultEntry, network: WifiNetwork, model: AppModel, share: WifiShare? = nil) {
         self.id = id; self.entry = entry; self.network = network; self.model = model
@@ -69,13 +69,6 @@ struct WifiDetail: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            Section {
-                HStack {
-                    Button(joining ? String(localized: "Joining…") : String(localized: "Join on this Mac")) { Task { await join() } }
-                        .disabled(joining).testID("wifi-join")
-                    Spacer()
-                }
-            }
             if !entry.notes.isEmpty {
                 Section("Notes") { Text(entry.notes).textSelection(.enabled) }
             }
@@ -83,14 +76,6 @@ struct WifiDetail: View {
         .formStyle(.grouped)
         .task(id: id) { if share == nil { share = try? await model.client.vaultWifi(query: id) } }
         .onDisappear { share = nil; reveal = false }
-    }
-
-    private func join() async {
-        joining = true
-        defer { joining = false }
-        if await model.attempt({ try await HushCLI.run(["wifi", "join", id]) }) != nil {
-            model.show(String(localized: "Joining \(network.ssid)"))
-        }
     }
 
     private func copyPlain(_ s: String) {
@@ -169,10 +154,6 @@ struct WifiFormView: View {
             HStack(spacing: 8) {
                 Button("Read QR code") { Task { await readQR() } }.testID("wifi-form-qr")
                     .help("Reads a Wi-Fi QR code from an image on the clipboard, such as a photo or a screenshot of it")
-                if editing == nil {
-                    Button("From this Mac…") { Task { await fromThisMac() } }.testID("wifi-form-from-mac")
-                        .help("Reads the password of a network this Mac has joined; macOS asks for your password first")
-                }
             }
             HStack {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).testID("wifi-form-cancel")
@@ -202,19 +183,6 @@ struct WifiFormView: View {
     }
 
     /// The system keeps Wi-Fi passwords in the keychain and asks before handing one out.
-    private func fromThisMac() async {
-        let ssid = network.wrappedValue.ssid.trimmingCharacters(in: .whitespaces)
-        guard !ssid.isEmpty else {
-            model.show(String(localized: "Type the network's name first, then read its password from this Mac."), error: true)
-            return
-        }
-        guard let out = await model.attempt({ try await HushCLI.run(["wifi", "import", ssid]) }) else { return }
-        await model.refresh()
-        model.show(out.trimmingCharacters(in: .whitespacesAndNewlines))
-        done(nil)
-        dismiss()
-    }
-
     private func save() async {
         saving = true
         defer { saving = false }
@@ -226,43 +194,5 @@ struct WifiFormView: View {
         model.show(editing == nil ? String(localized: "Network added") : String(localized: "Network saved"))
         done(id)
         dismiss()
-    }
-}
-
-// MARK: the bundled CLI
-
-enum HushCLI {
-    struct Failed: LocalizedError {
-        let message: String
-        var errorDescription: String? { message }
-    }
-
-    static func locate() -> URL? {
-        DaemonLauncher.locate()?.deletingLastPathComponent().appendingPathComponent("hush")
-    }
-
-    /// Run `hush <args>` against this app's daemon; its output, or its error message as the thrown error.
-    static func run(_ args: [String]) async throws -> String {
-        guard let exe = locate(), FileManager.default.isExecutableFile(atPath: exe.path) else {
-            throw Failed(message: String(localized: "The hush command is missing from Hush.app"))
-        }
-        return try await withCheckedThrowingContinuation { cont in
-            let p = Process()
-            p.executableURL = exe
-            p.arguments = ["--data-dir", HushPaths.dataDir()] + args
-            let out = Pipe(), err = Pipe()
-            p.standardOutput = out
-            p.standardError = err
-            p.terminationHandler = { proc in
-                let o = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                let e = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                if proc.terminationStatus == 0 { cont.resume(returning: o) }
-                else {
-                    let msg = e.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "hush: ", with: "")
-                    cont.resume(throwing: Failed(message: msg.isEmpty ? o : msg))
-                }
-            }
-            do { try p.run() } catch { cont.resume(throwing: error) }
-        }
     }
 }

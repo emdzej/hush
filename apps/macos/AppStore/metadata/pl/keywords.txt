@@ -1,0 +1,1 @@
+schowek,menedżer haseł,synchronizacja,autofill,2fa,totp,kod jednorazowy,pasek menu,offline,prywatny

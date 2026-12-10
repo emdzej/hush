@@ -39,6 +39,8 @@ In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and ty
 
 ### Install
 
+Get Hush from the [Mac App Store](https://apps.apple.com/app/id6845405760): buying it once covers Mac, iPhone and iPad. Or build it:
+
 ```sh
 cd apps/macos && ./build-app.sh     # Xcode build: build/Hush.app with its extensions, hushd and hush
 open build/Hush.app
@@ -48,7 +50,7 @@ Grant **Accessibility** in System Settings > Privacy & Security > Accessibility 
 
 **Signed and installed, not yet tried:** an **AutoFill provider** so Safari and other apps' password fields offer Hush logins (Touch ID or your password first), a **Share extension** (Share → Hush sends at once), and Hush as a destination for Apple Passwords' **Export Data to Another App**. macOS registers both extensions; turn on AutoFill in System Settings > General > AutoFill & Passwords.
 
-**Wi-Fi and Bluetooth.** Wi-Fi networks have their own page in the window: the QR code (on request), **Join on this Mac**, and **From this Mac…** to bring in a network the Mac knows (macOS asks for your password first). The app's `hushd` looks for your phone over Bluetooth when they share no network; macOS asks for Bluetooth access the first time. Saving passwords typed into Safari is not possible on macOS yet: Apple offers it to password managers on iOS only.
+**Wi-Fi and Bluetooth.** Wi-Fi networks have their own page in the window, with the QR code (on request). The app runs in the App Sandbox, so it does not join networks or read the ones the Mac knows: bring those in with Apple Passwords' export, or with `hush wifi import` from the command line. The app's `hushd` looks for your phone over Bluetooth when they share no network; macOS asks for Bluetooth access the first time. Saving passwords typed into Safari is not possible on macOS yet: Apple offers it to password managers on iOS only.
 
 ## iOS and iPadOS
 

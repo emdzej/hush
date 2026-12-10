@@ -11,10 +11,9 @@ name: release
 # ANDROID_KEYSTORE_B64 (the keystore, base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.
 # Without them no APK is attached: a debug build is never released.
 #
-# macOS: the package from CI is ad-hoc signed (it runs after right-click > Open, without the AutoFill and Share
-# extensions); scripts/release-mac.sh builds the Developer ID signed, notarised app on a Mac and uploads it to the
-# same draft release. The certificate and notary credentials are not in CI. Publish the draft when it
-# has everything.
+# macOS: only the command line (hushd and hush) is released here. The Mac app ships through the Mac App Store
+# (APPSTORE=1 apps/macos/build-app.sh on a Mac signed in to the team); CI still builds it, unsigned, as a check.
+# Publish the draft when it has everything.
 on:
   push:
     tags: ["[0-9]+.[0-9]+.[0-9]+*"]
@@ -171,31 +170,25 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Tools
         run: brew install xcodegen
-      - name: App (ad-hoc signed)
+      - name: App, unsigned (a build check; the app ships through the Mac App Store)
         run: UNSIGNED=1 apps/macos/build-app.sh
       - name: Package
         run: |
-          d=hush-macos-unsigned
-          mkdir -p "$d" && ditto apps/macos/build/Hush.app "$d/Hush.app" && cp scripts/install/macos.sh "$d/install.sh"
-          ditto -c -k --keepParent "$d" "$d.zip"
           d=hush-cli-macos-arm64
           mkdir -p "$d" && cp target/release/hushd target/release/hush "$d/" && cp scripts/install/macos.sh "$d/install.sh"
           tar czf "$d.tar.gz" "$d"
       - name: Install script
         run: |
-          export APPS="$RUNNER_TEMP/Apps" BIN="$RUNNER_TEMP/bin" && mkdir -p "$APPS" "$BIN"
-          ditto -x -k hush-macos-unsigned.zip "$RUNNER_TEMP/pkg"
-          "$RUNNER_TEMP/pkg/hush-macos-unsigned/install.sh"
+          export BIN="$RUNNER_TEMP/bin" NO_AGENT=1 && mkdir -p "$BIN" "$RUNNER_TEMP/pkg"
+          tar xzf hush-cli-macos-arm64.tar.gz -C "$RUNNER_TEMP/pkg"
+          "$RUNNER_TEMP/pkg/hush-cli-macos-arm64/install.sh"
           "$BIN/hush" --version
-          codesign --verify --deep "$APPS/Hush.app"
-          "$RUNNER_TEMP/pkg/hush-macos-unsigned/install.sh" --uninstall
-          test ! -e "$APPS/Hush.app" && test ! -e "$BIN/hush"
+          "$RUNNER_TEMP/pkg/hush-cli-macos-arm64/install.sh" --uninstall
+          test ! -e "$BIN/hush"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos
-          path: |
-            hush-macos-unsigned.zip
-            hush-cli-macos-arm64.tar.gz
+          path: hush-cli-macos-arm64.tar.gz
           if-no-files-found: error
 
   release:

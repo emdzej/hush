@@ -28,8 +28,14 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Hush connects to your own devices over Bluetooth when they are not on the same network, to sync your clipboard and passwords.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_hush._udp</string>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>Hush. Copy here. Paste there. Tell no one.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Hush finds your other devices on the local network and syncs with them. Nothing leaves your network.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>ASCredentialExchangeActivity</string>

@@ -31,8 +31,8 @@ SHOTS = [
                        "pl": ("Parowanie sześciocyfrowym kodem", "Zatwierdzasz je na innym swoim urządzeniu")}),
     ("ios-devices", {"en": ("No server. No account.", "Wi-Fi, VPN or Bluetooth between your own devices"),
                      "pl": ("Bez serwera. Bez konta.", "Wi-Fi, VPN lub Bluetooth między twoimi urządzeniami")}),
-    ("ios-passwords-dark", {"en": ("Free, no subscription", "Free software under the GNU GPL"),
-                            "pl": ("Za darmo, bez subskrypcji", "Wolne oprogramowanie na licencji GNU GPL")}),
+    ("ios-passwords-dark", {"en": ("Buy once. No subscription.", "Free software under the GNU GPL"),
+                            "pl": ("Kupujesz raz. Bez subskrypcji.", "Wolne oprogramowanie na licencji GNU GPL")}),
 ]
 
 TOP = (40, 46, 84)       # site navy

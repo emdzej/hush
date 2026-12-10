@@ -91,10 +91,17 @@ struct MainView: View {
             }
             .navigationTitle(model.section.title)
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    Text(model.section.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                // A heading, not a control: on macOS 26 the toolbar would put it in a glass pill too small for it.
+                if #available(macOS 26.0, *) {
+                    ToolbarItem(placement: .navigation) { title }.sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .navigation) { title }
                 }
             }
         }
+    }
+
+    private var title: some View {
+        Text(model.section.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
     }
 }

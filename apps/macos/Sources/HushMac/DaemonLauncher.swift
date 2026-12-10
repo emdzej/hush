@@ -22,10 +22,22 @@ enum DaemonLauncher {
     /// Extra `hushd` arguments for tests; ignored in release builds.
     static var extraArgs: [String] {
         #if DEBUG
-        return ProcessInfo.processInfo.environment["HUSHMAC_HUSHD_ARGS"]?.split(separator: " ").map(String.init) ?? []
+        let env = ProcessInfo.processInfo.environment
+        // HUSHMAC_HUSHD_NAME: a device name with spaces, which the space-separated list cannot carry.
+        return (env["HUSHMAC_HUSHD_ARGS"]?.split(separator: " ").map(String.init) ?? [])
+            + (env["HUSHMAC_HUSHD_NAME"].map { ["--name", $0] } ?? [])
         #else
         return []
         #endif
+    }
+
+    /// The control socket in the App Group, for the extensions. A test run can leave it out (another Hush on this Mac
+    /// may own it).
+    static var groupSocket: String? {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["HUSHMAC_NO_GROUP_SOCKET"] != nil { return nil }
+        #endif
+        return HushPaths.groupSocketPath()
     }
 
     @discardableResult
@@ -35,7 +47,7 @@ enum DaemonLauncher {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let p = Process()
         p.executableURL = exe
-        p.arguments = ["--data-dir", dir] + (HushPaths.groupSocketPath().map { ["--extra-socket", $0] } ?? [])
+        p.arguments = ["--data-dir", dir] + (groupSocket.map { ["--extra-socket", $0] } ?? [])
             + extraArgs
         let log = FileHandle(forWritingAtPath: dir + "/hushd.log") ?? {
             FileManager.default.createFile(atPath: dir + "/hushd.log", contents: nil)
@@ -51,7 +63,7 @@ enum DaemonLauncher {
     static func ensureRunning(_ client: HushClient) async -> Bool {
         if (try? await client.status()) != nil {
             // A hushd started before the extensions existed has no socket in the App Group: restart it once.
-            guard let g = HushPaths.groupSocketPath(), !FileManager.default.fileExists(atPath: g) else { return true }
+            guard let g = groupSocket, !FileManager.default.fileExists(atPath: g) else { return true }
             _ = try? await client.quit()
             for _ in 0..<20 where (try? await client.status()) != nil { try? await Task.sleep(nanoseconds: 150_000_000) }
         }

@@ -41,8 +41,8 @@ Dane logowania mogą przechowywać konfigurację uwierzytelniania dwuskładnikow
 Trzymaj sieci Wi-Fi obok danych logowania: nazwę, hasło, zabezpieczenia (WPA/WPA2/WPA3, WEP albo otwarta) i to, czy sieć jest ukryta.
 
 - **Udostępnij ją kodem QR.** **Pokaż kod QR** wyświetla kod na Twoją prośbę; wyceluj w niego aparat telefonu, by dołączyć. Dopóki jest widoczny, okno jest wyłączone ze zrzutów ekranu. To standardowy kod `WIFI:`, który czytają aparaty iPhone'a i Androida.
-- **Połącz się.** Każda aplikacja ma przycisk połączenia: aplikacje na Maca, Windows i Linuksa łączą się od razu; iPhone i Android najpierw pytają system.
-- **Dodaj je.** Odczytaj kod QR z routera (aparatem na iPhonie, ze zrzutu ekranu w schowku na Macu) albo zaimportuj sieci, które komputer już zna: **Z tego Maca…**, **Importuj zapisane sieci Wi-Fi** na Windowsie, **Importuj zapisane sieci** na Linuksie. Na Macu system pyta o Twoje hasło przy każdej sieci, którą oddaje.
+- **Połącz się.** Aplikacje na Windows i Linuksa łączą się od razu; iPhone i Android najpierw pytają system. Aplikacja na Maca działa w piaskownicy App Sandbox i nie łączy się z sieciami; robi to `hush wifi join`.
+- **Dodaj je.** Odczytaj kod QR z routera (aparatem na iPhonie, ze zrzutu ekranu w schowku na Macu) albo zaimportuj sieci, które komputer już zna: **Importuj zapisane sieci Wi-Fi** na Windowsie, **Importuj zapisane sieci** na Linuksie, a na Macu eksportem z aplikacji Hasła (albo poleceniem `hush wifi import`; system pyta wtedy o Twoje hasło przy każdej sieci, którą oddaje).
 
 Sieci Wi-Fi nigdy nie są proponowane do wypełniania formularzy logowania.
 

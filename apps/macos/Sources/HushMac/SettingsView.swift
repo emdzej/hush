@@ -56,7 +56,9 @@ struct SettingsView: View {
 
             Section("Backups") {
                 LabeledContent("Folder") {
-                    Text(model.status?.backupDir ?? String(localized: "Off")).textSelection(.enabled).testID("settings-backup-dir")
+                    Text(model.status?.backupDir == nil ? String(localized: "Off")
+                         : BackupFolder.url?.path ?? String(localized: "Inside Hush only"))
+                        .textSelection(.enabled).testID("settings-backup-dir")
                 }
                 LabeledContent("Last backup") {
                     Text(model.status?.lastBackupMs.map { Date(timeIntervalSince1970: Double($0) / 1000).formatted(date: .abbreviated, time: .shortened) } ?? String(localized: "None yet"))
@@ -65,14 +67,21 @@ struct SettingsView: View {
                 HStack {
                     Button("Back Up Now") {
                         Task {
-                            if let p = await model.attempt({ try await model.client.backupNow() }) { model.show(String(localized: "Backed up to \(p)")) }
+                            if let p = await model.attempt({ try await model.client.backupNow() }) {
+                                await model.refresh()
+                                BackupFolder.mirror(from: model.status?.backupDir, lastBackup: model.status?.lastBackupMs, force: true)
+                                model.show(String(localized: "Backed up to \(BackupFolder.url?.path ?? p)"))
+                            }
                             await model.refresh()
                         }
                     }.disabled(model.status?.backupDir == nil).testID("settings-backup-now")
                     Button("Choose Folder…") { chooseBackupFolder() }.testID("settings-backup-choose")
                     Button("Restore from Backup…") { chooseBackupFile() }.testID("settings-backup-restore")
                     if model.status?.backupDir != nil {
-                        Button("Turn Off") { Task { _ = await model.attempt { try await model.client.setBackupDir(nil) }; await model.refresh() } }
+                        Button("Turn Off") {
+                            try? BackupFolder.set(nil)
+                            Task { _ = await model.attempt { try await model.client.setBackupDir(nil) }; await model.refresh() }
+                        }
                     }
                 }
                 Text("Every day Hush writes a backup of your passwords and keeps the last seven. Only your 24 recovery words open it, so it is safe on a shared drive or a USB stick. To keep copies off this Mac, choose a folder that a sync service copies, or an external drive.")
@@ -132,7 +141,7 @@ struct SettingsView: View {
         let p = NSOpenPanel()
         p.canChooseFiles = true
         p.canChooseDirectories = false
-        p.directoryURL = model.status?.backupDir.map { URL(fileURLWithPath: $0) }
+        p.directoryURL = BackupFolder.url ?? model.status?.backupDir.map { URL(fileURLWithPath: $0) }
         p.prompt = String(localized: "Restore")
         guard p.runModal() == .OK, let url = p.url, let data = try? Data(contentsOf: url) else { return }
         restoring = data
@@ -145,9 +154,18 @@ struct SettingsView: View {
         p.canCreateDirectories = true
         p.prompt = String(localized: "Use This Folder")
         guard p.runModal() == .OK, let url = p.url else { return }
+        // hushd keeps writing inside Hush's container (the sandbox allows nothing else); the app copies each
+        // backup into the chosen folder (BackupFolder).
+        guard (try? BackupFolder.set(url)) != nil else {
+            model.show(String(localized: "Hush could not keep access to that folder. Choose another one."), error: true)
+            return
+        }
         Task {
-            _ = await model.attempt { try await model.client.setBackupDir(url.path) }
+            let own = HushPaths.dataDir() + "/backups"
+            if model.status?.backupDir != own { _ = await model.attempt { try await model.client.setBackupDir(own) } }
+            _ = await model.attempt { try await model.client.backupNow() }
             await model.refresh()
+            BackupFolder.mirror(from: model.status?.backupDir, lastBackup: model.status?.lastBackupMs, force: true)
         }
     }
 
