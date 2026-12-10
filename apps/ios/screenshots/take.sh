@@ -4,6 +4,8 @@
 #
 #   apps/ios/screenshots/take.sh [simulator name]      writes apps/ios/screenshots/*.png and site/public/screens/
 #   HUSH_LANG=pl apps/ios/screenshots/take.sh          the same in Polish: screenshots/pl/ and site/public/screens/pl/
+#   STORE=1 apps/ios/screenshots/take.sh "iPhone 18 Pro Max"   full-size App Store shots in target/appstore/<simulator>/<lang>/;
+#                                                      the site's pictures are left alone
 set -euo pipefail
 cd "$(dirname "$0")/.."
 IOS="$(pwd)"; ROOT="$(cd ../.. && pwd)"; OUT="$IOS/screenshots"; SITE="$ROOT/site/public/screens"
@@ -13,6 +15,9 @@ if [ -n "${HUSH_LANG:-}" ] && [ "$HUSH_LANG" != en ]; then
   LANG_ARGS=(-AppleLanguages "($HUSH_LANG)" -AppleLocale "${HUSH_LANG}_$(echo "$HUSH_LANG" | tr a-z A-Z)")
 fi
 SIM_NAME="${1:-iPhone 18 Pro}"
+if [ -n "${STORE:-}" ]; then
+  OUT="$ROOT/target/appstore/$SIM_NAME/${HUSH_LANG:-en}"; SITE=""; mkdir -p "$OUT"
+fi
 SIM=$(xcrun simctl list devices available | grep -m1 "$SIM_NAME (" | grep -oE "[0-9A-F-]{36}")
 [ -n "$SIM" ] || { echo "no simulator named $SIM_NAME" >&2; exit 1; }
 TMP="$(mktemp -d)"; HOME_DIR="$TMP/host"
@@ -29,7 +34,7 @@ trap cleanup EXIT
 (cd "$ROOT" && cargo build -q -p hush-daemon -p hush-cli)
 
 # Host device with demo data.
-"$HUSHD" --data-dir "$HOME_DIR" --name "MacBook Pro" --keystore file --no-clipboard --listen 0.0.0.0:0 >"$TMP/hushd.log" 2>&1 &
+"$HUSHD" --data-dir "$HOME_DIR" --name "MacBook Pro" --keystore file --no-clipboard --no-lock --listen 0.0.0.0:0 >"$TMP/hushd.log" 2>&1 &
 for _ in $(seq 50); do h status >/dev/null 2>&1 && break; sleep 0.2; done
 h init --name "Alex" >/dev/null
 cat >"$TMP/demo.csv" <<'CSV'
@@ -66,11 +71,11 @@ launch
 shot ios-first-run 4
 
 launch -demoJoin "MacBook Pro"
-for _ in $(seq 60); do h --json pending 2>/dev/null | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin) else 1)' && break; sleep 0.5; done
+for _ in $(seq 180); do h --json pending 2>/dev/null | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin) else 1)' && break; sleep 0.5; done
 shot ios-join-code 1
 CODE=$(h --json pending | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d[0]["code"])')
 h approve "$CODE" >/dev/null
-sleep 4
+sleep 10
 
 launch -demoTab 0 -demoFetch YES; shot ios-clips 5
 launch -demoTab 1; shot ios-passwords 3
@@ -86,6 +91,7 @@ xcrun simctl ui "$SIM" appearance light
 
 # The site uses a subset, scaled to a sensible width.
 for f in ios-first-run ios-join-code ios-clips ios-clips-dark ios-passwords ios-passwords-dark ios-password-detail ios-devices; do
+  [ -n "$SITE" ] || break
   sips -Z 900 "$OUT/$f.png" --out "$SITE/$f.png" >/dev/null
 done
 # Never publish a picture of the real network: refuse if this Mac's name shows up in any shot's run.

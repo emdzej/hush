@@ -176,7 +176,16 @@ final class AppModel: ObservableObject {
     }
     private var demoReported = false
     private var demoJoined = false
+    private var demoCodeShown: Date?
     private func demoJoinIfRequested() async {
+        // The join waits for "Yes, the same code" on this side too: press it a few seconds after the code appears,
+        // so a script has time to take a picture of it.
+        if demoJoined, status?.joiningCode != nil, UserDefaults.standard.string(forKey: "demoJoin") != nil {
+            if let t = demoCodeShown {
+                if Date().timeIntervalSince(t) > 4 { demoCodeShown = .distantFuture; await joinConfirm(true) }
+            } else { demoCodeShown = Date() }
+            return
+        }
         guard !demoJoined, let want = UserDefaults.standard.string(forKey: "demoJoin"),
               status?.initialized == false, status?.joiningCode == nil,
               let d = discovered.first(where: { $0.name == want && !$0.net.isEmpty }) else { return }

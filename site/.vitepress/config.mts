@@ -39,7 +39,7 @@ export default defineConfig({
   themeConfig: {
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'Hush' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/emdzej/hush' }],
-    footer: { message: 'Free software under the GNU GPL v3 or later.' },
+    footer: { message: 'Free software under the GNU GPL v3 or later. <a href="/privacy">Privacy</a>' },
     outline: [2, 3],
   },
   locales: {
@@ -69,7 +69,7 @@ export default defineConfig({
           { text: 'Jak to działa', link: '/pl/guide/', activeMatch: '^/pl/guide/' },
           { text: 'Bezpieczeństwo', link: '/pl/guide/security' },
         ],
-        footer: { message: 'Wolne oprogramowanie na licencji GNU GPL w wersji 3 lub nowszej.' },
+        footer: { message: 'Wolne oprogramowanie na licencji GNU GPL w wersji 3 lub nowszej. <a href="/pl/privacy">Prywatność</a>' },
         sidebar: {
           '/pl/guide/': sidebar('/pl', {
             how: 'Jak to działa', start: 'Pierwsze kroki', tour: 'Wycieczka po Hush', apps: 'Aplikacje', shots: 'Zrzuty ekranu', identity: 'Tożsamość i urządzenia', clipboard: 'Schowek',

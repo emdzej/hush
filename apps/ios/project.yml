@@ -55,6 +55,8 @@ targets:
       path: Hush/Info.plist
       properties:
         CFBundleDisplayName: Hush
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -64,9 +66,10 @@ targets:
         NSFaceIDUsageDescription: Hush asks for Face ID before it shows or copies a password, exports, or adds or removes a device.
         NSBonjourServices: ["_hush._udp"]
         # Hush encrypts as its job (XChaCha20-Poly1305, SQLCipher, TLS), with standard published algorithms only.
-        # true: App Store Connect asks the export-compliance questions; the answer is that it qualifies for an
-        # exemption (L36).
-        ITSAppUsesNonExemptEncryption: true
+        # No ITSAppUsesNonExemptEncryption: the app uses standard encryption (TLS 1.3, SQLCipher, XChaCha20-Poly1305),
+        # declared per build in App Store Connect (standard algorithms; not offered in France, which needs an ANSSI
+        # declaration). A false here would claim an exemption; true needs a documentation code that only exists
+        # when documents were uploaded (L36).
         # Apple Passwords' "Export Data to Another App" hands off with this activity (Credential Exchange).
         NSUserActivityTypes: [ASCredentialExchangeActivity]
     settings:
@@ -97,6 +100,8 @@ targets:
     info:
       path: KeyboardExtension/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Hush Clips
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
@@ -136,6 +141,8 @@ targets:
     info:
       path: AutoFillExtension/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Hush Passwords
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
@@ -176,6 +183,8 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Hush
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services

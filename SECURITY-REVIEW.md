@@ -41,9 +41,10 @@ Left open:
   macOS app is now Developer ID signed, notarised and stapled on the owner's Mac (`scripts/release-mac.sh`, which
   runs `DEVELOPER_ID=1 apps/macos/build-app.sh`); notarisation in CI would need the certificate and an App Store
   Connect API key in the repository secrets.
-- **L36, owner:** the declaration now says the app uses encryption (`ITSAppUsesNonExemptEncryption = true`); App
-  Store Connect asks the export-compliance questions at upload, answered as qualifying for an exemption (standard
-  algorithms). Whether a yearly self-classification report or a French declaration is needed is for the owner to check.
+- **L36, decided:** `Info.plist` no longer carries `ITSAppUsesNonExemptEncryption`. App Store Connect asks the
+  export-compliance questions for each build; the answer is standard encryption algorithms (TLS 1.3, SQLCipher,
+  XChaCha20-Poly1305) and not offered in France, which needs an ANSSI declaration first. `true` would need a
+  documentation code that exists only when documents were uploaded; `false` would claim an exemption.
 - **L23:** X11 lets any client watch keys; Hush cannot change that. The tray part is fixed.
 - IPC peers are not authenticated by code signature (the lock covers what matters: unlocking needs the person).
 - Not tried on real devices: the Touch ID, Face ID, Windows Hello and polkit prompts, and the iOS keychain-group
@@ -138,7 +139,7 @@ reproduced by a test; everything else is from reading the code. Nothing was veri
 | L33 | The iOS keyboard extension holds the identity seed and vault keys (same as the last item of L1–L5) | Fixed | Ninth pass |
 | L34 | No release-profile hardening; unused `tls12` and `ashpd` features | Fixed | Ninth pass |
 | L35 | `hush-win --launch-test` ships in release builds | Fixed | Ninth pass |
-| L36 | iOS export-compliance declaration to confirm | Declared as using encryption; exemption paperwork for the owner | Ninth pass |
+| L36 | iOS export-compliance declaration to confirm | Declared per build in App Store Connect: standard algorithms, not in France | Ninth pass |
 
 Also recorded: the `curve25519-dalek` advisory RUSTSEC-2026-0620 (assessed, not exploitable as built; third and
 fourth pass), three tables of documentation that disagrees with the code, and the test-coverage gaps (seventh and
@@ -737,4 +738,4 @@ What this review does not provide, or provides only in part:
 1. Run the device checks listed above on one machine per platform, including the unlock prompts (Touch ID,
    Face ID, Windows Hello, polkit), and the Android release on a real phone.
 2. Pair two devices on the new versions and settle a mutual removal with the words.
-3. The owner's items under "Left open": the Android release key and the L36 paperwork.
+3. The owner's items under "Left open": the Android release key, and the French (ANSSI) declaration if Hush is to be offered in France.
