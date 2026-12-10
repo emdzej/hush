@@ -1,0 +1,9 @@
+Hush is a menu bar app: it has no Dock icon. After launch, click the Hush icon in the menu bar and choose "Set up Hush…" (the window also opens by itself the first time). Hush needs no account and no server. To try it on a single Mac: enter any name under "This is my first device" and click Create identity, note the 24 recovery words (or skip), then add a password under Passwords.
+
+Shortcuts: Option-Command-P opens the password picker over the app in front and types the chosen login; Option-Shift-Command-V opens the recent clips; Option-Command-V pastes the newest clip from another device. AutoFill: System Settings > General > AutoFill & Passwords > Hush. The Share menu has "Hush" to send a file, link or text to the user's other devices.
+
+Accessibility (optional, asked for at first launch): used only to type the login the user picked into the app in front, to paste a chosen clip, and to place the picker at the text cursor. Without it the picker still works and leaves the item on the clipboard for the user to paste.
+
+App Sandbox: no temporary exception entitlements. The bundled helpers hushd (the sync engine) and hush (its command line) are in Contents/MacOS, signed with com.apple.security.inherit, and run inside the app's sandbox; hushd stops when the user quits Hush. Network client and server are used to sync with the user's own devices on the local network (Bonjour, _hush._udp), Bluetooth to reach them when there is no shared network, and user-selected files for backups, imports and exports.
+
+Syncing needs a second device running Hush (iPhone, iPad, Linux, Windows, Android or another Mac); it is optional for review.

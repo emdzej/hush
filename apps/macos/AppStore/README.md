@@ -29,5 +29,5 @@ and after. 2880 × 1800.
 
 `fastlane deliver --platform osx` stops when the version has no App Review details yet, so the macOS version's
 text and screenshots were set through the App Store Connect API (version localizations, an `APP_DESKTOP`
-screenshot set per locale). By hand: App Review notes (`apps/ios/AppStore/review_notes.txt`) and contact details,
+screenshot set per locale). By hand: App Review notes (`review_notes.txt`, the Mac's own) and contact details,
 the build, and its export compliance.
