@@ -39,7 +39,7 @@ In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and ty
 
 ### Install
 
-Get Hush from the [Mac App Store](https://apps.apple.com/app/id6845405760): buying it once covers Mac, iPhone and iPad. Or build it:
+**Coming soon to the Mac App Store**: one purchase will cover Mac, iPhone and iPad. Until then, build it:
 
 ```sh
 cd apps/macos && ./build-app.sh     # Xcode build: build/Hush.app with its extensions, hushd and hush
@@ -121,6 +121,8 @@ A Rust and Slint app with a tray icon, global shortcuts (Ctrl+Alt+V pastes the n
 ## Android
 
 A Kotlin and Jetpack Compose app (Material 3, with your wallpaper's colours) on the same engine, with the same four tabs as on iPhone, an **Autofill service** and a **clips keyboard**. Android lets an app read the clipboard only while it is in front, so you send a clip with the send button in Clips; there is no background capture.
+
+**Coming soon to Google Play.** Until then, build it from `apps/android`.
 
 <div class="shots phones">
 <figure><img src="/screens/android-clips.png" alt="Clips on Android" /><figcaption>Clips from your other devices; an image is fetched when you open it.</figcaption></figure>

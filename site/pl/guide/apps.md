@@ -39,7 +39,7 @@ W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybieraj�
 
 ### Instalacja
 
-Hush jest w [Mac App Store](https://apps.apple.com/app/id6845405760): jeden zakup obejmuje Maca, iPhone'a i iPada. Można też zbudować go samodzielnie:
+**Już wkrótce w Mac App Store**: jeden zakup obejmie Maca, iPhone'a i iPada. Do tego czasu można zbudować go samodzielnie:
 
 ```sh
 cd apps/macos && ./build-app.sh     # budowanie w Xcode: build/Hush.app z rozszerzeniami, hushd i hush
@@ -121,6 +121,8 @@ Aplikacja w Ruście i Slint z ikoną w zasobniku, globalnymi skrótami (Ctrl+Alt
 ## Android
 
 Aplikacja w Kotlinie i Jetpack Compose (Material 3, w kolorach Twojej tapety) na tym samym silniku, z tymi samymi czterema kartami co na iPhonie, **usługą autouzupełniania** i **klawiaturą ze schowkiem**. Android pozwala aplikacji czytać schowek tylko wtedy, gdy jest na wierzchu, więc element wysyłasz przyciskiem wysyłania w Schowku; nie ma przechwytywania w tle.
+
+**Już wkrótce w Google Play.** Do tego czasu zbudujesz ją z `apps/android`.
 
 <div class="shots phones">
 <figure><img src="/screens/pl/android-clips.png" alt="Schowek na Androidzie" /><figcaption>Elementy z innych urządzeń; obraz jest pobierany, gdy go otworzysz.</figcaption></figure>

@@ -8,11 +8,11 @@ There are no published downloads yet: build the app for your platform from the s
 
 | Platform | How | Notes |
 |---|---|---|
-| **macOS** 14+, Apple silicon | The [Mac App Store](https://apps.apple.com/app/id6845405760) (one purchase with iPhone and iPad), or build it: `apps/macos/build-app.sh` | Menu bar app with global shortcuts. Asks for Accessibility so it can type passwords. |
+| **macOS** 14+, Apple silicon | The Mac App Store, coming soon (one purchase with iPhone and iPad); until then, build it: `apps/macos/build-app.sh` | Menu bar app with global shortcuts. Asks for Accessibility so it can type passwords. |
 | **Windows** 10/11 | `cargo build --release -p hush-win -p hush-daemon -p hush-cli` | Tray app; see [Apps](/guide/apps). |
 | **Linux** (GTK 4) | `cd apps/linux && cargo build --release` | X11 fully, Wayland with limits; see [Apps](/guide/apps). |
-| **iPhone / iPad** | `apps/ios`: `./build-rust.sh`, `xcodegen generate`, build in Xcode | Keyboard and AutoFill extensions, Share to Hush. |
-| **Android** 8+ | `apps/android`: `./build-rust.sh`, then `./gradlew assembleDebug` | Autofill service and a clips keyboard. |
+| **iPhone / iPad** | The App Store, coming soon; until then `apps/ios`: `./build-rust.sh`, `xcodegen generate`, build in Xcode | Keyboard and AutoFill extensions, Share to Hush. |
+| **Android** 8+ | Google Play, coming soon; until then `apps/android`: `./build-rust.sh`, then `./gradlew assembleDebug` | Autofill service and a clips keyboard. |
 | **Command line** | `cargo build --release` | `hushd` and `hush` in `target/release/`, on any of the above. |
 
 Start Hush once it is installed. On a desktop it lives in the menu bar or tray; the window opens by itself the first time.
@@ -20,7 +20,7 @@ Start Hush once it is installed. On a desktop it lives in the menu bar or tray; 
 What the install scripts set up, so you know what to remove by hand if you built from source:
 
 - **Linux:** the programs in `~/.local/bin`, a systemd user service (`hush.service`) that runs `hushd` in your desktop session, a menu entry and an autostart entry.
-- **macOS:** the app comes from the Mac App Store and runs its own `hushd`; no script is needed. The `hush-cli-macos` package's `install.sh` is for the command line on its own: `hushd` and `hush` in `~/.local/share/hush-cli`, linked from `/usr/local/bin`, and a login agent that keeps `hushd` running.
+- **macOS:** the app (from the Mac App Store once it is out, or built yourself) runs its own `hushd`; no script is needed. The `hush-cli-macos` package's `install.sh` is for the command line on its own: `hushd` and `hush` in `~/.local/share/hush-cli`, linked from `/usr/local/bin`, and a login agent that keeps `hushd` running.
 - **Windows:** the programs in `%LOCALAPPDATA%\Programs\Hush`, added to your PATH, a Start menu shortcut, and start at sign-in (the same switch as in the app's Settings).
 
 ## 2. Your first device
