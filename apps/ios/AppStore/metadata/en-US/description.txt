@@ -1,0 +1,19 @@
+I wanted my clipboard and my passwords on all my devices without handing them to somebody's cloud. So I built Hush.
+
+Hush keeps your clipboard history and your passwords on your own devices — iPhone, iPad, Mac, Linux, Windows and Android — and syncs them directly between them. On your Wi-Fi, over a VPN such as a tailnet, or over Bluetooth when there is no shared network at all. There is no Hush server. There is no account to create. Nothing to subscribe to.
+
+What does it do on iPhone?
+
+Clipboard — send what you copied to your other devices with one tap, and paste what they copied with the Hush keyboard.
+
+Passwords — logins with one-time codes (TOTP), API keys and other credentials with your own labelled fields, and Wi-Fi networks you can share as a QR code. AutoFill fills them in Safari and in apps.
+
+Devices — a new device joins by comparing a six-digit code on both screens. You approve it; nobody else can.
+
+How safe is it?
+
+Every connection is encrypted and authenticated with the device's own key. Data at rest is encrypted, and its key lives in the Keychain. Face ID is asked before a password is shown or copied. Copied passwords clear from the pasteboard after 30 seconds and stay out of Universal Clipboard. Your identity is a 24-word recovery phrase that only you hold — lose every device and those words bring everything back from a backup.
+
+Hush is free software under the GNU GPL. The code is on GitHub, so you don't have to take my word for any of this.
+
+Designed and built in Poland by Michał Jaskólski.

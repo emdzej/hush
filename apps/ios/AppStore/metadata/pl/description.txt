@@ -1,0 +1,19 @@
+Schowek i hasła na wszystkich moich urządzeniach, bez oddawania ich czyjejś chmurze — tak powstał Hush.
+
+Hush trzyma historię schowka i hasła na twoich urządzeniach — iPhonie, iPadzie, Macu, Linuksie, Windowsie i Androidzie — i synchronizuje je bezpośrednio między nimi. W twojej sieci Wi-Fi, przez VPN, na przykład tailnet, albo przez Bluetooth, gdy wspólnej sieci nie ma wcale. Nie ma serwera Hush. Nie ma konta do zakładania. Nie ma czego subskrybować.
+
+Co robi na iPhonie?
+
+Schowek — jednym dotknięciem wysyłasz skopiowany tekst na inne urządzenia, a to, co skopiowały one, wklejasz klawiaturą Hush.
+
+Hasła — loginy z kodami jednorazowymi (TOTP), klucze API i inne poświadczenia z własnymi, opisanymi polami oraz sieci Wi-Fi, które można udostępnić kodem QR. Autouzupełnianie wpisuje je w Safari i w aplikacjach.
+
+Urządzenia — nowe urządzenie dołącza po porównaniu sześciocyfrowego kodu na obu ekranach. Zatwierdzasz je ty i nikt inny.
+
+Czy to bezpieczne?
+
+Każde połączenie jest szyfrowane i uwierzytelniane kluczem urządzenia. Dane na dysku są zaszyfrowane, a ich klucz leży w pęku kluczy. Przed pokazaniem lub skopiowaniem hasła Hush prosi o Face ID. Skopiowane hasła znikają ze schowka po 30 sekundach i nie trafiają do Uniwersalnego schowka. Twoja tożsamość to 24 słowa odzyskiwania, które masz tylko ty — nawet po utracie wszystkich urządzeń te słowa przywrócą wszystko z kopii zapasowej.
+
+Hush to wolne oprogramowanie na licencji GNU GPL. Kod jest na GitHubie, więc nie musisz wierzyć mi na słowo.
+
+Zaprojektowane i zbudowane w Polsce przez Michała Jaskólskiego.

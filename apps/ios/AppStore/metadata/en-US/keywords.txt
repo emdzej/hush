@@ -1,0 +1,1 @@
+clipboard,password manager,sync,autofill,2fa,totp,one-time code,wifi,offline,local,private,keyboard
