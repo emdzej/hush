@@ -86,6 +86,7 @@
 .hush-steps b { display: block; font-size: 15px; margin-bottom: 6px; }
 .hush-steps .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; margin-bottom: 10px; font-weight: 700; font-size: 13px; background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); }
 .hush-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.hush-soon { margin: 14px 0 0; font-size: 15px; color: var(--vp-c-text-2); }
 .hush-pills span { padding: 5px 14px; border-radius: 999px; font-size: 13px; border: 1px solid var(--vp-c-divider); background: var(--vp-c-bg-soft); }
 .VPHome .vp-doc { max-width: 1152px; margin: 0 auto; padding: 24px 24px 64px; }
 .VPHome .vp-doc h2 { border-top: 0; margin-top: 40px; letter-spacing: -0.01em; }

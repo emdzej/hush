@@ -58,10 +58,12 @@ And there is no subscription. No monthly cost, no premium tier. Hush is free and
 
 <div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS and iPadOS</span><span>Android</span><span>LAN</span><span>Tailscale</span><span>Bluetooth</span></div>
 
+<p class="hush-soon">Coming soon to the <strong>App Store</strong> (iPhone, iPad and Mac) and <strong>Google Play</strong> (Android).</p>
+
 ## Private by construction
 
 Your devices form a small network that only you can join: a new device must be approved by one you already trust. There is no server to breach, no account to phish and no telemetry. If you lose every device, the 24-word recovery key is how you get back in, and nobody else can.
 
 ::: tip Early days
-Hush runs on macOS, Windows, Linux, iOS and Android, but it is young: expect rough edges. Follow along on [GitHub](https://github.com/emdzej/hush).
+Hush runs on macOS, Windows, Linux, iOS and Android, but it is young: expect rough edges. The App Store and Google Play versions are coming soon. Follow along on [GitHub](https://github.com/emdzej/hush).
 :::

@@ -58,10 +58,12 @@ I nie ma abonamentu. Żadnych miesięcznych opłat, żadnej wersji premium. Hush
 
 <div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS i iPadOS</span><span>Android</span><span>Sieć lokalna</span><span>Tailscale</span><span>Bluetooth</span></div>
 
+<p class="hush-soon">Już wkrótce w <strong>App Store</strong> (iPhone, iPad i Mac) i w <strong>Google Play</strong> (Android).</p>
+
 ## Prywatność z założenia
 
 Twoje urządzenia tworzą małą sieć, do której dołączysz tylko Ty: nowe urządzenie musi zatwierdzić jedno z już zaufanych. Nie ma serwera do włamania, konta do wyłudzenia ani telemetrii. Jeśli stracisz wszystkie urządzenia, wrócisz dzięki 24-wyrazowemu kluczowi odzyskiwania, a nikt inny tego nie zrobi.
 
 ::: tip Wczesna faza
-Hush działa na macOS, Windows, Linuksie, iOS i Androidzie, ale jest młody: spodziewaj się niedoróbek. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
+Hush działa na macOS, Windows, Linuksie, iOS i Androidzie, ale jest młody: spodziewaj się niedoróbek. Wersje z App Store i Google Play już wkrótce. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
 :::
