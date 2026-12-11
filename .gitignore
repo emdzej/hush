@@ -7,3 +7,7 @@ assets/candidates/
 .claude/worktrees/
 apps/macos/HushMacApp.xcodeproj/
 __pycache__/
+
+# App Store submission material (text, screenshots, review notes) lives outside the repository
+apps/ios/AppStore/
+apps/macos/AppStore/

@@ -1,3 +1,0 @@
-Hush needs no account and no server. To try it on a single device: on the Welcome screen enter any name under "This is my first device" and tap Create identity. Note the 24 recovery words (or skip). Then add a password on the Passwords tab, try AutoFill (Settings > General > AutoFill & Passwords > Hush) and the Hush keyboard (Settings > General > Keyboard > Keyboards > Add New Keyboard > Hush).
-
-Syncing needs a second device running Hush (Mac, Linux, Windows, Android or another iPhone or iPad) on the same network or nearby over Bluetooth; it is optional for review. Local network access is used only to find the user's own devices, Bluetooth only to reach them, and the camera only to scan QR codes.
