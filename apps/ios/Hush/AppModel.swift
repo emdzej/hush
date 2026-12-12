@@ -33,6 +33,10 @@ final class AppModel: ObservableObject {
     @Published var failure: String?
 
     private var hush: Hush?
+    /// Whether the engine should be running (the app is in front), and whether a start is under way. A start
+    /// that finishes after the app went to the background shuts the engine down again at once.
+    private var wanted = false
+    private var starting = false
     private var poller: Task<Void, Never>?
     private let queue = DispatchQueue(label: "app.hush.engine", qos: .userInitiated)
     private var lastIdentitySync = ""
@@ -44,13 +48,17 @@ final class AppModel: ObservableObject {
     // MARK: lifecycle
 
     func start() {
-        guard hush == nil else { return }
+        wanted = true
+        guard hush == nil, !starting else { return }
+        starting = true
         let dir = HushShared.dataDir.path
         let group = HushShared.keychainGroup
         let name = UIDevice.current.name
         Task {
+            defer { starting = false }
             do {
                 let h = try await run { try Hush.start(dataDir: dir, deviceName: name, keychainGroup: group, useFileKeystore: false, listenPort: 0, discovery: false) }
+                guard wanted else { h.shutdown(); return }
                 hush = h
                 // The clips keyboard reads the database key from a group of its own (L33).
                 if let from = group, let to = HushShared.clipsGroup { try? publishClipKey(fromGroup: from, toGroup: to) }
@@ -66,6 +74,10 @@ final class AppModel: ObservableObject {
     /// Stop networking and release the database. Called when the app goes to the background: iOS kills
     /// apps that are suspended while holding a lock on a database in a shared container.
     func stop() {
+        wanted = false
+        // Finish releasing the database before iOS suspends the app.
+        let task = UIApplication.shared.beginBackgroundTask(withName: "Hush stop")
+        defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task) } }
         poller?.cancel()
         poller = nil
         bonjour?.stop()

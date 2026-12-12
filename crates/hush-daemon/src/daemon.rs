@@ -539,6 +539,10 @@ impl Daemon {
         }
         self.inner.node.close();
         self.inner.link_node.close();
+        // Release the database file and its locks now rather than when the last reference goes.
+        if let Ok(mut s) = self.inner.store.lock() {
+            s.close();
+        }
     }
 
     fn is_closed(&self) -> bool {

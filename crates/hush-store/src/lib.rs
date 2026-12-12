@@ -107,6 +107,14 @@ impl Store {
         Self::init(db, key)
     }
 
+    /// Close the database file now, releasing its locks (iOS kills an app suspended while holding a lock on a
+    /// file in a shared container). Later calls see an empty in-memory database and fail.
+    pub fn close(&mut self) {
+        if let Ok(empty) = Connection::open_in_memory() {
+            let _ = std::mem::replace(&mut self.db, empty).close();
+        }
+    }
+
     pub fn open_in_memory(key: &SecretKey) -> Result<Self> {
         Self::init(Connection::open_in_memory()?, key)
     }
