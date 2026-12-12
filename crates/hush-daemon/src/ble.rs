@@ -63,7 +63,10 @@ async fn run(d: Daemon) -> Result<(), String> {
     while let Some(ev) = events.next().await {
         match ev {
             CentralEvent::DeviceDiscovered(id) | CentralEvent::DeviceUpdated(id) | CentralEvent::ServicesAdvertisement { id, .. } => {
-                if !d.initialized() || !worth_trying(&state, &id) {
+                // The scan filter is a hint: BlueZ and Windows also report devices they already know (headphones,
+                // watches), and connecting to those makes them ask to pair. Only a device that advertises the Hush
+                // service is worth a connection.
+                if !d.initialized() || !advertises_hush(&adapter, &id).await || !worth_trying(&state, &id) {
                     continue;
                 }
                 let (d, adapter, state) = (d.clone(), adapter.clone(), state.clone());
@@ -95,6 +98,12 @@ async fn run(d: Daemon) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Whether the device's latest advertisement lists the Hush service.
+async fn advertises_hush(adapter: &Adapter, id: &PeripheralId) -> bool {
+    let Ok(p) = adapter.peripheral(id).await else { return false };
+    matches!(p.properties().await, Ok(Some(props)) if props.services.contains(&uuid(ble::SERVICE)))
 }
 
 /// Not already linked or being linked, and not a stranger seen in the last 15 minutes.
