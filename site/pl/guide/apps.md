@@ -39,7 +39,7 @@ W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybieraj�
 
 ### Instalacja
 
-**Już wkrótce w Mac App Store**: jeden zakup obejmie Maca, iPhone'a i iPada. Do tego czasu można zbudować go samodzielnie:
+**Już wkrótce w Mac App Store**: [zakup w App Store](https://apps.apple.com/app/id6845405760) na iPhone'a i iPada obejmie też Maca. Do tego czasu można zbudować go samodzielnie:
 
 ```sh
 cd apps/macos && ./build-app.sh     # budowanie w Xcode: build/Hush.app z rozszerzeniami, hushd i hush
@@ -55,6 +55,8 @@ Nadaj uprawnienie **Dostępność** w Ustawieniach systemowych > Prywatność i 
 ## iOS i iPadOS
 
 Aplikacja SwiftUI z wbudowanym silnikiem w Ruście, rozszerzenie klawiatury ze schowkiem, dostawca AutoFill dla haseł i rozszerzenie udostępniania. iOS nie ma globalnych skrótów i nie pozwala aplikacjom obserwować schowka w tle, więc na iOS wysyłasz przyciskiem albo arkuszem udostępniania, a wklejasz klawiaturą Hush.
+
+<a class="hush-badge" href="https://apps.apple.com/app/id6845405760"><img class="only-light" src="/badges/app-store-black-pl.svg" alt="Pobierz w App Store" /><img class="only-dark" src="/badges/app-store-white-pl.svg" alt="Pobierz w App Store" /></a>
 
 <div class="shots phones">
 <figure><img src="/screens/pl/ios-first-run.png" alt="Ekran powitalny Hush: utwórz tożsamość lub dołącz do wykrytego urządzenia" /><figcaption>Pierwsze uruchomienie: utwórz tożsamość albo dołącz do urządzenia znalezionego w sieci.</figcaption></figure>

@@ -39,7 +39,7 @@ In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and ty
 
 ### Install
 
-**Coming soon to the Mac App Store**: one purchase will cover Mac, iPhone and iPad. Until then, build it:
+**Coming soon to the Mac App Store**: the [App Store purchase](https://apps.apple.com/app/id6845405760) for iPhone and iPad will cover the Mac too. Until then, build it:
 
 ```sh
 cd apps/macos && ./build-app.sh     # Xcode build: build/Hush.app with its extensions, hushd and hush
@@ -55,6 +55,8 @@ Grant **Accessibility** in System Settings > Privacy & Security > Accessibility 
 ## iOS and iPadOS
 
 A SwiftUI app with the Rust engine embedded, a keyboard extension for clips, an AutoFill provider for passwords and a Share extension. iOS has no global shortcuts and does not let apps watch the clipboard in the background, so on iOS you send with a button or the share sheet and paste with the Hush keyboard.
+
+<a class="hush-badge" href="https://apps.apple.com/app/id6845405760"><img class="only-light" src="/badges/app-store-black-en.svg" alt="Download on the App Store" /><img class="only-dark" src="/badges/app-store-white-en.svg" alt="Download on the App Store" /></a>
 
 <div class="shots phones">
 <figure><img src="/screens/ios-first-run.png" alt="Hush welcome screen: create an identity or join a discovered device" /><figcaption>First run: create an identity or join a device found on the network.</figcaption></figure>

@@ -8,10 +8,10 @@ Gotowych paczek do pobrania jeszcze nie ma: zbuduj aplikację dla swojej platfor
 
 | Platforma | Jak | Uwagi |
 |---|---|---|
-| **macOS** 14+, Apple silicon | Mac App Store, już wkrótce (jeden zakup razem z iPhone'em i iPadem); do tego czasu ze źródeł: `apps/macos/build-app.sh` | Aplikacja w pasku menu ze skrótami globalnymi. Prosi o uprawnienie Dostępność, by wpisywać hasła. |
+| **macOS** 14+, Apple silicon | Mac App Store, już wkrótce (ten sam zakup co na iPhone'a i iPada); do tego czasu ze źródeł: `apps/macos/build-app.sh` | Aplikacja w pasku menu ze skrótami globalnymi. Prosi o uprawnienie Dostępność, by wpisywać hasła. |
 | **Windows** 10/11 | `cargo build --release -p hush-win -p hush-daemon -p hush-cli` | Aplikacja w zasobniku; zobacz [Aplikacje](/pl/guide/apps). |
 | **Linux** (GTK 4) | `cd apps/linux && cargo build --release` | X11 w pełni, Wayland z ograniczeniami; zobacz [Aplikacje](/pl/guide/apps). |
-| **iPhone / iPad** | App Store, już wkrótce; do tego czasu `apps/ios`: `./build-rust.sh`, `xcodegen generate`, budowanie w Xcode | Klawiatura, AutoFill i udostępnianie do Hush. |
+| **iPhone / iPad** | [App Store](https://apps.apple.com/app/id6845405760) (jeden zakup, także Mac, gdy wersja się pojawi); albo ze źródeł `apps/ios`: `./build-rust.sh`, `xcodegen generate`, budowanie w Xcode | Klawiatura, AutoFill i udostępnianie do Hush. |
 | **Android** 8+ | Google Play, już wkrótce; do tego czasu `apps/android`: `./build-rust.sh`, potem `./gradlew assembleDebug` | Usługa autouzupełniania i klawiatura ze schowkiem. |
 | **Wiersz poleceń** | `cargo build --release` | `hushd` i `hush` w `target/release/`, na każdej z powyższych. |
 

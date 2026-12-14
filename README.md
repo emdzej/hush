@@ -5,7 +5,9 @@
 A clipboard manager and a password manager for your own devices. No server, no account, no cloud, no subscription.
 Docs: <https://hush.emdzej.pl>. Design: [BRIEF.md](BRIEF.md).
 
-**Coming soon to the App Store** for iPhone, iPad and Mac (a one-time $4.99, one purchase for all three) and **to Google Play** for Android. Everything else, including the `hush` command line for macOS, is a free download from [Releases](https://github.com/emdzej/hush/releases) or a build from source.
+[![Download on the App Store](site/public/badges/app-store-black-en.svg)](https://apps.apple.com/app/id6845405760)
+
+**On the App Store** for iPhone and iPad (a one-time $4.99; the same purchase will cover the Mac version, coming soon), and **coming soon to Google Play** for Android. Everything else, including the `hush` command line for macOS, is a free download from [Releases](https://github.com/emdzej/hush/releases) or a build from source.
 
 ## Status: early, on every platform
 

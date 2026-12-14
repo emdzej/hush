@@ -132,3 +132,13 @@ body::before {
 .dark body::before { background-image: url(/mesh-dark.svg); opacity: 0.05; }
 /* Keep page content above the watermark. */
 #app { position: relative; z-index: 1; }
+
+/* App Store badge (Apple's artwork, black on light, white on dark). */
+.hush-get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 18px 0 0; }
+.hush-get .hush-soon { margin: 0; }
+.hush-badge { display: inline-block; line-height: 0; margin: 8px 0; }
+.hush-badge img { height: 48px; width: auto; }
+.vp-doc .hush-badge { border: 0; }
+.only-dark { display: none; }
+.dark .only-dark { display: inline; }
+.dark .only-light { display: none; }

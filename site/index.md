@@ -31,7 +31,7 @@ You don't need a cloud service to have your passwords and your clipboard on all 
 
 What about the laptop at the office, or the phone on mobile data? Put them on a private network such as [Tailscale](https://tailscale.com) and they stay in the mesh, wherever they are.
 
-And there is no subscription. No monthly cost, no premium tier. Hush is free and open source under the GPL v3. The app for iPhone, iPad and Mac will cost a one-time $4.99 on the App Store (coming soon), one purchase for all three, which covers Apple's developer fee; on every other system it's a free download. The Android app is coming soon to Google Play.
+And there is no subscription. No monthly cost, no premium tier. Hush is free and open source under the GPL v3. The app for iPhone and iPad costs a one-time $4.99 on the [App Store](https://apps.apple.com/app/id6845405760), and the same purchase will cover the Mac version when it arrives; the price covers Apple's developer fee. On every other system it's a free download. The Android app is coming soon to Google Play.
 
 ## See it
 
@@ -58,12 +58,12 @@ And there is no subscription. No monthly cost, no premium tier. Hush is free and
 
 <div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS and iPadOS</span><span>Android</span><span>LAN</span><span>Tailscale</span><span>Bluetooth</span></div>
 
-<p class="hush-soon">Coming soon to the <strong>App Store</strong> (iPhone, iPad and Mac) and <strong>Google Play</strong> (Android).</p>
+<div class="hush-get"><a class="hush-badge" href="https://apps.apple.com/app/id6845405760"><img class="only-light" src="/badges/app-store-black-en.svg" alt="Download on the App Store" /><img class="only-dark" src="/badges/app-store-white-en.svg" alt="Download on the App Store" /></a><p class="hush-soon">For iPhone and iPad; Mac coming soon. Android coming soon to <strong>Google Play</strong>.</p></div>
 
 ## Private by construction
 
 Your devices form a small network that only you can join: a new device must be approved by one you already trust. There is no server to breach, no account to phish and no telemetry. If you lose every device, the 24-word recovery key is how you get back in, and nobody else can.
 
 ::: tip Early days
-Hush runs on macOS, Windows, Linux, iOS and Android, but it is young: expect rough edges. The App Store and Google Play versions are coming soon. Follow along on [GitHub](https://github.com/emdzej/hush).
+Hush runs on macOS, Windows, Linux, iOS and Android, but it is young: expect rough edges. Hush for iPhone and iPad is on the [App Store](https://apps.apple.com/app/id6845405760); the Mac and Google Play versions are coming soon. Follow along on [GitHub](https://github.com/emdzej/hush).
 :::

@@ -31,7 +31,7 @@ Nie potrzebujesz usługi w chmurze, żeby mieć hasła i schowek na wszystkich s
 
 A laptop w biurze albo telefon na danych komórkowych? Dodaj je do prywatnej sieci, takiej jak [Tailscale](https://tailscale.com), a zostaną w sieci Hush, gdziekolwiek są.
 
-I nie ma abonamentu. Żadnych miesięcznych opłat, żadnej wersji premium. Hush jest darmowy i otwarty, na licencji GPL v3. Aplikacja na iPhone'a, iPada i Maca będzie kosztować w App Store (już wkrótce) jednorazowo 4,99 USD (w Polsce około 25 zł), jeden zakup na wszystkie trzy, co pokrywa opłatę deweloperską Apple; na pozostałe systemy pobierzesz ją za darmo. Aplikacja na Androida już wkrótce trafi do Google Play.
+I nie ma abonamentu. Żadnych miesięcznych opłat, żadnej wersji premium. Hush jest darmowy i otwarty, na licencji GPL v3. Aplikacja na iPhone'a i iPada kosztuje w [App Store](https://apps.apple.com/app/id6845405760) jednorazowo 4,99 USD (w Polsce około 25 zł), a ten sam zakup obejmie wersję na Maca, gdy się pojawi; cena pokrywa opłatę deweloperską Apple. Na pozostałe systemy pobierzesz ją za darmo. Aplikacja na Androida już wkrótce trafi do Google Play.
 
 ## Zobacz
 
@@ -58,12 +58,12 @@ I nie ma abonamentu. Żadnych miesięcznych opłat, żadnej wersji premium. Hush
 
 <div class="hush-pills"><span>macOS</span><span>Windows</span><span>Linux</span><span>iOS i iPadOS</span><span>Android</span><span>Sieć lokalna</span><span>Tailscale</span><span>Bluetooth</span></div>
 
-<p class="hush-soon">Już wkrótce w <strong>App Store</strong> (iPhone, iPad i Mac) i w <strong>Google Play</strong> (Android).</p>
+<div class="hush-get"><a class="hush-badge" href="https://apps.apple.com/app/id6845405760"><img class="only-light" src="/badges/app-store-black-pl.svg" alt="Pobierz w App Store" /><img class="only-dark" src="/badges/app-store-white-pl.svg" alt="Pobierz w App Store" /></a><p class="hush-soon">Na iPhone'a i iPada; wersja na Maca już wkrótce. Na Androida już wkrótce w <strong>Google Play</strong>.</p></div>
 
 ## Prywatność z założenia
 
 Twoje urządzenia tworzą małą sieć, do której dołączysz tylko Ty: nowe urządzenie musi zatwierdzić jedno z już zaufanych. Nie ma serwera do włamania, konta do wyłudzenia ani telemetrii. Jeśli stracisz wszystkie urządzenia, wrócisz dzięki 24-wyrazowemu kluczowi odzyskiwania, a nikt inny tego nie zrobi.
 
 ::: tip Wczesna faza
-Hush działa na macOS, Windows, Linuksie, iOS i Androidzie, ale jest młody: spodziewaj się niedoróbek. Wersje z App Store i Google Play już wkrótce. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
+Hush działa na macOS, Windows, Linuksie, iOS i Androidzie, ale jest młody: spodziewaj się niedoróbek. Hush na iPhone'a i iPada jest w [App Store](https://apps.apple.com/app/id6845405760); wersje na Maca i z Google Play już wkrótce. Śledź postępy na [GitHubie](https://github.com/emdzej/hush).
 :::
