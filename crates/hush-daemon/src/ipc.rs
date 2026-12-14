@@ -198,6 +198,10 @@ pub async fn handle(d: &Daemon, req: IpcReq) -> Result<Value> {
             json!({ "paused": paused })
         }
         SameSite { urls, service } => json!(urls.iter().map(|u| hush_vault::site::same_site(u, &service)).collect::<Vec<_>>()),
+        ClipKeep { keep_ms, keep_count } => {
+            d.set_clip_keep(keep_ms, keep_count)?;
+            json!({ "clip_keep_ms": keep_ms, "clip_keep_count": keep_count })
+        }
         Previews { on } => {
             d.set_previews(on)?;
             json!({ "previews": on })

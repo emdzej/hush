@@ -55,6 +55,9 @@ pub enum IpcReq {
     Pause { paused: bool },
     /// Announce text clips with a preview of their first characters (off by default).
     Previews { on: bool },
+    /// Keep clips for `keep_ms` (also how long this device's own clips last everywhere) and at most
+    /// `keep_count` of them (0: no limit).
+    ClipKeep { keep_ms: u64, keep_count: u32 },
     /// For each URL, whether a login saved for it belongs to the site `service` (Public Suffix List rules).
     SameSite { urls: Vec<String>, service: String },
     /// Put a password or one-time code on this computer's clipboard, marked so clipboard managers (hushd's own

@@ -24,6 +24,9 @@ public struct HushStatus: Codable, Equatable {
     public var paused: Bool?
     /// Text clips are announced with a preview; absent from older daemons (which always sent one).
     public var previews: Bool?
+    /// How long clips are kept (ms) and the most kept (0: no limit); absent from older daemons (24 h, no limit).
+    public var clipKeepMs: UInt64?
+    public var clipKeepCount: UInt32?
     public var keyEpoch: UInt32?
     /// hushd is locked: revealing, exporting, deleting, approving and removing need Touch ID or the password.
     public var locked: Bool?

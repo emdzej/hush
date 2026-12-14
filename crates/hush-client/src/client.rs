@@ -143,6 +143,11 @@ impl Client {
     }
 
     /// Announce text clips with a preview of their first characters (off by default).
+    /// Keep clips for `keep_ms` and at most `keep_count` of them (0: no limit).
+    pub async fn set_clip_keep(&self, keep_ms: u64, keep_count: u32) -> Result<(), Error> {
+        self.raw(IpcReq::ClipKeep { keep_ms, keep_count }).await.map(drop)
+    }
+
     pub async fn set_previews(&self, on: bool) -> Result<(), Error> {
         self.raw(IpcReq::Previews { on }).await.map(drop)
     }

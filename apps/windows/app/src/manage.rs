@@ -14,6 +14,10 @@ use hush_win_core::phrase;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
 use std::time::Duration;
+
+/// The choices offered for how long, and how many, clips are kept (in the order of the drop-downs).
+const KEEP_FOR_MS: [u64; 4] = [10 * 60_000, 3_600_000, 8 * 3_600_000, 24 * 3_600_000];
+const KEEP_COUNT: [u32; 5] = [10, 25, 50, 100, 0];
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -359,6 +363,9 @@ impl Manage {
                 self.own_key = st.device_key.clone();
                 self.win.set_paused(st.paused);
                 self.win.set_previews(st.previews);
+                let keep_ms = if st.clip_keep_ms == 0 { KEEP_FOR_MS[3] } else { st.clip_keep_ms };
+                self.win.set_keep_for_index(KEEP_FOR_MS.iter().position(|&v| v == keep_ms).map_or(-1, |i| i as i32));
+                self.win.set_keep_count_index(KEEP_COUNT.iter().position(|&v| v == st.clip_keep_count).map_or(-1, |i| i as i32));
                 self.win.set_service_text(s(&if st.initialized {
                     trf!("{device} · {connected} of {total} devices connected", device = st.device_name, connected = st.connected + 1, total = st.devices.max(1))
                 } else {
@@ -1493,6 +1500,20 @@ impl Manage {
         });
     }
 
+    fn keep_changed(&mut self, for_index: i32, count_index: i32) {
+        let (Some(&ms), Some(&count)) = (KEEP_FOR_MS.get(for_index.max(0) as usize), KEEP_COUNT.get(count_index.max(0) as usize)) else { return };
+        if for_index < 0 || count_index < 0 {
+            return;
+        }
+        let client = self.client.clone();
+        self.spawn(async move { client.set_clip_keep(ms, count).await.map_err(|e| e.to_string()) }, |m, r| {
+            if let Err(e) = r {
+                m.error(e);
+            }
+            m.poll();
+        });
+    }
+
     fn previews_toggled(&mut self, on: bool) {
         let client = self.client.clone();
         self.spawn(async move { client.set_previews(on).await.map_err(|e| e.to_string()) }, |m, r| {
@@ -1602,6 +1623,7 @@ impl Manage {
 
         w.on_pause_toggled(|b| on_ui(move |m| m.pause_toggled(b)));
         w.on_previews_toggled(|b| on_ui(move |m| m.previews_toggled(b)));
+        w.on_keep_changed(|f, c| on_ui(move |m| m.keep_changed(f, c)));
         w.on_autostart_toggled(|b| on_ui(move |m| m.autostart_toggled(b)));
     }
 

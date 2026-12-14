@@ -207,12 +207,32 @@
         }
       }
     },
+    "%llu h": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%llu godz."
+          }
+        }
+      }
+    },
     "%llu h ago": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "%llu godz. temu"
+          }
+        }
+      }
+    },
+    "%llu min": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%llu min"
           }
         }
       }
@@ -240,6 +260,26 @@
     "%u": {
       "shouldTranslate": false
     },
+    "1 hour": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 godzinę"
+          }
+        }
+      }
+    },
+    "10 minutes": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 minut"
+          }
+        }
+      }
+    },
     "100.64.0.7:4433": {
       "shouldTranslate": false
     },
@@ -253,12 +293,32 @@
         }
       }
     },
+    "24 hours": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24 godziny"
+          }
+        }
+      }
+    },
     "24 words": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
             "value": "24 słowa"
+          }
+        }
+      }
+    },
+    "8 hours": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 godzin"
           }
         }
       }
@@ -1195,16 +1255,6 @@
         }
       }
     },
-    "From this Mac…": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z tego Maca…"
-          }
-        }
-      }
-    },
     "Generate": {
       "localizations": {
         "pl": {
@@ -1311,6 +1361,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopia Hush.hush"
+          }
+        }
+      }
+    },
+    "Hush could not keep access to that folder. Choose another one.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hush nie ma już dostępu do tego folderu. Wybierz inny."
           }
         }
       }
@@ -1639,6 +1699,16 @@
         }
       }
     },
+    "Inside Hush only": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko w Hush"
+          }
+        }
+      }
+    },
     "Install Hush on the new device and choose “Join a network”. It finds this Mac by itself on the same network, shows a 6-digit code, and the request appears here for you to approve.": {
       "localizations": {
         "pl": {
@@ -1714,7 +1784,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje."
+            "value": "Dołączanie anulowane. Jeśli pojawił się nieoczekiwany kod, inne urządzenie może podszywać się pod Twoje."
           }
         }
       }
@@ -1739,32 +1809,22 @@
         }
       }
     },
-    "Join on this Mac": {
+    "Keep at most": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Połącz na tym Macu"
+            "value": "Przechowuj najwyżej"
           }
         }
       }
     },
-    "Joining %@": {
+    "Keep clips for": {
       "localizations": {
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Łączenie z %@"
-          }
-        }
-      }
-    },
-    "Joining…": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Łączenie…"
+            "value": "Przechowuj elementy przez"
           }
         }
       }
@@ -2055,6 +2115,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Brak elementów z ostatnich 24 godzin"
+          }
+        }
+      }
+    },
+    "No limit": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bez limitu"
           }
         }
       }
@@ -2539,6 +2609,16 @@
         }
       }
     },
+    "Pinned clips are always kept. The time also sets how long what you copy here stays on your other devices.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypięte elementy są zawsze zachowywane. Czas określa też, jak długo to, co tu skopiujesz, zostaje na pozostałych urządzeniach."
+          }
+        }
+      }
+    },
     "Point a phone's camera at this code to join.": {
       "localizations": {
         "pl": {
@@ -2595,16 +2675,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odczytuje kod QR sieci Wi-Fi z obrazu w schowku, np. ze zdjęcia lub zrzutu ekranu"
-          }
-        }
-      }
-    },
-    "Reads the password of a network this Mac has joined; macOS asks for your password first": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odczytuje hasło sieci, z którą łączył się ten Mac; macOS najpierw zapyta o Twoje hasło"
           }
         }
       }
@@ -3291,16 +3361,6 @@
         }
       }
     },
-    "The hush command is missing from Hush.app": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "W Hush.app brakuje polecenia hush"
-          }
-        }
-      }
-    },
     "The other device approved. Confirm the code here to finish.": {
       "localizations": {
         "pl": {
@@ -3477,16 +3537,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dwa Twoje urządzenia usunęły się nawzajem. Wpisz 24 słowa odzyskiwania, aby to rozstrzygnąć: to usunięcie zostanie nimi podpisane, a urządzenie, które zostawiasz, wróci do Twojej sieci."
-          }
-        }
-      }
-    },
-    "Type the network's name first, then read its password from this Mac.": {
-      "localizations": {
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najpierw wpisz nazwę sieci, potem odczytaj jej hasło z tego Maca."
           }
         }
       }

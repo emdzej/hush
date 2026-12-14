@@ -97,6 +97,15 @@
     <string name="set_pause">Pause recording</string>
     <string name="set_previews">Show previews on my other devices</string>
     <string name="set_previews_note">When on, your other devices see the first 80 characters of text you send from here at once. When off, they see only that it is text and its size until you paste it there.</string>
+    <string name="set_keep_title">Clip history</string>
+    <string name="set_keep_for">Keep clips for</string>
+    <string name="set_keep_max">Keep at most</string>
+    <string name="set_keep_no_limit">No limit</string>
+    <string name="set_keep_10m">10 minutes</string>
+    <string name="set_keep_1h">1 hour</string>
+    <string name="set_keep_8h">8 hours</string>
+    <string name="set_keep_24h">24 hours</string>
+    <string name="set_keep_note">Pinned clips are always kept. The time also sets how long what you send from here stays on your other devices.</string>
     <string name="clip_text_size">Text, %1$s</string>
     <string name="clip_image_size">Image, %1$s</string>
     <string name="clip_file_size">File, %1$s</string>

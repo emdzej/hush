@@ -466,6 +466,11 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    func setClipKeep(ms: UInt64, count: UInt32) async {
+        await attempt { try await engine { try $0.setClipKeep(keepMs: ms, keepCount: count) } }
+        await refresh()
+    }
+
     func setPreviews(_ on: Bool) async {
         await attempt { try await engine { try $0.setPreviews(on: on) } }
         await refresh()

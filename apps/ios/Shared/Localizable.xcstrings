@@ -24,6 +24,26 @@
     "%lld. %@": {
       "shouldTranslate": false
     },
+    "%llu h": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%llu godz."
+          }
+        }
+      }
+    },
+    "%llu min": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%llu min"
+          }
+        }
+      }
+    },
     "%llu seconds left": {
       "localizations": {
         "en": {
@@ -82,6 +102,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Przywrócone hasła: %u"
+          }
+        }
+      }
+    },
+    "1 hour": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 godzinę"
+          }
+        }
+      }
+    },
+    "10 minutes": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 minut"
+          }
+        }
+      }
+    },
+    "24 hours": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24 godziny"
+          }
+        }
+      }
+    },
+    "8 hours": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 godzin"
           }
         }
       }
@@ -262,6 +322,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sprawdź ten kod na drugim urządzeniu"
+          }
+        }
+      }
+    },
+    "Clip history": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historia schowka"
           }
         }
       }
@@ -913,6 +983,26 @@
         }
       }
     },
+    "Keep at most": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przechowuj najwyżej"
+          }
+        }
+      }
+    },
+    "Keep clips for": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przechowuj elementy przez"
+          }
+        }
+      }
+    },
     "Key epoch": {
       "localizations": {
         "pl": {
@@ -1099,6 +1189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schowek jest pusty"
+          }
+        }
+      }
+    },
+    "No limit": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bez limitu"
           }
         }
       }
@@ -1412,6 +1512,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Przypnij"
+          }
+        }
+      }
+    },
+    "Pinned clips are always kept. The time also sets how long what you send from here stays on your other devices.": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypięte elementy są zawsze zachowywane. Czas określa też, jak długo to, co stąd wyślesz, zostaje na pozostałych urządzeniach."
           }
         }
       }

@@ -342,12 +342,16 @@ export component MainWindow inherits Window {
     // ---- settings
     in-out property <bool> paused;
     in-out property <bool> previews;
+    // Index into the "keep clips for" and "keep at most" choices; -1 for a value set elsewhere.
+    in-out property <int> keep-for-index: 3;
+    in-out property <int> keep-count-index: 4;
     in-out property <bool> autostart;
     in property <string> version;
     in property <string> hotkeys;
     in property <string> service-text;
     callback pause-toggled(bool);
     callback previews-toggled(bool);
+    callback keep-changed(int, int);
     callback autostart-toggled(bool);
 
     // Where some controls are on screen (window coordinates of their centre), so the self-test can click them
@@ -1089,6 +1093,33 @@ export component MainWindow inherits Window {
                             Text { text: @tr("When on, your other devices see the first 80 characters of text you copy here as soon as you copy it. When off, they see only that it is text and its size until you paste it there."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                         }
                         Switch { checked <=> root.previews; toggled => { root.previews-toggled(self.checked); } }
+                    }
+                }
+                Card {
+                    height: 150px;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 8px;
+                        Text { text: @tr("Clip history"); color: Theme.text; font-size: 15px; font-weight: 600; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text { text: @tr("Keep clips for"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                            ComboBox {
+                                model: [@tr("10 minutes"), @tr("1 hour"), @tr("8 hours"), @tr("24 hours")];
+                                current-index <=> root.keep-for-index;
+                                selected => { root.keep-changed(root.keep-for-index, root.keep-count-index); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text { text: @tr("Keep at most"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                            ComboBox {
+                                model: ["10", "25", "50", "100", @tr("No limit")];
+                                current-index <=> root.keep-count-index;
+                                selected => { root.keep-changed(root.keep-for-index, root.keep-count-index); }
+                            }
+                        }
+                        Text { text: @tr("Pinned clips are always kept. The time also sets how long what you copy here stays on your other devices."); color: Theme.sub; font-size: 12px; wrap: word-wrap; }
                     }
                 }
                 Card {

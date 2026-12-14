@@ -34,6 +34,11 @@ pub struct Status {
     /// Text clips are announced with a preview of their first characters (off by default).
     #[serde(default)]
     pub previews: bool,
+    /// How long clips are kept (ms; 0 from daemons that predate the setting) and the most kept (0: no limit).
+    #[serde(default)]
+    pub clip_keep_ms: u64,
+    #[serde(default)]
+    pub clip_keep_count: u32,
     /// Set while this device waits for another device to approve its join.
     #[serde(default)]
     pub joining_code: Option<String>,
@@ -332,6 +337,11 @@ impl Client {
     /// records it, and clears it after `secs` unless something else was copied meanwhile.
     pub fn copy_secret(&self, text: &str, secs: u64) -> Result<(), String> {
         self.call(json!({"cmd": "clipboard_secret", "text": text, "clear_after_secs": secs})).map(|_| ())
+    }
+
+    /// Keep clips for `ms` (also how long this computer's clips last everywhere) and at most `count` (0: no limit).
+    pub fn set_clip_keep(&self, ms: u64, count: u32) -> Result<(), String> {
+        self.call(json!({"cmd": "clip_keep", "keep_ms": ms, "keep_count": count})).map(|_| ())
     }
 
     pub fn set_previews(&self, on: bool) -> Result<(), String> {

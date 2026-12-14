@@ -316,10 +316,24 @@ impl Store {
 
     /// Delete expired, unpinned clips (metadata and cached content). Returns the count.
     pub fn prune(&self, now_ms: u64) -> Result<usize> {
-        let n = self.db.execute(
-            "DELETE FROM clips WHERE pinned = 0 AND expires_ms <= ?1",
-            [now_ms as i64],
+        self.prune_kept(now_ms, u64::MAX, 0)
+    }
+
+    /// Delete unpinned clips that expired, are older than `max_age_ms`, or are beyond the newest `max_count`
+    /// (0: no limit). Pinned clips are kept and do not count. Returns the count.
+    pub fn prune_kept(&self, now_ms: u64, max_age_ms: u64, max_count: u32) -> Result<usize> {
+        let cutoff = now_ms.saturating_sub(max_age_ms);
+        let mut n = self.db.execute(
+            "DELETE FROM clips WHERE pinned = 0 AND (expires_ms <= ?1 OR created_ms <= ?2)",
+            params![now_ms as i64, cutoff as i64],
         )?;
+        if max_count > 0 {
+            n += self.db.execute(
+                "DELETE FROM clips WHERE pinned = 0 AND id NOT IN
+                   (SELECT id FROM clips WHERE pinned = 0 ORDER BY created_ms DESC, id DESC LIMIT ?1)",
+                [max_count as i64],
+            )?;
+        }
         if n > 0 {
             // Copy the deletion out of the write-ahead log, so old pages holding the content do not linger there.
             let _ = self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
@@ -441,6 +455,24 @@ mod tests {
         assert!(s.clip(&[1; 16]).unwrap().is_none());
         assert_eq!(s.content(&[1; 16]).unwrap(), None);
         assert!(s.clip(&[2; 16]).unwrap().is_some());
+    }
+
+    #[test]
+    fn keep_limits_age_and_count_but_never_pinned() {
+        let s = Store::open_in_memory(&SecretKey::generate()).unwrap();
+        for n in 1..=5u8 {
+            s.put_clip(&meta(n, n as u64 * 100, 10_000, b"x")).unwrap();
+        }
+        s.set_pinned(&[1; 16], true).unwrap();
+        let ids = |rows: Vec<ClipRow>| rows.into_iter().map(|r| r.meta.id[0]).collect::<Vec<_>>();
+
+        // At most 2 unpinned: 5 and 4 stay, the pinned 1 stays and does not count.
+        assert_eq!(s.prune_kept(600, u64::MAX, 2).unwrap(), 2);
+        assert_eq!(ids(s.list_clips(600, 10).unwrap()), vec![5, 4, 1]);
+
+        // Older than 150 ms at time 600: 4 (created 400) goes, 5 (created 500) stays.
+        assert_eq!(s.prune_kept(600, 150, 0).unwrap(), 1);
+        assert_eq!(ids(s.list_clips(600, 10).unwrap()), vec![5, 1]);
     }
 
     #[test]

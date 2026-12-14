@@ -91,6 +91,11 @@ const MAX_DISCOVERED: usize = 256;
 pub const SECRET_TTL_MS: u64 = 60_000;
 
 const META_PREVIEWS: &str = "clip_previews";
+/// How long clips are kept (ms, little-endian u64) and how many at most (u32, 0 = no limit). Per device.
+const META_KEEP_MS: &str = "clip_keep_ms";
+const META_KEEP_COUNT: &str = "clip_keep_count";
+/// The shortest "keep clips for" accepted.
+pub const MIN_KEEP_MS: u64 = 60_000;
 /// Largest text clip this device reads to show its own preview.
 const LOCAL_SNIPPET_MAX: u64 = 64 * 1024;
 
@@ -296,6 +301,12 @@ pub struct Status {
     /// Text clips are announced with their first 80 characters. Off by default.
     #[serde(default)]
     pub previews: bool,
+    /// How long this device keeps clips, and the clips it copies last everywhere (ms).
+    #[serde(default)]
+    pub clip_keep_ms: u64,
+    /// The most clips this device keeps; 0 means no limit. Pinned clips do not count.
+    #[serde(default)]
+    pub clip_keep_count: u32,
     pub key_epoch: Option<u32>,
     /// When the last backup (automatic or not) was written.
     #[serde(default)]
@@ -569,6 +580,36 @@ impl Daemon {
         Ok(self.inner.store.lock().unwrap().meta_set(META_PREVIEWS, &[on as u8])?)
     }
 
+    /// How long clips are kept here (ms) and how many at most (0: no limit). The time also sets when the clips
+    /// this device copies expire on every device; it is never longer than the configured `clip_ttl_ms`.
+    pub fn clip_keep(&self) -> (u64, u32) {
+        let s = self.inner.store.lock().unwrap();
+        let max = self.inner.cfg.clip_ttl_ms;
+        let ms = match s.meta_get(META_KEEP_MS) {
+            Ok(Some(v)) if v.len() == 8 => u64::from_le_bytes(v[..8].try_into().unwrap()).clamp(MIN_KEEP_MS.min(max), max),
+            _ => max,
+        };
+        let count = match s.meta_get(META_KEEP_COUNT) {
+            Ok(Some(v)) if v.len() == 4 => u32::from_le_bytes(v[..4].try_into().unwrap()),
+            _ => 0,
+        };
+        (ms, count)
+    }
+
+    pub fn set_clip_keep(&self, keep_ms: u64, keep_count: u32) -> Result<()> {
+        let max = self.inner.cfg.clip_ttl_ms;
+        if keep_ms < MIN_KEEP_MS.min(max) || keep_ms > max {
+            return Err(Error::msg(format!("keep clips for between {} s and {} s", MIN_KEEP_MS.min(max) / 1000, max / 1000)));
+        }
+        {
+            let s = self.inner.store.lock().unwrap();
+            s.meta_set(META_KEEP_MS, &keep_ms.to_le_bytes())?;
+            s.meta_set(META_KEEP_COUNT, &keep_count.to_le_bytes())?;
+        }
+        self.prune()?;
+        Ok(())
+    }
+
     pub fn local_addr(&self) -> Result<SocketAddr> {
         Ok(self.inner.node.local_addr()?)
     }
@@ -600,6 +641,8 @@ impl Daemon {
             removal_conflict: self.inner.membership.read().unwrap().conflicts().next().is_some(),
             paused: self.inner.paused.load(std::sync::atomic::Ordering::Relaxed),
             previews: self.previews(),
+            clip_keep_ms: self.clip_keep().0,
+            clip_keep_count: self.clip_keep().1,
             key_epoch: self.inner.vault_keys.read().unwrap().keys().next_back().copied(),
             last_backup_ms: self.last_backup_ms(),
             backup_dir: self.backup_dir().map(|p| p.display().to_string()),
@@ -1621,6 +1664,7 @@ impl Daemon {
         }
         let id = hush_vault::new_id();
         let now = now_ms();
+        let keep_ms = self.clip_keep().0;
         // The preview is part of what is announced, so it is left out entirely while previews are off; this
         // device still shows one in its own list (`clip_list` reads the content it holds).
         let snippet = if concealed || !mime.starts_with("text/") || !self.previews() { None } else { Some(snippet_of(content)) };
@@ -1629,7 +1673,7 @@ impl Daemon {
             origin: self.device_key(),
             created_ms: now,
             // Secrets are short-lived; ordinary clips follow the retention setting.
-            expires_ms: now + if concealed { SECRET_TTL_MS.min(self.inner.cfg.clip_ttl_ms) } else { self.inner.cfg.clip_ttl_ms },
+            expires_ms: now + if concealed { SECRET_TTL_MS.min(keep_ms) } else { keep_ms },
             mime: mime.to_owned(),
             size: content.len() as u64,
             hash: Sha256::digest(content).into(),
@@ -1644,6 +1688,7 @@ impl Daemon {
             s.put_clip(&meta)?;
             s.set_content(&id, content)?;
         }
+        let _ = self.prune();
         self.broadcast(Req::PushClips(vec![meta]));
         Ok(id)
     }
@@ -1726,7 +1771,8 @@ impl Daemon {
     }
 
     pub fn prune(&self) -> Result<usize> {
-        Ok(self.inner.store.lock().unwrap().prune(now_ms())?)
+        let (ms, count) = self.clip_keep();
+        Ok(self.inner.store.lock().unwrap().prune_kept(now_ms(), ms, count)?)
     }
 
     // ---- networking ----------------------------------------------------------
@@ -2123,6 +2169,7 @@ impl Daemon {
                 let _ = self.inner.store.lock().unwrap().put_clip(&m);
             }
         }
+        let _ = self.prune();
     }
 
     /// The number of ops held and a hash over their sorted hashes: equal on two devices holding the same set.

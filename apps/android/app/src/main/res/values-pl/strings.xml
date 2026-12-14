@@ -95,6 +95,15 @@
     <string name="set_pause">Wstrzymaj zapisywanie</string>
     <string name="set_previews">Pokazuj podgląd na moich innych urządzeniach</string>
     <string name="set_previews_note">Gdy włączone, Twoje inne urządzenia od razu widzą pierwsze 80 znaków tekstu wysłanego stąd. Gdy wyłączone, widzą tylko, że to tekst, i jego rozmiar, dopóki go tam nie wkleisz.</string>
+    <string name="set_keep_title">Historia schowka</string>
+    <string name="set_keep_for">Przechowuj elementy przez</string>
+    <string name="set_keep_max">Przechowuj najwyżej</string>
+    <string name="set_keep_no_limit">Bez limitu</string>
+    <string name="set_keep_10m">10 minut</string>
+    <string name="set_keep_1h">1 godzinę</string>
+    <string name="set_keep_8h">8 godzin</string>
+    <string name="set_keep_24h">24 godziny</string>
+    <string name="set_keep_note">Przypięte elementy są zawsze zachowywane. Czas określa też, jak długo to, co stąd wyślesz, zostaje na pozostałych urządzeniach.</string>
     <string name="clip_text_size">Tekst, %1$s</string>
     <string name="clip_image_size">Obraz, %1$s</string>
     <string name="clip_file_size">Plik, %1$s</string>
@@ -164,7 +173,7 @@
     <string name="ob_join_different">Nie, inny kod</string>
     <string name="ob_join_confirmed">Potwierdzone. Czekam na zatwierdzenie na drugim urządzeniu.</string>
     <string name="ob_join_granted">Drugie urządzenie zatwierdziło. Potwierdź kod tutaj, by dokończyć.</string>
-    <string name="ob_join_cancelled">Dołączanie anulowane. Jeśli pojawił się kod, którego się nie spodziewałeś, inne urządzenie może podszywać się pod Twoje.</string>
+    <string name="ob_join_cancelled">Dołączanie anulowane. Jeśli pojawił się nieoczekiwany kod, inne urządzenie może podszywać się pod Twoje.</string>
     <string name="ob_waiting_note">Na jednym z pozostałych urządzeń otwórz Hush i zatwierdź to urządzenie. Sprawdź, czy pokazuje dokładnie ten kod.</string>
     <string name="ob_tagline">Kopiuj tu. Wklejaj tam. Nikomu nie mów.</string>
     <string name="ob_intro">Twój schowek i hasła, współdzielone między Twoimi urządzeniami. Bez serwera, bez konta.</string>

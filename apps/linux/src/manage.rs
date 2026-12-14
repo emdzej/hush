@@ -71,6 +71,8 @@ pub struct Manager {
     toast: gtk::Label,
     pause_switch: gtk::Switch,
     previews_switch: gtk::Switch,
+    keep_for: gtk::DropDown,
+    keep_count: gtk::DropDown,
     identity_label: gtk::Label,
     /// Settings > Backups: the folder and the last backup (H3).
     backup_label: gtk::Label,
@@ -79,6 +81,10 @@ pub struct Manager {
     removal_conflict: Cell<bool>,
     syncing_switch: Cell<bool>,
 }
+
+/// The choices offered for how long, and how many, clips are kept (in the order of the drop-downs).
+const KEEP_FOR_MS: [u64; 4] = [10 * 60_000, 3_600_000, 8 * 3_600_000, 24 * 3_600_000];
+const KEEP_COUNT: [u32; 5] = [10, 25, 50, 100, 0];
 
 fn label(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
@@ -212,6 +218,8 @@ impl Manager {
             toast: dim(""),
             pause_switch: gtk::Switch::new(),
             previews_switch: gtk::Switch::new(),
+            keep_for: gtk::DropDown::from_strings(&[tr("10 minutes"), tr("1 hour"), tr("8 hours"), tr("24 hours")]),
+            keep_count: gtk::DropDown::from_strings(&["10", "25", "50", "100", tr("No limit")]),
             identity_label: label(""),
             backup_label: dim(""),
             conflict_label: label(tr("Two of your devices removed each other, so both are out of the network. Settle it with your recovery words: remove the one you no longer trust.")),
@@ -339,6 +347,16 @@ impl Manager {
         if self.previews_switch.is_active() != st.previews {
             self.syncing_switch.set(true);
             self.previews_switch.set_active(st.previews);
+            self.syncing_switch.set(false);
+        }
+        // A value set elsewhere (the command line takes any) shows as no selection.
+        let keep_ms = if st.clip_keep_ms == 0 { KEEP_FOR_MS[3] } else { st.clip_keep_ms };
+        let for_at = KEEP_FOR_MS.iter().position(|&v| v == keep_ms).map_or(gtk::INVALID_LIST_POSITION, |i| i as u32);
+        let count_at = KEEP_COUNT.iter().position(|&v| v == st.clip_keep_count).map_or(gtk::INVALID_LIST_POSITION, |i| i as u32);
+        if self.keep_for.selected() != for_at || self.keep_count.selected() != count_at {
+            self.syncing_switch.set(true);
+            self.keep_for.set_selected(for_at);
+            self.keep_count.set_selected(count_at);
             self.syncing_switch.set(false);
         }
         *self.last.borrow_mut() = s;
@@ -1868,6 +1886,36 @@ impl Manager {
                 }
             });
         });
+
+        let keep = vbox(8);
+        for (text, dd, name) in [(tr("Keep clips for"), &self.keep_for, "keep-for"), (tr("Keep at most"), &self.keep_count, "keep-count")] {
+            let row = hbox(10);
+            let l = label(text);
+            l.set_hexpand(true);
+            row.append(&l);
+            dd.set_valign(gtk::Align::Center);
+            dd.set_widget_name(name);
+            row.append(dd);
+            keep.append(&row);
+        }
+        keep.append(&dim(tr("Pinned clips are always kept. The time also sets how long what you copy here stays on your other devices.")));
+        b.append(&framed(tr("Clip history"), &keep));
+        for dd in [&self.keep_for, &self.keep_count] {
+            let this = self.clone();
+            dd.connect_selected_notify(move |_| {
+                if this.syncing_switch.get() {
+                    return;
+                }
+                let (f, c) = (this.keep_for.selected(), this.keep_count.selected());
+                let Some(&ms) = KEEP_FOR_MS.get(f as usize) else { return };
+                let Some(&count) = KEEP_COUNT.get(c as usize) else { return };
+                this.run(move |c| c.set_clip_keep(ms, count), |this, r| {
+                    if let Err(e) = r {
+                        this.fail(&e)
+                    }
+                });
+            });
+        }
 
         let login = hbox(10);
         let t = vbox(2);

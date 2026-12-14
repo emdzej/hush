@@ -52,6 +52,20 @@ struct SettingsView: View {
                     .testID("settings-previews")
                 Text("When on, your other devices see the first 80 characters of text you copy here as soon as you copy it. When off, they see only that it is text and its size until you paste it there.")
                     .font(.callout).foregroundStyle(.secondary)
+                Picker("Keep clips for", selection: Binding(
+                    get: { model.status?.clipKeepMs ?? 24 * 3_600_000 },
+                    set: { v in Task { _ = await model.attempt { try await model.client.setClipKeep(ms: v, count: model.status?.clipKeepCount ?? 0) }; await model.refresh() } })) {
+                    ForEach(HushClient.keepForChoices(with: model.status?.clipKeepMs), id: \.self) { Text(keepForLabel($0)).tag($0) }
+                }.testID("settings-keep-for")
+                Picker("Keep at most", selection: Binding(
+                    get: { model.status?.clipKeepCount ?? 0 },
+                    set: { v in Task { _ = await model.attempt { try await model.client.setClipKeep(ms: model.status?.clipKeepMs ?? 24 * 3_600_000, count: v) }; await model.refresh() } })) {
+                    ForEach(HushClient.keepCountChoices(with: model.status?.clipKeepCount), id: \.self) { n in
+                        if n == 0 { Text("No limit").tag(n) } else { Text(verbatim: "\(n)").tag(n) }
+                    }
+                }.testID("settings-keep-count")
+                Text("Pinned clips are always kept. The time also sets how long what you copy here stays on your other devices.")
+                    .font(.callout).foregroundStyle(.secondary)
             } header: { Text("Clipboard") }
 
             Section("Backups") {
@@ -217,5 +231,16 @@ struct RestoreBackupSheet: View {
             }
         }
         .padding(22).frame(width: 480)
+    }
+}
+
+/// "10 minutes", "1 hour", "8 hours", "24 hours".
+func keepForLabel(_ ms: UInt64) -> String {
+    switch ms {
+    case 10 * 60_000: String(localized: "10 minutes")
+    case 3_600_000: String(localized: "1 hour")
+    case 8 * 3_600_000: String(localized: "8 hours")
+    case 24 * 3_600_000: String(localized: "24 hours")
+    default: ms % 3_600_000 == 0 ? String(localized: "\(ms / 3_600_000) h") : String(localized: "\(ms / 60_000) min")
     }
 }

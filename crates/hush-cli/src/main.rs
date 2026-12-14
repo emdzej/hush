@@ -134,6 +134,15 @@ enum Cmd {
         #[arg(value_parser = ["on", "off"])]
         state: String,
     },
+    /// How long clips are kept and how many at most. Without options, show the current setting.
+    Keep {
+        /// For how long, e.g. 10m, 1h, 24h (at most 24h). Also how long the clips you copy last on your other devices.
+        #[arg(long = "for", value_name = "DURATION")]
+        duration: Option<String>,
+        /// The most clips kept, or "none" for no limit. Pinned clips do not count.
+        #[arg(long, value_name = "N|none")]
+        max: Option<String>,
+    },
     /// Passwords.
     #[command(subcommand)]
     Vault(VaultCmd),
@@ -589,6 +598,21 @@ async fn run(cli: Cli) -> Result<(), String> {
             rpc(IpcReq::Previews { on }).await?;
             println!("{}", if on { "text clips are announced with their first 80 characters" } else { "text clips are announced without a preview" });
         }
+        Cmd::Keep { duration, max } => {
+            let st = rpc(IpcReq::Status).await?;
+            let mut keep_ms = st["clip_keep_ms"].as_u64().unwrap_or(24 * 3600 * 1000);
+            let mut keep_count = st["clip_keep_count"].as_u64().unwrap_or(0) as u32;
+            if let Some(d) = &duration { keep_ms = parse_duration_ms(d)?; }
+            if let Some(m) = &max {
+                keep_count = if m == "none" { 0 } else { m.parse().map_err(|_| "--max expects a number or none".to_string())? };
+            }
+            if duration.is_some() || max.is_some() {
+                rpc(IpcReq::ClipKeep { keep_ms, keep_count }).await?;
+            }
+            if json { return Ok(out(&serde_json::json!({ "clip_keep_ms": keep_ms, "clip_keep_count": keep_count }))); }
+            let most = if keep_count == 0 { "no limit".to_string() } else { format!("at most {keep_count}") };
+            println!("clips are kept for {}, {most} (pinned clips are kept)", fmt_duration_ms(keep_ms));
+        }
         Cmd::Quit => { let _ = rpc(IpcReq::Shutdown).await?; println!("hushd stopped"); }
         Cmd::Wifi(w) => match w {
             WifiCmd::List => {
@@ -757,5 +781,21 @@ mod tests {
         assert_eq!(s(&v, "name"), "iPad\u{FFFD}]0;owned\u{FFFD}\u{FFFD}2J");
         assert_eq!(raw(&v, "password"), "p\u{1b}w", "piped values stay exact");
         assert_eq!(shown("Zoë's Mac\tok"), "Zoë's Mac\tok");
+    }
+}
+
+/// "10m", "1h", "90s", "24h" in milliseconds.
+fn parse_duration_ms(s: &str) -> Result<u64, String> {
+    let (num, unit) = s.trim().split_at(s.trim().find(|c: char| !c.is_ascii_digit()).unwrap_or(s.trim().len()));
+    let n: u64 = num.parse().map_err(|_| "expected a duration such as 10m, 1h or 24h".to_string())?;
+    let mult = match unit { "s" => 1_000, "m" | "" => 60_000, "h" => 3_600_000, _ => return Err("expected a duration such as 10m, 1h or 24h".into()) };
+    Ok(n * mult)
+}
+
+fn fmt_duration_ms(ms: u64) -> String {
+    match ms {
+        m if m % 3_600_000 == 0 => format!("{} h", m / 3_600_000),
+        m if m % 60_000 == 0 => format!("{} min", m / 60_000),
+        m => format!("{} s", m / 1000),
     }
 }

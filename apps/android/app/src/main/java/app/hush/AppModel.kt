@@ -271,6 +271,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun setPaused(p: Boolean) = viewModelScope.launch { attempt { engine { it.setPaused(p) } }; refresh() }
     fun setPreviews(on: Boolean) = viewModelScope.launch { attempt { engine { it.setPreviews(on) } }; refresh() }
 
+    /** Keep clips for [ms] (also how long this phone's clips last everywhere) and at most [count] (0: no limit). */
+    fun setClipKeep(ms: ULong, count: UInt) = viewModelScope.launch { attempt { engine { it.setClipKeep(ms, count) } }; refresh() }
+
     /** Copy a secret that is flagged sensitive (hidden from previews, API 33+) and clears itself after 30 s. */
     fun copySecret(secret: String) {
         val cm = clipboard()

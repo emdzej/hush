@@ -134,5 +134,14 @@
   "Login": "Login",
   "Other": "Inne",
   "Secret": "Tajne",
-  "Value": "Wartość"
+  "Value": "Wartość",
+  "Clip history": "Historia schowka",
+  "Keep clips for": "Przechowuj elementy przez",
+  "Keep at most": "Przechowuj najwyżej",
+  "No limit": "Bez limitu",
+  "10 minutes": "10 minut",
+  "1 hour": "1 godzinę",
+  "8 hours": "8 godzin",
+  "24 hours": "24 godziny",
+  "Pinned clips are always kept. The time also sets how long what you copy here stays on your other devices.": "Przypięte elementy są zawsze zachowywane. Czas określa też, jak długo to, co tu skopiujesz, zostaje na pozostałych urządzeniach."
 }

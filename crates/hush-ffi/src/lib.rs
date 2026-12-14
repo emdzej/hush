@@ -60,6 +60,10 @@ pub struct StatusInfo {
     pub paused: bool,
     /// Text clips are announced with a preview of their first characters (off by default).
     pub previews: bool,
+    /// How long clips are kept (ms; also how long this device's clips last everywhere) and the most kept
+    /// (0: no limit). Pinned clips are kept regardless.
+    pub clip_keep_ms: u64,
+    pub clip_keep_count: u32,
     /// Two of this identity's devices removed each other; the recovery phrase settles it.
     pub removal_conflict: bool,
     /// When the last backup was written (ms since 1970).
@@ -487,6 +491,8 @@ impl Hush {
             key_epoch: s.key_epoch,
             paused: self.d.paused(),
             previews: self.d.previews(),
+            clip_keep_ms: s.clip_keep_ms,
+            clip_keep_count: s.clip_keep_count,
             removal_conflict: s.removal_conflict,
             last_backup_ms: s.last_backup_ms,
         }
@@ -647,6 +653,11 @@ impl Hush {
     /// restores the identity. Returns how many entries came back (those not already here).
     pub fn restore_backup(&self, phrase: String, data: Vec<u8>) -> Res<u32> {
         Ok(self.d.restore_backup(&phrase, &data)? as u32)
+    }
+
+    /// Keep clips for `keep_ms` and at most `keep_count` of them (0: no limit).
+    pub fn set_clip_keep(&self, keep_ms: u64, keep_count: u32) -> Res<()> {
+        Ok(self.d.set_clip_keep(keep_ms, keep_count)?)
     }
 
     /// Announce text clips with a preview of their first characters (off by default).

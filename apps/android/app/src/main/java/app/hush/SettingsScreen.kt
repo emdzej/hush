@@ -102,6 +102,21 @@ fun SettingsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
                 }
             }
             Card {
+                Text(stringResource(R.string.set_keep_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                val keepMs = st?.clipKeepMs ?: KEEP_DAY
+                val keepCount = st?.clipKeepCount ?: 0u
+                ChoiceRow(stringResource(R.string.set_keep_for), keepForLabel(keepMs), keepForChoices(keepMs).map { it to keepForLabel(it) }, "keepFor") {
+                    model.setClipKeep(it, keepCount)
+                }
+                val noLimit = stringResource(R.string.set_keep_no_limit)
+                ChoiceRow(stringResource(R.string.set_keep_max), if (keepCount == 0u) noLimit else keepCount.toString(),
+                    keepCountChoices(keepCount).map { it to (if (it == 0u) noLimit else it.toString()) }, "keepCount") {
+                    model.setClipKeep(keepMs, it)
+                }
+                Text(stringResource(R.string.set_keep_note),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Card {
                 Text(stringResource(R.string.tab_passwords), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 OutlinedButton(onClick = { importer.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*")) }) { Text("Import Apple Passwords CSV…") }
                 OutlinedButton(onClick = { askExport = true }) { Text(stringResource(R.string.set_export)) }
@@ -169,4 +184,39 @@ fun SettingsScreen(model: AppModel, snap: Snapshot, activity: MainActivity) {
         },
         dismissButton = { TextButton(onClick = { askExport = false; pass = "" }) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+private const val KEEP_DAY: ULong = 86_400_000uL
+private val KEEP_FOR: List<ULong> = listOf(600_000uL, 3_600_000uL, 28_800_000uL, KEEP_DAY)
+private val KEEP_COUNT: List<UInt> = listOf(10u, 25u, 50u, 100u, 0u)
+
+/** The choices, plus the current value when a computer's command line set another one. */
+private fun keepForChoices(current: ULong): List<ULong> = if (current in KEEP_FOR) KEEP_FOR else (KEEP_FOR + current).sorted()
+private fun keepCountChoices(current: UInt): List<UInt> =
+    if (current in KEEP_COUNT) KEEP_COUNT else (KEEP_COUNT.filter { it != 0u } + current).sorted() + 0u
+
+@Composable
+private fun keepForLabel(ms: ULong): String = when (ms) {
+    600_000uL -> stringResource(R.string.set_keep_10m)
+    3_600_000uL -> stringResource(R.string.set_keep_1h)
+    28_800_000uL -> stringResource(R.string.set_keep_8h)
+    KEEP_DAY -> stringResource(R.string.set_keep_24h)
+    else -> if (ms % 3_600_000uL == 0uL) "${ms / 3_600_000uL} h" else "${ms / 60_000uL} min"
+}
+
+/** A label with the current choice; tapping it opens the list. */
+@Composable
+private fun <T> ChoiceRow(label: String, current: String, choices: List<Pair<T, String>>, tag: String, pick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Box {
+            TextButton(onClick = { open = true }, modifier = Modifier.testTag(tag)) { Text(current) }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                choices.forEach { (v, text) ->
+                    DropdownMenuItem(text = { Text(text) }, onClick = { open = false; pick(v) })
+                }
+            }
+        }
+    }
 }

@@ -52,6 +52,16 @@ struct SettingsView: View {
                     Toggle("Show previews on my other devices", isOn: Binding(get: { model.status?.previews ?? false }, set: { v in Task { await model.setPreviews(v) } }))
                 } footer: { Text("When on, your other devices see the first 80 characters of text you send from here at once. When off, they see only that it is text and its size until you paste it there.") }
                 Section {
+                    Picker("Keep clips for", selection: Binding(get: { model.status?.clipKeepMs ?? ClipKeep.day }, set: { v in Task { await model.setClipKeep(ms: v, count: model.status?.clipKeepCount ?? 0) } })) {
+                        ForEach(ClipKeep.forChoices(with: model.status?.clipKeepMs), id: \.self) { Text(ClipKeep.label($0)).tag($0) }
+                    }
+                    Picker("Keep at most", selection: Binding(get: { model.status?.clipKeepCount ?? 0 }, set: { v in Task { await model.setClipKeep(ms: model.status?.clipKeepMs ?? ClipKeep.day, count: v) } })) {
+                        ForEach(ClipKeep.countChoices(with: model.status?.clipKeepCount), id: \.self) { n in
+                            if n == 0 { Text("No limit").tag(n) } else { Text(verbatim: "\(n)").tag(n) }
+                        }
+                    }
+                } header: { Text("Clip history") } footer: { Text("Pinned clips are always kept. The time also sets how long what you send from here stays on your other devices.") }
+                Section {
                     LabeledContent("Last backup", value: model.status?.lastBackupMs.map { Date(timeIntervalSince1970: Double($0) / 1000).formatted(date: .abbreviated, time: .shortened) } ?? String(localized: "None yet"))
                     Button("Save a backup…") {
                         Task { if let d = await model.backupData() { exportName = backupFileName(); exportDoc = BackupFile(data: d); exporting = true } }
@@ -107,6 +117,34 @@ struct SettingsView: View {
             } message: {
                 Text("Passwords that are missing come back; those you still have, or deleted since, are left as they are.")
             }
+        }
+    }
+}
+
+/// The choices for how long, and how many, clips are kept (the engine takes any value; the command line on a
+/// computer can set others, so the current one is added when it is not a choice).
+enum ClipKeep {
+    static let day: UInt64 = 24 * 3_600_000
+    static let forChoices: [UInt64] = [10 * 60_000, 3_600_000, 8 * 3_600_000, day]
+    static let countChoices: [UInt32] = [10, 25, 50, 100, 0]
+
+    static func forChoices(with current: UInt64?) -> [UInt64] {
+        guard let c = current, !forChoices.contains(c) else { return forChoices }
+        return (forChoices + [c]).sorted()
+    }
+
+    static func countChoices(with current: UInt32?) -> [UInt32] {
+        guard let c = current, !countChoices.contains(c) else { return countChoices }
+        return (countChoices.filter { $0 != 0 } + [c]).sorted() + [0]
+    }
+
+    static func label(_ ms: UInt64) -> String {
+        switch ms {
+        case 10 * 60_000: String(localized: "10 minutes")
+        case 3_600_000: String(localized: "1 hour")
+        case 8 * 3_600_000: String(localized: "8 hours")
+        case day: String(localized: "24 hours")
+        default: ms % 3_600_000 == 0 ? String(localized: "\(ms / 3_600_000) h") : String(localized: "\(ms / 60_000) min")
         }
     }
 }

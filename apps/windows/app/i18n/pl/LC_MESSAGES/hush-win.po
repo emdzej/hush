@@ -3,6 +3,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: pl\n"
 
+msgid "1 hour"
+msgstr "1 godzinę"
+
+msgid "10 minutes"
+msgstr "10 minut"
+
+msgid "24 hours"
+msgstr "24 godziny"
+
+msgid "8 hours"
+msgstr "8 godzin"
+
 msgid "A copied password is removed from the clipboard after 30 seconds."
 msgstr "Skopiowane hasło znika ze schowka po 30 sekundach."
 
@@ -50,6 +62,9 @@ msgstr "Sprawdź, czy drugie urządzenie pokazuje dokładnie ten kod, i tam je z
 
 msgid "Choose where to save…"
 msgstr "Wybierz, gdzie zapisać…"
+
+msgid "Clip history"
+msgstr "Historia schowka"
 
 msgid "Clips"
 msgstr "Schowek"
@@ -177,6 +192,12 @@ msgstr "Dołącz do swojej sieci. Drugie urządzenie musi zatwierdzić to."
 msgid "Join your other devices"
 msgstr "Dołącz do swoich urządzeń"
 
+msgid "Keep at most"
+msgstr "Przechowuj najwyżej"
+
+msgid "Keep clips for"
+msgstr "Przechowuj elementy przez"
+
 msgid "Label"
 msgstr "Etykieta"
 
@@ -203,6 +224,9 @@ msgstr "Nowa nazwa"
 
 msgid "Next you will see 24 recovery words. They are the only way to get back in if you lose every device, and nobody, including us, can recover them for you."
 msgstr "Za chwilę zobaczysz 24 słowa odzyskiwania. To jedyny sposób na powrót, jeśli stracisz wszystkie urządzenia, i nikt, łącznie z nami, nie odzyska ich za Ciebie."
+
+msgid "No limit"
+msgstr "Bez limitu"
 
 msgid "No, a different code"
 msgstr "Nie, inny kod"
@@ -242,6 +266,9 @@ msgstr "Wybierz urządzenie w tej sieci albo wpisz jego adres. Zobaczysz kod do 
 
 msgid "Pin"
 msgstr "Przypnij"
+
+msgid "Pinned clips are always kept. The time also sets how long what you copy here stays on your other devices."
+msgstr "Przypięte elementy są zawsze zachowywane. Czas określa też, jak długo to, co tu skopiujesz, zostaje na pozostałych urządzeniach."
 
 msgid "Point a phone's camera at this code to join."
 msgstr "Skieruj aparat telefonu na ten kod, aby się połączyć."

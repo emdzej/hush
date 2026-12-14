@@ -172,6 +172,28 @@ public struct HushClient {
 
     public struct PreviewState: Codable, Equatable { public var previews: Bool }
 
+    /// Keep clips for `ms` (also how long this Mac's own clips last everywhere) and at most `count` (0: no limit).
+    public func setClipKeep(ms: UInt64, count: UInt32) async throws {
+        _ = try await call("clip_keep", ["keep_ms": ms, "keep_count": count], as: ClipKeepState.self)
+    }
+
+    public struct ClipKeepState: Codable, Equatable { public var clipKeepMs: UInt64; public var clipKeepCount: UInt32 }
+
+    /// The choices the apps offer for how long, and how many, clips are kept.
+    public static let keepForChoices: [UInt64] = [10 * 60_000, 3_600_000, 8 * 3_600_000, 24 * 3_600_000]
+    public static let keepCountChoices: [UInt32] = [10, 25, 50, 100, 0]
+
+    /// The choices, plus the current value when it was set elsewhere (the command line takes any value).
+    public static func keepForChoices(with current: UInt64?) -> [UInt64] {
+        guard let c = current, !keepForChoices.contains(c) else { return keepForChoices }
+        return (keepForChoices + [c]).sorted()
+    }
+
+    public static func keepCountChoices(with current: UInt32?) -> [UInt32] {
+        guard let c = current, !keepCountChoices.contains(c) else { return keepCountChoices }
+        return (keepCountChoices.filter { $0 != 0 } + [c]).sorted() + [0]
+    }
+
     // MARK: identity and devices
 
     /// Create a new identity. Returns the 24-word recovery phrase: show it once and let it go.

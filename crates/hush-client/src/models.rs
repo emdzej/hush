@@ -26,6 +26,11 @@ pub struct Status {
     /// Text clips are announced with a preview of their first characters.
     #[serde(default)]
     pub previews: bool,
+    /// How long clips are kept (ms) and the most kept (0: no limit).
+    #[serde(default)]
+    pub clip_keep_ms: u64,
+    #[serde(default)]
+    pub clip_keep_count: u32,
     pub key_epoch: Option<u32>,
     /// Two of this identity's devices removed each other; the recovery phrase settles it.
     pub removal_conflict: bool,
