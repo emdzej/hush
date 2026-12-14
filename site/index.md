@@ -31,7 +31,7 @@ You don't need a cloud service to have your passwords and your clipboard on all 
 
 What about the laptop at the office, or the phone on mobile data? Put them on a private network such as [Tailscale](https://tailscale.com) and they stay in the mesh, wherever they are.
 
-And there is no subscription. No monthly cost, no premium tier. Hush is free and open source under the GPL v3. The app for iPhone and iPad costs a one-time $4.99 on the [App Store](https://apps.apple.com/app/id6845405760), and the same purchase will cover the Mac version when it arrives; the price covers Apple's developer fee. On every other system it's a free download. The Android app is coming soon to Google Play.
+And there is no subscription, no premium tier. Hush is open source under the GPL v3. The app for iPhone and iPad is on the [App Store](https://apps.apple.com/app/id6845405760), and the Mac version is coming soon; on every other system it's a download from [GitHub](https://github.com/emdzej/hush/releases). The Android app is coming soon to Google Play.
 
 ## See it
 

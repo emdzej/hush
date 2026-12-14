@@ -39,7 +39,7 @@ In a picker, ↑ ↓ move, ↵ chooses, esc closes, `1`–`9` pick a row, and ty
 
 ### Install
 
-**Coming soon to the Mac App Store**: the [App Store purchase](https://apps.apple.com/app/id6845405760) for iPhone and iPad will cover the Mac too. Until then, build it:
+**Coming soon to the Mac App Store.** Until then, build it:
 
 ```sh
 cd apps/macos && ./build-app.sh     # Xcode build: build/Hush.app with its extensions, hushd and hush

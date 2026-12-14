@@ -31,7 +31,7 @@ Nie potrzebujesz usługi w chmurze, żeby mieć hasła i schowek na wszystkich s
 
 A laptop w biurze albo telefon na danych komórkowych? Dodaj je do prywatnej sieci, takiej jak [Tailscale](https://tailscale.com), a zostaną w sieci Hush, gdziekolwiek są.
 
-I nie ma abonamentu. Żadnych miesięcznych opłat, żadnej wersji premium. Hush jest darmowy i otwarty, na licencji GPL v3. Aplikacja na iPhone'a i iPada kosztuje w [App Store](https://apps.apple.com/app/id6845405760) jednorazowo 4,99 USD (w Polsce około 25 zł), a ten sam zakup obejmie wersję na Maca, gdy się pojawi; cena pokrywa opłatę deweloperską Apple. Na pozostałe systemy pobierzesz ją za darmo. Aplikacja na Androida już wkrótce trafi do Google Play.
+I nie ma abonamentu ani wersji premium. Hush jest otwarty, na licencji GPL v3. Aplikacja na iPhone'a i iPada jest w [App Store](https://apps.apple.com/app/id6845405760), a wersja na Maca już wkrótce; na pozostałe systemy pobierzesz ją z [GitHuba](https://github.com/emdzej/hush/releases). Aplikacja na Androida już wkrótce trafi do Google Play.
 
 ## Zobacz
 

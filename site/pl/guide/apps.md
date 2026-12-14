@@ -39,7 +39,7 @@ W oknie wyboru ↑ ↓ przesuwają, ↵ wybiera, esc zamyka, `1`–`9` wybieraj�
 
 ### Instalacja
 
-**Już wkrótce w Mac App Store**: [zakup w App Store](https://apps.apple.com/app/id6845405760) na iPhone'a i iPada obejmie też Maca. Do tego czasu można zbudować go samodzielnie:
+**Już wkrótce w Mac App Store.** Do tego czasu można zbudować go samodzielnie:
 
 ```sh
 cd apps/macos && ./build-app.sh     # budowanie w Xcode: build/Hush.app z rozszerzeniami, hushd i hush

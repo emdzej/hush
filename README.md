@@ -7,7 +7,7 @@ Docs: <https://hush.emdzej.pl>. Design: [BRIEF.md](BRIEF.md).
 
 [![Download on the App Store](site/public/badges/app-store-black-en.svg)](https://apps.apple.com/app/id6845405760)
 
-**On the App Store** for iPhone and iPad (a one-time $4.99; the same purchase will cover the Mac version, coming soon), and **coming soon to Google Play** for Android. Everything else, including the `hush` command line for macOS, is a free download from [Releases](https://github.com/emdzej/hush/releases) or a build from source.
+**On the App Store** for iPhone and iPad (Mac coming soon), and **coming soon to Google Play** for Android. Everything else, including the `hush` command line for macOS, is a download from [Releases](https://github.com/emdzej/hush/releases) or a build from source.
 
 ## Status: early, on every platform
 

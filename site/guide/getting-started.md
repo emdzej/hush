@@ -8,10 +8,10 @@ There are no published downloads yet: build the app for your platform from the s
 
 | Platform | How | Notes |
 |---|---|---|
-| **macOS** 14+, Apple silicon | The Mac App Store, coming soon (the same purchase as iPhone and iPad); until then, build it: `apps/macos/build-app.sh` | Menu bar app with global shortcuts. Asks for Accessibility so it can type passwords. |
+| **macOS** 14+, Apple silicon | The Mac App Store, coming soon; until then, build it: `apps/macos/build-app.sh` | Menu bar app with global shortcuts. Asks for Accessibility so it can type passwords. |
 | **Windows** 10/11 | `cargo build --release -p hush-win -p hush-daemon -p hush-cli` | Tray app; see [Apps](/guide/apps). |
 | **Linux** (GTK 4) | `cd apps/linux && cargo build --release` | X11 fully, Wayland with limits; see [Apps](/guide/apps). |
-| **iPhone / iPad** | [The App Store](https://apps.apple.com/app/id6845405760) (one purchase, Mac included once it is out); or build `apps/ios`: `./build-rust.sh`, `xcodegen generate`, build in Xcode | Keyboard and AutoFill extensions, Share to Hush. |
+| **iPhone / iPad** | [The App Store](https://apps.apple.com/app/id6845405760), or build `apps/ios`: `./build-rust.sh`, `xcodegen generate`, build in Xcode | Keyboard and AutoFill extensions, Share to Hush. |
 | **Android** 8+ | Google Play, coming soon; until then `apps/android`: `./build-rust.sh`, then `./gradlew assembleDebug` | Autofill service and a clips keyboard. |
 | **Command line** | `cargo build --release` | `hushd` and `hush` in `target/release/`, on any of the above. |
 
